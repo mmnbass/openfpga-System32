@@ -1,6 +1,6 @@
 # Sega System 32 for Analogue Pocket
 
-An openFPGA core for the Analogue Pocket that runs Sega System 32 arcade games from one core:
+An openFPGA core for the Analogue Pocket that runs the following Sega System 32 arcade games:
 
 | Game | Versions (MAME set) |
 | --- | --- |
