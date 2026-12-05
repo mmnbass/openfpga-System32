@@ -7,26 +7,29 @@ An openFPGA core for the Analogue Pocket that runs the following Sega System 32 
 | **Golden Axe: The Revenge of Death Adder** | World, Rev B (`ga2`); US, Rev A (`ga2u`); Japan (`ga2j`) |
 | **Spider-Man: The Videogame** | World (`spidman`); US, Rev A (`spidmanu`); Japan (`spidmanj`) |
 | **SegaSonic the Hedgehog** | Japan, Rev C (`sonic`); Japan, prototype (`sonicp`) |
+| **Alien3: The Gun** | World (`alien3`); US, Rev A (`alien3u`); Japan (`alien3j`) |
 
 You choose the game at launch with its Game file, named by its full title and version, for example
 `Golden Axe - The Revenge of Death Adder (US, Rev A).json`.
 
-**Current release: v0.2.0.**
+**Current release: v0.3.0.**
 
 ## Status
 
-- **Every set:** builds through the ROM plugin and plays on hardware (Analogue Pocket with the Dock). Two-player play is
-  verified on hardware for Golden Axe, Spider-Man and SegaSonic the Hedgehog (Rev C).
+- **Golden Axe, Spider-Man and SegaSonic (all eight sets):** build through the ROM plugin and play on hardware (Analogue Pocket
+  with the Dock). Two-player play is verified on hardware for Golden Axe, Spider-Man and SegaSonic the Hedgehog (Rev C).
+- **Alien3: The Gun (new in v0.3.0):** all three regional versions have been tested on Analogue Pocket hardware. The core supports
+  D-pad, analog controller and Dock USB mouse aiming, including two-player configurations.
 - **Three or four players:** validated in simulation, not yet on hardware. Community testing is welcome.
 - **Operator settings:** each game's own operator (test) menu is reachable from the core menu, so cabinet size and coin chutes
   (common or individual) can be set as on the original board; the core follows them. Every set starts with its own factory settings.
-- **High scores:** kept between sessions in Spider-Man and SegaSonic the Hedgehog (Rev C). Golden Axe and the SegaSonic prototype
-  keep no high-score table of their own.
+- **High scores:** kept between sessions in Spider-Man, SegaSonic the Hedgehog (Rev C) and Alien3: The Gun (its TOP 15 ranking).
+  Golden Axe and the SegaSonic prototype keep no high-score table of their own.
 - **Other System 32 games:** not currently supported, but under investigation.
 
 ## Installing
 
-1. **Copy the core.** Unzip `mmnbass.System32_0.2.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
+1. **Copy the core.** Unzip `mmnbass.System32_0.3.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
    onto the root of the SD card, **merging** them with the folders already there. Never replace the existing `Cores`,
    `Platforms` or `Assets` folders: that deletes your other cores and their files. On macOS, hold Option while you drag the
    folders onto the card and choose **Merge** (never **Replace**). On Windows and Linux, the file manager merges folders when
@@ -38,21 +41,25 @@ You choose the game at launch with its Game file, named by its full title and ve
    - `Assets/segas32/mmnbass.System32/`: one Game file per set
 
 2. **Make the ROM images** from your own MAME ROM sets. They are not included and never will be. You supply the set zips you
-   have (`ga2.zip`, `ga2u.zip`, `ga2j.zip`, `spidman.zip`, `spidmanu.zip`, `spidmanj.zip`, `sonic.zip`, `sonicp.zip`); the core
-   zip from step 1 already provides the configuration files; the plugin below (or `build_roms.py`) makes four ROM images per set.
+   have (`ga2.zip`, `ga2u.zip`, `ga2j.zip`, `spidman.zip`, `spidmanu.zip`, `spidmanj.zip`, `sonic.zip`, `sonicp.zip`, `alien3.zip`,
+   `alien3u.zip`, `alien3j.zip`); the core zip from step 1 already provides the configuration files; the plugin below (or
+   `build_roms.py`) makes four ROM images per set and, for an Alien3 set, its factory EEPROM file (see below).
 
    **Recommended: the [Sega System 32 ROMs plugin](https://github.com/mmnbass/pocket-plugin-System32)** for pupdate and
    Pocket Sync. It builds the images directly on the SD card, with the same checks as `build_roms.py` and byte for byte the
-   same result, and needs no Python or terminal.
+   same result, and needs no Python or terminal. The core recommends it: pupdate (5.9.0 or newer) offers to install it when it
+   installs the core for the first time, and Pocket Sync (7.1 or newer) shows it under the core's suggested plugins. pupdate does
+   not ask again when it updates an existing installation; install the plugin as in step 2.
 
    1. Copy your set zips into `Assets/segas32/common/` on the SD card. A split regional set also needs its parent's zip
-      (`ga2.zip` for Golden Axe, `spidman.zip` for Spider-Man).
+      (`ga2.zip` for Golden Axe, `spidman.zip` for Spider-Man, `alien3.zip` for Alien3).
    2. Install the plugin:
       - **pupdate:** open **Plugins**, choose **Install from GitHub...** and enter `mmnbass/pocket-plugin-System32`.
       - **Pocket Sync:** open **Plugins**, choose **Add Plugin** and enter `https://github.com/mmnbass/pocket-plugin-System32`.
-   3. Run **Sega System 32 ROMs**. It writes the ROM images into `Assets/segas32/common/` and reports each game as written
-      and verified, already installed and verified, or not built (with the missing parts listed). It writes only the ROM
-      images: the configuration files come from the core zip, so leave them in place.
+   3. Run **Sega System 32 ROMs** (plugin v0.3.0 or newer for Alien3). It writes the ROM images into `Assets/segas32/common/`
+      and reports each game as written and verified, already installed and verified, or not built (with the missing parts
+      listed). It writes only the ROM images and the Alien3 factory EEPROM files: the configuration files come from the core
+      zip, so leave them in place.
 
    **Manual alternative: `build_roms.py`.**
 
@@ -77,7 +84,7 @@ You choose the game at launch with its Game file, named by its full title and ve
       ```
 
    4. On the SD card, open **Assets**, then **segas32**, then **common**. Copy the `.bin` files from your `roms` folder (four
-      per set) into that **common** folder, alongside `README.txt` and the `_u1cfg.bin` files. Not into `segas32` itself: the
+      per set, plus `<set>_eeprom.bin` for an Alien3 set) into that **common** folder, alongside `README.txt` and the `_u1cfg.bin` files. Not into `segas32` itself: the
       core only looks in `common`.
 
    - Merged, split and non-merged sets all work: every ROM part is found by its CRC32.
@@ -86,7 +93,23 @@ You choose the game at launch with its Game file, named by its full title and ve
    - Missing or wrong parts are listed by name, size and CRC32.
    - It needs only Python's standard library: no other installs, and no copy of this repository.
 
+   **Alien3's factory EEPROM file.** MAME's Alien3 sets contain the factory EEPROM of a calibrated board. The plugin and
+   `build_roms.py` write it from your own set as `<set>_eeprom.bin` (for example `alien3u_eeprom.bin`), checked against the file
+   tested on hardware. The core uses it only while the set has no save of its own, so your settings and calibration are never
+   replaced. Without it, a new installation starts like a board with an erased EEPROM: the sights are unusable until you run
+   GUN ADJUSTMENT in the game's operator menu.
+
 3. **Play.** On the Pocket, open **Sega System 32** and pick a Game file. To change game, load another Game file from the core menu.
+
+### Upgrading from v0.2.0
+
+Merge the new zip's folders onto the card the same way (replacing individual files is fine). v0.3.0 replaces v0.2.0 in place:
+same core, same Library entry. The eight v0.2.0 Game files are replaced by new ones with the same names (they now select
+their build of the core explicitly); their ROM image names, configuration files and save names are unchanged, so nothing needs
+to be renamed, deleted or rebuilt, and each game's settings and high scores are kept. The new core menu
+items (Mouse speed, Controller 1 + mouse) start at their defaults. To add Alien3, make its images with the ROM plugin v0.3.0 (or
+`build_roms.py` from this release).
+<!-- PENDING(smoke test, D3): one sentence on the hardware upgrade test, added only after the public smoke test passes. -->
 
 ### Upgrading from v0.1.0
 
@@ -111,30 +134,52 @@ folders onto the card the same way (replacing individual files is fine), and:
 | Pocket | Game |
 | --- | --- |
 | Select | Insert coin |
-| Start | Start / join |
-| A | Button 1 (Golden Axe: attack; SegaSonic: the button) |
-| B | Button 2 (Golden Axe: jump) |
+| Start | Start / join (Alien3: also the trigger) |
+| A | Button 1 (Golden Axe: attack; SegaSonic: the button; Alien3: the trigger, hold to keep firing) |
+| B | Button 2 (Golden Axe: jump; Alien3: the gun's second button) |
 | X or Y | Button 3 (Golden Axe: magic) |
-| D-pad | Move (SegaSonic: rolls the trackball) |
+| D-pad | Move (SegaSonic: rolls the trackball; Alien3: aims the gun sight) |
 | L / R | Service / Test, while **Operator buttons** is on in the core menu |
 
 - With the Dock, controllers 1-4 are players 1-4. Handheld play is player 1 only.
+- **Alien3: The Gun** has two players (controllers 1 and 2). A docked analog controller's left stick also aims. A USB mouse on the
+  Dock aims for player 1: left button = trigger, right button = the gun's second button. Connect the mouse to the Dock's
+  rear-left USB port (the tested configuration). **Mouse speed** in the core menu: Slow,
+  Normal (default), Fast or Very fast, kept for the next launch. **Controller 1 + mouse** in the core menu, for a mouse and a
+  controller on the Dock together: Shares P1 (default: both control player 1) or Plays P2 (controller 1 is player 2), kept for the
+  next launch. The sights' alignment is the game's own GUN ADJUSTMENT in its operator menu.
+- A docked keyboard or mouse is not a player: in Golden Axe (US) and Spider-Man (US) it no longer reaches players 3 and 4 (fixed in v0.3.0).
 - The game pauses while the Pocket menu is open.
 - **Operator menu:** core menu > Operator buttons on, then R (Test) on controller 1 opens the game's own test menu, where cabinet
   type and coin chutes are set. In the menu, L moves the cursor and R selects. To return to the game, choose EXIT (from a
   submenu, EXIT first returns to the main test menu; choose EXIT there too). In the SegaSonic prototype's menu the buttons are
   reversed: R moves, L selects. Turn Operator buttons off again for normal play.
-- **After leaving the operator menu** (Spider-Man and SegaSonic Rev C, which keep high scores): let the game return to normal
+- **After leaving the operator menu** (Spider-Man, SegaSonic Rev C and Alien3, which keep high scores): let the game return to normal
   operation for a few seconds before you open the Pocket menu or quit. Opening the Pocket menu while the game is restarting can
   make it lose the saved high scores and keep its factory table.
-- **Saves:** one per Game file: the game's operator settings and, for Spider-Man and SegaSonic (Rev C), its high-score table.
+- **Saves:** one per Game file: the game's operator settings and, for Spider-Man, SegaSonic (Rev C) and Alien3, its high-score table.
 - Spider-Man may reassign existing credits when the cabinet size is changed with individual coin chutes, as the original arcade
   software does.
 
 ## Building from source
 
-The release bitstream was built by the project's CI with Intel Quartus Prime Lite in the `raetro/quartus` Docker image (see
-`experiments/V2-datapath-floor/toolchain.json`), seed 1.
+The core has two FPGA bitstreams, built from the same source tree; each Game file selects its own, and the Pocket loads it when the
+game starts:
+
+| Bitstream | Games | Build profile | CI run, seed |
+| --- | --- | --- | --- |
+| `bitstream.rbf_r` | Golden Axe, Spider-Man, SegaSonic the Hedgehog | `std` | 47396284376, seed 2 |
+| `a3.rbf_r` | Alien3: The Gun | `a3` | 47396085876, seed 2 |
+
+Both were built by the project's CI with Intel Quartus Prime Lite 25.1std.0 (build 1129) in the `ghcr.io/nikleberg/quartus`
+image and its Cyclone V device image, pinned by digest in `experiments/V2-datapath-floor/toolchain.json` (key `pocket`). A build profile changes only the top-level file
+(`experiments/U1-universal/rtl/derived/d2_core_top_<profile>.sv`, generated by `experiments/U1-universal/prof_derive.py` from the
+universal top); every other compiled file is shared.
+
+The release configuration uses Analogue's core template with two of its APF files (`apf/io_pad_controller.v`, `apf/apf_top.v`)
+replaced by an additive overlay: one added output that marks a completed controller poll, so a Dock mouse report is taken only
+when all its words have arrived. The overlay, its exact diffs and its pinned hashes are in `experiments/D2-pocket-top/pocket/apf_overlay/`
+(`OVERLAY.md`); the build verifies it against Analogue's original files before applying it. No template line is changed or removed.
 
 The CPU microcode is pinned:
 
@@ -148,17 +193,18 @@ git clone --recursive https://github.com/mmnbass/openfpga-System32
 cd openfpga-System32
 git clone https://github.com/open-fpga/core-template build/D2REL/template && git -C build/D2REL/template checkout da3a021b1eaf742604d86d8dc9b33a6666263e6a
 T=$PWD/build/D2REL/template/src/fpga
-python3 experiments/D2-pocket-top/gen_d2.py build/D2REL/gen --template "$T" --config rel
-python3 experiments/D2-pocket-top/pocket/prepare_quartus_d2.py build/D2REL/gen build/D2REL/seed1 --template "$T" --seed 1 \
+P=std        # or a3; build one profile per checkout (both use build/D2REL)
+python3 experiments/D2-pocket-top/gen_d2.py build/D2REL/gen --template "$T" --config rel --rel-profile $P
+python3 experiments/D2-pocket-top/pocket/prepare_quartus_d2.py build/D2REL/gen build/D2REL/seed2 --template "$T" --seed 2 \
         --microcode-pin experiments/D2-pocket-top/reference/microcode_pin_rel_public.json
-python3 tools/verify_release_inputs.py      # prints RELEASE INPUTS IDENTICAL
-# then compile build/D2REL/seed1/ga2_d2.qpf with Quartus Prime Lite, seed 1 (experiments/V2-datapath-floor/ci_quartus.sh)
+python3 tools/verify_release_inputs.py --profile $P      # prints RELEASE INPUTS IDENTICAL
+# then compile build/D2REL/seed2/ga2_d2.qpf with Quartus Prime Lite, seed 2 (experiments/V2-datapath-floor/ci_quartus.sh)
 ```
 
-`tools/verify_release_inputs.py` compares the prepared project with the released build's own configuration reference
-(`experiments/D2-pocket-top/reference/d2_rel_seed1_config_reference.json`):
+`tools/verify_release_inputs.py` compares the prepared project with that bitstream's own configuration reference
+(`experiments/D2-pocket-top/reference/d2_rel_std_seed2_config_reference.json` or `d2_rel_a3_seed2_config_reference.json`):
 
-- **Identical:** all 185 source files, the 22 project files and the three microcode images.
+- **Identical:** all 188 source files, the 22 project files (including the two APF overlay files) and the three microcode images.
 - **Accepted differences:** only the documented ones, each checked by the script:
   - the public pin's name and hash (two checks);
   - one research log under `experiments/M1-functional/results/` with a local path removed;
@@ -169,11 +215,25 @@ python3 tools/verify_release_inputs.py      # prints RELEASE INPUTS IDENTICAL
 - **Paths:** the path `/home/runner/work/ga2-pocket-research/ga2-pocket-research` is the CI checkout root recorded in that reference.
   The script maps your checkout onto it before comparing.
 
-To package a fitted bitstream: `experiments/U1-universal/pkg_rel/package_rel.sh <ga2_d2.rbf> <outdir>`. Then validate it with
-`experiments/U1-universal/pkg_rel/validate_pkg.py <outdir>/stage --rbf <ga2_d2.rbf>`.
+To package the two fitted bitstreams: `experiments/U1-universal/pkg_rel/package_rel.sh <std ga2_d2.rbf> <outdir> <a3 ga2_d2.rbf>`
+(it validates the package with `experiments/U1-universal/pkg_rel/validate_pkg.py`). The release's own bitstreams carry the CI's
+provenance record (`<rbf>.provenance.json`), which the script checks; for bitstreams you fitted yourself, run it with
+`PKG_LOCAL_FITS=1` (std first, a3 third). The released fits' SHA-256: std `44e0fe990c9aa4b649b8cf9d15a44c856a08d24a3faa19517e3391dc608e8695`,
+a3 `27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de`; `validate_pkg.py <stage> --rbf <std> --rbf-a3 <a3> --release-fits`
+requires exactly these.
 
-The tree keeps the research layout (`experiments/...`) of the project it comes from. Only the files the release build, its checks and
-its packaging use are included.
+Several RTL files under `rtl/derived/` (and `experiments/P1-pocket-top/rtl/sim_variants/s32_core_p1.sv`) are generated from
+upstream and from earlier stages by scripts in this tree: `experiments/P1-pocket-top/make_core_variant_p1.py`,
+`experiments/D2-pocket-top/make_d2_derived.py`, `experiments/U1-universal/{univ_derive,u1_sprite_derive,rel_derive,prof_derive}.py`,
+and the patch `experiments/SP-sprite-path/rtl/derived/sp_sdram.diff`. The committed files are the ones the release bitstreams
+compiled. Running the generators in that order from a fresh clone reproduces every one of them, except one comment line in five
+files that names the upstream commit: this repository's snapshot `2b9c265d` instead of upstream's `accd644`. Because of that
+comment, the regenerated files are not byte-identical to the compiled ones, and `make_d2_derived.py --check` reports a
+difference. Use the committed files to reproduce the release.
+
+The tree keeps the research layout (`experiments/...`) of the project it comes from. It contains the files the release build, its
+checks and its packaging use. Where the build pins a whole directory (for example `experiments/M1-functional`, the CPU microcode
+builder), that directory is included complete, research logs included, so it can be compared with the fitted tree.
 
 ## Credits and licence
 
@@ -192,7 +252,7 @@ its packaging use are included.
 This is an independent, community-developed project. It is not affiliated with, endorsed by or sponsored by Sega, Marvel, Analogue or
 their respective rights holders.
 
-- **Trademarks:** Sega, System 32, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Analogue and
-  Analogue Pocket are trademarks of Analogue Enterprises Limited. All trademarks belong to their respective owners and are used here
+- **Trademarks:** Sega, System 32, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a
+  trademark of its respective owner. Analogue and Analogue Pocket are trademarks of Analogue Enterprises Limited. All trademarks belong to their respective owners and are used here
   only to identify the hardware and games.
-- **No ROMs:** This repository and its releases do not include copyrighted game ROMs, BIOS files or game data. Users are responsible for obtaining and using ROM images in accordance with applicable law.
+- **No ROMs:** This repository and its releases do not include game ROM images or BIOS files; you make the ROM images from your own MAME ROM sets. Users are responsible for obtaining and using ROM images in accordance with applicable law. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: the 66-byte reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`), ROM checksums used to verify your files and, in the unmodified upstream snapshot, short test vectors and traces. None of them is a ROM image.
