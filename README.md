@@ -243,6 +243,8 @@ builder), that directory is included complete, research logs included, so it can
 - **Third-party notices:** `THIRD_PARTY_NOTICES.md`.
 - **Thanks:** Special thanks to Jade for helping test multiplayer!
   Thanks also to the MAME project for reference behavior and ROM set definitions.
+- **Platform artwork:** a photograph of a Sega Astro City cabinet by "The real dog god" (Wikimedia Commons, public domain), with
+  lettering added. Source and conversion: `experiments/U1-universal/pkg_rel/artwork/SOURCE.md`.
 - **AI assistance:** Claude Code (Anthropic) wrote most of this project's code and documentation under the direction of mmnbass;
   OpenAI Codex served as an independent, read-only reviewer at development checkpoints. Project direction, design decisions, and
   hardware validation were led by mmnbass. The underlying System 32 hardware model is based on Meathax's work (see Upstream).
@@ -252,7 +254,7 @@ builder), that directory is included complete, research logs included, so it can
 This is an independent, community-developed project. It is not affiliated with, endorsed by or sponsored by Sega, Marvel, Analogue or
 their respective rights holders.
 
-- **Trademarks:** Sega, System 32, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a
+- **Trademarks:** Sega, System 32, Astro City, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a
   trademark of its respective owner. Analogue and Analogue Pocket are trademarks of Analogue Enterprises Limited. All trademarks belong to their respective owners and are used here
   only to identify the hardware and games.
 - **No ROMs:** This repository and its releases do not include game ROM images or BIOS files; you make the ROM images from your own MAME ROM sets. Users are responsible for obtaining and using ROM images in accordance with applicable law. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: the 66-byte reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`), ROM checksums used to verify your files and, in the unmodified upstream snapshot, short test vectors and traces. None of them is a ROM image.

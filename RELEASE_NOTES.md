@@ -41,6 +41,8 @@ Alien3: The Gun
 * The core now recommends the ROM plugin: pupdate (5.9.0 or newer) offers to install it when it installs the core for the first
   time, and Pocket Sync (7.1 or newer) lists it among the core's suggested plugins.
 
+* New platform artwork for the Pocket's library: a photograph of a Sega Astro City cabinet (public domain, Wikimedia Commons).
+
 ## Fixes
 
 * Golden Axe (US) and Spider-Man (US) no longer pass a docked keyboard or mouse to players 3 and 4.

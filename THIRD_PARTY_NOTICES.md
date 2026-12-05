@@ -90,6 +90,13 @@ Analogue Pocket core.
 | `experiments/D2-pocket-top/rtl/third_party/sound_i2s.sv` | agg23 openFPGA-SNES / examples | none (provenance header added) |
 | `experiments/D2-pocket-top/rtl/third_party/sync_fifo.sv` | agg23 openFPGA-SNES / examples | dcfifo `use_eab` "ON" -> "OFF" (stated in its header) |
 
+## Platform artwork photograph
+
+`Platforms/_images/segas32.bin` is made from "Sega astro city candy cab.jpg" by "The real dog god" on Wikimedia Commons
+(https://commons.wikimedia.org/wiki/File:Sega_astro_city_candy_cab.jpg), which its author released into the public domain. The
+photograph, the composed master image and the conversion scripts are in `experiments/U1-universal/pkg_rel/artwork/` (see `SOURCE.md`
+there). The "Sega / System 32" lettering was rendered with Helvetica Neue; only the resulting pixels are included, not the font.
+
 ## Tools used to build, not distributed
 
 - Intel Quartus Prime Lite 25.1std.0, via the `ghcr.io/nikleberg/quartus` images pinned in `experiments/V2-datapath-floor/toolchain.json` (key `pocket`; key `de10`, `raetro/quartus:17.1`, is an earlier research board): Intel's terms.
@@ -97,6 +104,6 @@ Analogue Pocket core.
 
 ## Trademarks
 
-Sega, System 32 and Golden Axe are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a trademark of its
+Sega, System 32, Astro City and Golden Axe are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a trademark of its
 respective owner. Analogue and Analogue Pocket are trademarks of Analogue Enterprises Limited. These names are used only to identify the hardware and games. This project is not affiliated
 with or endorsed by any of them.
