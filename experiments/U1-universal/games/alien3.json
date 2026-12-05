@@ -1,0 +1,29 @@
+{
+  "set": "alien3",
+  "title": "Alien3: The Gun (World)",
+  "mra": "references/s32/releases/Alien3 The Gun (World).mra",
+  "descriptor": "080c0083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc (MSM6253 A/D board 837-7536); byte 1 = 0x0C: gun_aim + coin_swap (Alien3 positional guns and cabinet coin / trigger wiring); byte 3 = 0x83: sprite banks",
+  "input_profile": 1,
+  "input_profile_note": "the gun board overrides P1_A / P2_A / SERVICE12 (u1_gun); profile 1 only sets the pad-type gating of ports 2-4",
+  "sprite_ram": "external",
+  "sprite_ram_note": "A3-SR: Alien3's sprite list uses all 64 pages of the 128 KB sprite RAM (measured 2026-11-27); the 11-page window overflows, so its sprite RAM is the SRAM's bank 1 (configuration word 13 bit 1)",
+  "expected_sums": {
+    "sum0": "4c5f1ce8",
+    "fl0": "665a80fd",
+    "sum1": "1fafee0f",
+    "fl1": "94439851",
+    "sum2": "88249366",
+    "fl2": "751f7c54"
+  },
+  "expected_sums_source": "the simulation verifier's sums of the slot files built by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "hiscore": {
+    "wram_offset": "f2bc",
+    "bytes": 120,
+    "first_byte": "80",
+    "marker_byte": "4d",
+    "marker_offset": "76",
+    "tag": "0005"
+  },
+  "hiscore_note": "TOP 15 ranking: 15 records of 8 bytes at work RAM 0xF2BC (rank 1 first): a 3-byte score + 0x00, three initials + 0x00. MAME hiscore.dat (plugins/hiscore) saves exactly this block for alien3 / alien3j / alien3u (@maincpu 20f2bc, 0x78, start 0x80, end 0x00). Found 2026-11-27 in simulation work-RAM dumps: written by the game by frame 300 and unchanged through frames 600 / 900 of the attract (World), identical in the US set. Markers: byte 0 = 0x80 (rank 1's score, low byte) and byte 0x76 = 0x4D ('M' of the last default name MIM); MAME's end byte 0x00 is not used (cleared RAM reads 0x00). Own tag per set."
+}

@@ -33,7 +33,7 @@ Rules (each one a check below):
         size_exact 0x40 (U1b review finding 1: APF writes whole 32-bit words, so a 61-63-byte file would reach the core as 64 bridge
         bytes and pass the RTL's "every word written" completeness check; with size_exact APF loads only a 64-byte file [D]). No
         other slot sets size_exact.
-  R4  each game (experiments/U1-universal/games/<set>.json) has its instance file (<full title>.json): magic, data_path "", core_select id 0 / select false;
+  R4  each game (experiments/U1-universal/games/<set>.json) has its instance file (<full title>.json): magic, data_path "", core_select id 0 / select true (explicit selection, Michael 2026-12-05; RC4's {0, false} failed an in-menu switch);
       data_slots name ids 1, 2, 3, 6, 7 (and 4 only if the game has a default-EEPROM file), each once, never 0 or 10, ids that data.json
       declares; flat ASCII names; no file name is used by two games; the id-6 file is in the package, equals u1_cfg.make(<set>) byte
       for byte and its sha256 is the games/cfg_files.sha256 entry (configuration identity), decodes with reason 0 (u1_cfg's reference
@@ -42,7 +42,10 @@ Rules (each one a check below):
   R6  video / input / platform / images / bitstream as the GA2Play8 and SpidPlay1 validators (input = GA2Play8's six mappings).
   R7 / R8 (release identity mmnbass.System32 only; ported from release/s32-v0.1 for v0.2.0): LICENSE.txt = the complete GPL-3.0
       text, THIRD_PARTY_NOTICES.txt holds every compiled T80 / agg23 notice verbatim (extracted from the sources; --upstream or
-      S32_UPSTREAM for a worktree without references/s32), updaters.json = {"declare_ai": DECLARE_AI}; input labels game-neutral."""
+      S32_UPSTREAM for a worktree without references/s32), updaters.json = {"plugins": PLUGINS, "declare_ai": DECLARE_AI}; input labels game-neutral.
+  DUAL (v0.3.0 two-bitstream release, PKG_BITSTREAMS="std:0,a3:1", Michael 2026-12-05): core.json cores = [std id 0 bitstream.rbf_r,
+      alien3 id 1 a3.rbf_r]; R1 adds a3.rbf_r; R4 core_select = {the set's bitstream id, true}; R6 checks a3.rbf_r against --rbf-a3;
+      R9 reads the configuration values from the a3 top (the interact menu is shared; the std top has no mouse registers)."""
 import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
@@ -53,18 +56,42 @@ sys.path.insert(0, str(U1))
 import u1_cfg  # noqa: E402
 
 RTL = U1 / "rtl" / "derived" / "d2_core_top_rel.sv"
+if os.environ.get("PKG_RTL"):   # PROF (prof/a3-spec): the profile top the package's bitstream is fitted from (package_a3.sh: the a3 top)
+    RTL = Path(os.environ["PKG_RTL"]) if os.path.isabs(os.environ["PKG_RTL"]) else ROOT / os.environ["PKG_RTL"]
+RTL_STD = U1 / "rtl" / "derived" / "d2_core_top_std.sv"
+RELEASE_FITS = {"std": "44e0fe990c9aa4b649b8cf9d15a44c856a08d24a3faa19517e3391dc608e8695",   # v0.3.0: fit run 47396284376 seed 2 (bitstream.rbf_r)
+                "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r)
+RELEASE_FITS_REQUIRED = "--release-fits" in sys.argv   # DUAL: the std bitstream's profile top
+def _tpl_mapping():   # DUAL from the committed templates (never from the package under test, never from the environment; Codex V030-PUB r1 #7)
+    t = Path(os.environ.get("PKG_TEMPLATES", Path(__file__).resolve().parent)) / "Cores" / os.environ.get("PKG_CORE", "mmnbass.System32") / "core.json"
+    cores = json.loads(t.read_text())["core"]["cores"]
+    if len(cores) == 1: return ""
+    ids = {c["name"]: c["id"] for c in cores}
+    return f"std:{ids['std']},a3:{ids['alien3']}"
+_MAP = _tpl_mapping()
+def _parse_map(v):   # Codex V030-PUB r2 #15: "a3:1,std:0" and "std:0,a3:1" are the same mapping
+    return dict((k, int(i)) for k, i in (x.split(":") for x in v.split(","))) if v else {}
+if _parse_map(os.environ.get("PKG_BITSTREAMS", _MAP)) != _parse_map(_MAP):
+    sys.exit(f"refusing: PKG_BITSTREAMS={os.environ['PKG_BITSTREAMS']!r} disagrees with the templates' core.json ({_MAP or 'one bitstream'})")
+if _MAP: os.environ["PKG_BITSTREAMS"] = _MAP
+if os.environ.get("PKG_BITSTREAMS") and not os.environ.get("PKG_RTL"):
+    RTL = U1 / "rtl" / "derived" / "d2_core_top_a3.sv"   # DUAL: the shared interact menu follows the a3 top (R9)
 VIDEO_RTL = ROOT / "experiments" / "P1-pocket-top" / "rtl" / "ga2_video.sv"
 CORE_DIR, PLATFORM = os.environ.get("PKG_CORE", "mmnbass.System32"), os.environ.get("PKG_PLATFORM", "segas32")   # SN: overridable (package_sn.sh)
-VERSION = os.environ.get("PKG_VERSION", "0.2.0")   # v0.2.0 (Michael 2026-11-24; v0.1.0 = the first public release); SN: overridable
+VERSION = os.environ.get("PKG_VERSION", "0.3.0")   # v0.3.0 (Alien3; v0.2.0 2026-11-24, v0.1.0 = the first public release); SN / A3: overridable
 GAME_TITLES = ("Golden Axe: The Revenge of Death Adder", "Spider-Man: The Videogame", "SegaSonic The Hedgehog")
 INST = f"Assets/{PLATFORM}/{CORE_DIR}"
 COMMON = f"Assets/{PLATFORM}/common"
 ORDER = [0, 1, 2, 3, 10, 4, 6, 7]
-EEPROM_DEFAULT_GAMES = {"spidman", "spidmanu", "spidmanj"}             # games whose instance names a default-EEPROM file (SpidPlay1's optional image); GA2 has none
+EEPROM_DEFAULT_GAMES = {"spidman", "spidmanu", "spidmanj",            # games whose instance names a default-EEPROM file (SpidPlay1's optional image); GA2 has none
+                        "alien3", "alien3u", "alien3j"}               # A3: the set's factory EEPROM from MAME's set (build_roms.py)
 ICON_BYTES, PLAT_BYTES = 36 * 36 * 2, 521 * 165 * 2
 ROMLIKE_EXT = {".bin", ".rom", ".zip", ".7z", ".mra", ".j64", ".jag", ".abs", ".cof", ".sav", ".mpr", ".epr", ".hex"}
 ROMLIKE_SIZES = {1 << 20, 2 << 20, 4 << 20, 8 << 20, 16 << 20, 512 << 10, 256 << 10, 128 << 10}
 DECLARE_AI = ["Claude Code", "OpenAI Codex"]          # R8 (release identity only)
+PLUGINS = ["https://github.com/mmnbass/pocket-plugin-System32"]   # R8 (v0.3.0): the recommended ROM plugin. pupdate >= 5.9.0
+# offers it on a fresh install, Pocket Sync >= 7.1 lists it as suggested; Pocket Sync matches the URL as an exact string, so this
+# canonical form (https, github.com, no trailing slash, no .git) is required, and a wrong type breaks Pocket Sync's list for every core
 WANT_NAMES = ["Button 1", "Button 2", "Button 3", "Button 3 (alt)", "Service (operator buttons on)", "Test (operator buttons on)", "Start", "Coin"]   # release: game-neutral labels (v0.1), + operator L / R
 GPL3_SHA256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"   # the canonical GNU GPL v3 text (gpl-3.0.txt)
 SOURCE_URL = "https://github.com/mmnbass/openfpga-System32"
@@ -73,6 +100,12 @@ MIT_FILES = ("experiments/P1-pocket-top/rtl/third_party/data_loader.sv", "experi
 T80_FILES = ("T80.vhd", "T80_ALU.vhd", "T80_MCode.vhd", "T80_Reg.vhd", "T80pa.vhd", "T80s.vhd")   # the T80 files the release compiles
 UPSTREAM = [ROOT / "references" / "s32"]                     # --upstream overrides (a worktree without the submodule checked out)
 RELEASE = CORE_DIR == "mmnbass.System32"   # R7 / R8 / labels apply to the public identity (the SN test identity is unchanged)
+BITSTREAMS = os.environ.get("PKG_BITSTREAMS", "")   # DUAL: "std:0,a3:1"
+DUAL = bool(BITSTREAMS)
+WANT_CORES = ([{"name": "std", "id": 0, "filename": "bitstream.rbf_r"}, {"name": "alien3", "id": 1, "filename": "a3.rbf_r"}] if DUAL
+              else [{"name": "default", "id": 0, "filename": "bitstream.rbf_r"}])
+def bs_id(s):   # the bitstream a set runs on (u1_pkg.bitstream_id)
+    return dict((k, int(i)) for k, i in (x.split(":") for x in BITSTREAMS.split(",")))["a3" if s.startswith("alien3") else "std"] if DUAL else 0
 WANT_MAP = [(0, "pad_btn_a"), (1, "pad_btn_b"), (2, "pad_btn_x"), (3, "pad_btn_y"), (4, "pad_trig_l"), (5, "pad_trig_r"), (20, "pad_btn_start"), (21, "pad_btn_select")]   # MP: L / R = Service / Test (operator buttons)
 FRAMEWORK = {"target_product": "Analogue Pocket", "version_required": "1.1", "sleep_supported": False,
              "dock": {"supported": True, "analog_output": False}, "hardware": {"link_port": False, "cartridge_adapter": -1}}
@@ -154,7 +187,7 @@ def rtl_constants():
     c["eep_mux"] = int(re.search(r"32'h([0-9a-fA-F])xxxxxxx: bridge_rd_data <= eep_bridge_rd_data", t).group(1), 16) << 28
     c["dt_addr"] = int(re.search(r"datatable_addr = 10'd(\d+)", t).group(1))
     c["dt_size"] = int(re.search(r"datatable_data = 32'd(\d+)", t).group(1))
-    c["cfg_gate"] = re.search(r"\|\|\s*!u1_ok\b(?:\s*\|\|\s*![A-Za-z_][A-Za-z0-9_]*)*\)\s*begin\s*rst_r\s*<=\s*1'b1", t) is not None   # the CPU reset waits for a valid file (WC: further OR terms may follow)
+    c["cfg_gate"] = re.search(r"\|\|\s*!u1_ok\b(?:\s*\|\|\s*!?[A-Za-z_][A-Za-z0-9_]*)*\)\s*begin\s*rst_r\s*<=\s*1'b1", t) is not None   # the CPU reset waits for a valid file (WC: further OR terms may follow; A3-SR: + u1_mhold)
     v = VIDEO_RTL.read_text()
     c["w"] = int(re.search(r"H_PIXELS\s*=\s*(\d+)", v).group(1)); c["h"] = int(re.search(r"V_LINES\s*=\s*(\d+)", v).group(1))
     return c
@@ -171,12 +204,22 @@ def P(s):
         return None
 
 
-def validate(pkg, rbf=None):
+def validate(pkg, rbf=None, rbf_a3=None):
     pkg = Path(pkg); errs = []; E = errs.append
     try:
         K = rtl_constants()
     except Exception as e:
         return [f"cannot parse RTL constants: {e}"]
+    if DUAL:
+        global RTL
+        r0 = RTL; RTL = RTL_STD
+        try:
+            Ks = rtl_constants()
+        except Exception as e:
+            Ks = f"cannot parse: {e}"
+        finally:
+            RTL = r0
+        if Ks != K: E(f"DUAL: the std top's RTL contract differs from the a3 top's ({RTL_STD.name} vs {RTL.name})")
     G = games()
     # ---- the RTL contract the package depends on
     if K["ids"] != [1, 2, 3, 7]: E(f"RTL requestwrite size latches {K['ids']} != [1, 2, 3, 7]")
@@ -192,14 +235,14 @@ def validate(pkg, rbf=None):
     # ---- R1 file set
     files = {str(p.relative_to(pkg)).replace(os.sep, "/") for p in pkg.rglob("*") if p.is_file()}
     expected = {f"Cores/{CORE_DIR}/{n}" for n in ("core.json", "data.json", "video.json", "input.json", "audio.json", "interact.json",
-                                                   "variants.json", "info.txt", "icon.bin", "bitstream.rbf_r") + (("LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "updaters.json") if RELEASE else ())} | {
+                                                   "variants.json", "info.txt", "icon.bin", "bitstream.rbf_r") + (("LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "updaters.json") if RELEASE else ()) + (("a3.rbf_r",) if DUAL else ())} | {
         f"Platforms/{PLATFORM}.json", f"Platforms/_images/{PLATFORM}.bin", f"{COMMON}/README.txt"} | {
         f"{COMMON}/{s}_u1cfg.bin" for s in G} | {f"{INST}/{iname(s)}" for s in G}
     for f in sorted(expected - files): E(f"R1 missing file: {f}")
     for f in sorted(files - expected): E(f"R1 unexpected file: {f}")
     for f in sorted(files):
         p = pkg / f; n = p.stat().st_size
-        if f.endswith("bitstream.rbf_r"): continue
+        if f == f"Cores/{CORE_DIR}/bitstream.rbf_r" or (DUAL and f == f"Cores/{CORE_DIR}/a3.rbf_r"): continue   # the bitstreams (exact paths)
         if f.endswith("_u1cfg.bin"):
             if n != 64: E(f"R1 configuration file {f} is {n} bytes, not 64")
             continue
@@ -231,7 +274,7 @@ def validate(pkg, rbf=None):
         for k in ("url", "date_release"):
             if not m.get(k): E(f"R2 core.json metadata.{k} missing")
         if c.get("framework") != FRAMEWORK: E(f"R2 core.json framework {c.get('framework')} != {FRAMEWORK}")
-        if c.get("cores") != [{"name": "default", "id": 0, "filename": "bitstream.rbf_r"}]: E(f"R2 core.json cores {c.get('cores')}: not ONE bitstream")
+        if c.get("cores") != WANT_CORES: E(f"R2 core.json cores {c.get('cores')} != {WANT_CORES}")
     # ---- R3 data.json
     d = J(f"Cores/{CORE_DIR}/data.json")
     slots = d["data"].get("data_slots", []) if d and "data" in d else []
@@ -294,7 +337,7 @@ def validate(pkg, rbf=None):
         it = d.get("instance", {})
         if it.get("magic") != "APF_VER_1": E(f"R4 {s}: instance magic {it.get('magic')!r}")
         if it.get("data_path") != "": E(f"R4 {s}: data_path {it.get('data_path')!r} != '' (files are found as their data slots would find them)")
-        if it.get("core_select") != {"id": 0, "select": False}: E(f"R4 {s}: core_select {it.get('core_select')} (one bitstream: id 0, select false)")
+        if it.get("core_select") != {"id": bs_id(s), "select": True}: E(f"R4 {s}: core_select {it.get('core_select')} != {{'id': {bs_id(s)}, 'select': True}} (the set's bitstream, explicit selection is canonical)")
         if it.get("memory_writes"): E(f"R4 {s}: memory_writes present (the configuration comes from the id-6 file, as simulated)")
         extra = set(it) - {"magic", "data_path", "core_select", "data_slots"}
         if extra: E(f"R4 {s}: unexpected instance keys {sorted(extra)}")
@@ -312,6 +355,8 @@ def validate(pkg, rbf=None):
             if fn in used and used[fn] != s: E(f"R4 {s}: file {fn} is also named by {used[fn]} (a file shared by two games)")
             used.setdefault(fn, s)
             if i in (1, 2, 3, 7) and fn not in readme: E(f"R4 {s}: ROM file {fn} is not described in {COMMON}/README.txt")
+            if i == 4 and fn != f"{s}_eeprom.bin": E(f"R4 {s}: default-EEPROM file {fn} must be {s}_eeprom.bin (its own set's)")
+            if i == 4 and fn not in readme: E(f"R4 {s}: default-EEPROM file {fn} is not described in {COMMON}/README.txt")
         cfn = next((x.get("filename") for x in ds if x.get("id") == 6), None)
         if cfn:
             cp = pkg / COMMON / cfn
@@ -344,16 +389,58 @@ def validate(pkg, rbf=None):
         except Exception:
             names = None
         if names != WANT_NAMES: E(f"R6 input.json labels {names} != {WANT_NAMES} (game-neutral)")
-    # R9 (MP): the core menu has exactly the "Operator buttons" check box, written (never read back, not persisted) to the address the RTL decodes
+    # R9 (MP; A3; rc3): the core menu has exactly the "Operator buttons" check box, the "Mouse speed" list and the "Controller 1 + mouse" list; the check box is, written (never read back, not persisted) to the address the RTL decodes
     ij = pkg / "Cores" / CORE_DIR / "interact.json"
     try:
         iv = json.loads(ij.read_text())["interact"]["variables"]
     except (OSError, ValueError, KeyError):
         iv = None
     rtl_op = re.search(r"bridge_wr && bridge_addr == 32'h([0-9A-Fa-f]{8})\) op_74 <=", RTL.read_text())
+    if DUAL:   # Codex V030-PUB r1 #8: one interact.json drives both bitstreams, so every menu register's address must be the same in both tops
+        for reg in ("op_74", "ms_74", "mx_74"):
+            ad = [re.findall(r"bridge_wr && bridge_addr == 32'h([0-9A-Fa-f]{8})\) " + reg + " <=", f.read_text()) for f in (RTL, RTL_STD)]
+            if len(ad[0]) != 1 or ad[0] != ad[1]:
+                E(f"R9 DUAL: {reg}'s bridge address differs between {RTL.name} {ad[0]} and {RTL_STD.name} {ad[1]}")
     want_iv = [{"name": "Operator buttons", "id": 1, "type": "check", "enabled": True, "persist": False, "writeonly": True,
                 "address": f"0x{rtl_op.group(1).upper() if rtl_op else 'MISSING'}", "defaultval": 0, "value": 1, "value_off": 0}]
-    if iv != want_iv: E(f"R9 interact.json variables {iv} != {want_iv} (operator buttons, RTL address)")
+    # A3 (2026-11-29): the "Mouse speed" list, persisted, written to the address the RTL decodes; value 0 = Normal = the RTL's reset value
+    rtl_ms = re.search(r"bridge_wr && bridge_addr == 32'h([0-9A-Fa-f]{8})\) ms_74 <=", RTL.read_text())
+    want_iv.append({"name": "Mouse speed", "id": 2, "type": "list", "enabled": True, "persist": True, "writeonly": True,
+                    "address": f"0x{rtl_ms.group(1).upper() if rtl_ms else 'MISSING'}", "defaultval": 0,
+                    "options": [{"value": 0, "name": "Normal"}, {"value": 1, "name": "Slow"}, {"value": 2, "name": "Fast"}, {"value": 3, "name": "Very fast"}]})
+    # no "mask": a set mask bit is PRESERVED by the UI (Analogue interact.json), so a mask over [1:0] would freeze the speed (A3M2 #1);
+    # Normal first, so option index 0 and value 0 are both the default
+    # rc3 (2026-12-01): "Controller 1 + mouse", persisted, written to the address the RTL decodes; Plays P2 = value 0 = the RTL's reset
+    # value and the default (Michael), Shares P1 = 1; no mask (as Mouse speed)
+    rtl_mx = re.search(r"bridge_wr && bridge_addr == 32'h([0-9A-Fa-f]{8})\) mx_74 <=", RTL.read_text())
+    # PROF a3 F2 / default (Michael 2026-12-04): each list's defaultval is its register's configuration value, read from the RTL's
+    # declaration (the initialiser; when the declaration carries a POWER_UP_LEVEL assignment it must agree with the initialiser);
+    # rel / std: 0 and 0 as before; a3: Mouse speed 0 (Normal), Controller 1 + mouse 1 (Shares P1)
+    def cfgval(reg, w):
+        # Codex A3-MXFIX r1 #6: the attribute is parsed wherever it is attached (same line or the lines above, any whitespace):
+        # every (* ... *) between the previous statement's ';' and the declaration belongs to it
+        t = RTL.read_text()
+        ds = list(re.finditer(r"\breg\s*(?:\[1:0\]\s*)?" + reg + r"\s*=\s*" + w + r"'[bd](\d)\s*;", t))
+        if len(ds) != 1:
+            E(f"R9 {RTL.name}: expected one declaration of {reg} with its configuration value, found {len(ds)}"); return -1
+        m = ds[0]; v = int(m.group(1))
+        # Codex A3-MXFIX r2 #6: both comment forms are stripped before the previous statement's ';' is located
+        pre = re.sub(r"/\*.*?\*/|//[^\n]*", " ", t[max(0, m.start() - 2000):m.start()], flags=re.S); pre = pre[pre.rfind(";") + 1:]
+        lv = re.findall(r'POWER_UP_LEVEL\s+(\w+)', " ".join(re.findall(r"\(\*(.*?)\*\)", pre, re.S)))
+        if len(lv) > 1 or (lv and lv[0] not in ("LOW", "HIGH")):
+            E(f"R9 {RTL.name}: {reg}: POWER_UP_LEVEL {lv} (one LOW or HIGH expected)")
+        elif lv and (lv[0] == "HIGH") != (v != 0):
+            E(f"R9 {RTL.name}: {reg} POWER_UP_LEVEL {lv[0]} disagrees with its initialiser {v} (simulation and hardware would differ)")
+        if DUAL and RTL != RTL_STD and not lv:   # Codex V030-PUB r1 #8: PROF a3 F2 guarantees the configuration value with the attribute
+            E(f"R9 {RTL.name}: {reg} has no POWER_UP_LEVEL attribute (the a3 top must guarantee its configuration value)")
+        if lv == ["HIGH"] and w == "2":
+            E(f"R9 {RTL.name}: {reg}: a 2-bit POWER_UP_LEVEL HIGH is not a single value")
+        return v
+    want_iv[1]["defaultval"] = cfgval("ms_74", "2")
+    want_iv.append({"name": "Controller 1 + mouse", "id": 3, "type": "list", "enabled": True, "persist": True, "writeonly": True,
+                    "address": f"0x{rtl_mx.group(1).upper() if rtl_mx else 'MISSING'}", "defaultval": cfgval("mx_74", "1"),
+                    "options": [{"value": 0, "name": "Plays P2"}, {"value": 1, "name": "Shares P1"}]})
+    if iv != want_iv: E(f"R9 interact.json variables {iv} != {want_iv} (operator buttons, mouse speed, controller 1 + mouse, RTL addresses)")
     pj = pkg / "Platforms" / f"{PLATFORM}.json"
     if pj.is_file():
         try:
@@ -369,6 +456,13 @@ def validate(pkg, rbf=None):
             elif any(b[1::2]): E(f"R6 {f}: nonzero high bytes")
             elif len(set(b[0::2])) < 2: E(f"R6 {f}: blank image")
     rp = cdir / "bitstream.rbf_r"
+    if DUAL and rbf is None: E("R6 DUAL: no --rbf given: bitstream.rbf_r cannot be checked against its fit")   # Codex V030-PUB r1 #6
+    if DUAL:   # Codex V030-PUB r2 #6: an accepted release fit given as the other profile's rbf is refused; with --release-fits both must be exactly the accepted fits
+        for arg, want, other in ((rbf, "std", "a3"), (rbf_a3, "a3", "std")):
+            if arg is None: continue
+            hs = hashlib.sha256(Path(arg).read_bytes()).hexdigest()
+            if hs == RELEASE_FITS[other]: E(f"R6 DUAL: the {want} rbf given is the accepted {other} fit ({hs[:8]}): arguments swapped")
+            if RELEASE_FITS_REQUIRED and hs != RELEASE_FITS[want]: E(f"R6 DUAL --release-fits: the {want} rbf {hs[:8]} is not the accepted {want} fit {RELEASE_FITS[want][:8]}")
     if rp.is_file():
         r = rp.read_bytes()
         if not r: E("R6 bitstream.rbf_r is empty")
@@ -376,6 +470,17 @@ def validate(pkg, rbf=None):
             src = Path(rbf).read_bytes()
             if reverse_bits(src) != r: E("R6 bitstream.rbf_r is NOT the bit-reversal of the given rbf")
             if r == src: E("R6 bitstream.rbf_r equals the un-reversed rbf")
+    if DUAL:
+        ap = cdir / "a3.rbf_r"
+        if ap.is_file():
+            r = ap.read_bytes()
+            if not r: E("R6 a3.rbf_r is empty")
+            if rbf_a3 is None: E("R6 DUAL: no --rbf-a3 given: a3.rbf_r cannot be checked against its fit")
+            else:
+                src = Path(rbf_a3).read_bytes()
+                if reverse_bits(src) != r: E("R6 a3.rbf_r is NOT the bit-reversal of the given a3 rbf")
+                if r == src: E("R6 a3.rbf_r equals the un-reversed rbf")
+            if rp.is_file() and rp.read_bytes() == r: E("R6 DUAL: bitstream.rbf_r and a3.rbf_r are identical")
     if RELEASE:
         # ---- R7 licence notices (the bitstream is a synthesized form of GPL, BSD-style (T80) and MIT (agg23) sources)
         lp, np_ = cdir / "LICENSE.txt", cdir / "THIRD_PARTY_NOTICES.txt"
@@ -398,16 +503,8 @@ def validate(pkg, rbf=None):
                 u = json.loads(up.read_text())
             except ValueError as ex:
                 E(f"R8 updaters.json is not valid JSON: {ex}"); u = None
-            if u is not None and u != {"declare_ai": DECLARE_AI}:
-                E(f"R8 updaters.json is not exactly {{\"declare_ai\": {DECLARE_AI}}}: {u}")
-        rp = cdir / "bitstream.rbf_r"
-        if rp.is_file():
-            r = rp.read_bytes()
-            if not r: E("R6 bitstream.rbf_r is empty")
-            if rbf is not None:
-                src = Path(rbf).read_bytes()
-                if reverse_bits(src) != r: E("R6 bitstream.rbf_r is NOT the bit-reversal of the given rbf")
-                if r == src: E("R6 bitstream.rbf_r equals the un-reversed rbf")
+            if u is not None and u != {"plugins": PLUGINS, "declare_ai": DECLARE_AI}:
+                E(f"R8 updaters.json is not exactly {{\"plugins\": {PLUGINS}, \"declare_ai\": {DECLARE_AI}}}: {u}")
     return errs
 
 
@@ -419,14 +516,25 @@ def selftest(work):
     work.mkdir(parents=True)
     fake = work / "FAKE_PLACEHOLDER_NOT_A_BITSTREAM.rbf"
     fake.write_bytes(b"FAKE PLACEHOLDER - NOT A BITSTREAM - for package validation only\n" + bytes(range(256)) * 16)
-    r = subprocess.run([str(HERE / os.environ.get("PKG_SCRIPT", "package_rel.sh")), str(fake), str(work / "pkg")], capture_output=True, text=True)
+    fake_a3 = work / "FAKE_PLACEHOLDER_A3_NOT_A_BITSTREAM.rbf"   # DUAL: a second, different placeholder
+    fake_a3.write_bytes(b"FAKE A3 PLACEHOLDER - NOT A BITSTREAM - for package validation only\n" + bytes(range(255, -1, -1)) * 6001)   # > 1 MiB: the positive exercises the bitstream size exemption
+    for f, prof in ((fake, "std"), (fake_a3, "a3")):   # DUAL: package_rel.sh requires each rbf's provenance sidecar to name its profile
+        Path(f"{f}.provenance.json").write_text(json.dumps({"profile": prof, "rbf_sha256": hashlib.sha256(f.read_bytes()).hexdigest()}))
+    if DUAL:   # Codex V030-PUB r1 #6: the two rbfs given in the wrong order are refused before anything is staged
+        r = subprocess.run([str(HERE / os.environ.get("PKG_SCRIPT", "package_rel.sh")), str(fake_a3), str(work / "pkg_swapped"), str(fake)], capture_output=True, text=True)
+        hit = r.returncode != 0 and "provenance" in r.stderr and not (work / "pkg_swapped").exists()
+        print(f"NEGATIVE dual_rbf_args_swapped: {'FAILS as required' if hit else 'NOT CAUGHT'}  ({r.stderr.strip()[:150]})"); nswap_ok = hit
+    r = subprocess.run([str(HERE / os.environ.get("PKG_SCRIPT", "package_rel.sh")), str(fake), str(work / "pkg")] + ([str(fake_a3)] if DUAL else []), capture_output=True, text=True)
     print(r.stdout[-1200:], r.stderr[-400:])
     if r.returncode:
         sys.exit("package_rel.sh failed")
     stage = work / "pkg" / "stage"
-    e = validate(stage, fake)
+    e = validate(stage, fake, fake_a3 if DUAL else None)
     print("POSITIVE:", "PASS" if not e else f"FAIL {e}")
-    ok = not e
+    ok = not e and (nswap_ok if DUAL else True)
+    if DUAL:
+        e2 = validate(stage, None, fake_a3); hit = any("no --rbf given" in x for x in e2)
+        print(f"NEGATIVE dual_no_std_rbf: {'FAILS as required' if hit else 'NOT CAUGHT'}"); ok &= hit
     cd = f"Cores/{CORE_DIR}"
 
     def data(fn):
@@ -510,20 +618,33 @@ def selftest(work):
         ("instance_names_undeclared_slot", inst("ga2u", lambda i, b: i["data_slots"].append({"id": 8, "filename": "x.bin"})), "not declared"),
         ("instance_data_path", inst("spidman", lambda i, b: i.update(data_path="spidman/")), "data_path"),
         ("instance_core_select", inst("ga2u", lambda i, b: i.update(core_select={"id": 1, "select": True})), "core_select"),
+        ("instance_core_select_implicit", inst("spidman", lambda i, b: i.update(core_select={"id": 0, "select": False})), "core_select"),
         ("instance_memory_writes", inst("ga2u", lambda i, b: i.update(memory_writes=[{"address": "0x60000000", "data": "0x0"}])), "memory_writes"),
         ("instance_subfolder_name", inst("ga2u", lambda i, b: b[1].update(filename="ga2u/ga2u_main.bin")), "flat ASCII"),
         ("instance_missing", lambda d: (d / INST / iname("spidman")).unlink(), "no instance file"),
+        ("alien3_no_eeprom_default", inst("alien3", lambda i, b: i["data_slots"].remove(b[4])), "instance data slot ids"),
+        ("alien3j_uses_world_eeprom", inst("alien3j", lambda i, b: b[4].update(filename="alien3_eeprom.bin")), "must be alien3j_eeprom.bin"),
+        ("ga2_gains_eeprom_default", inst("ga2", lambda i, b: i["data_slots"].append({"id": 4, "filename": "ga2_eeprom.bin"})), "instance data slot ids"),
         ("instance_in_common", move(INST + "/" + iname("ga2u"), COMMON + "/" + iname("ga2u")), "unexpected file"),
         ("instance_extra", put(f"{INST}/ga2u.json", (stage / INST / iname("ga2u")).read_bytes()), "unexpected file"),   # an obsolete short-name instance file
         ("rom_included", put(f"{COMMON}/ga2u_main.bin", bytes(2 << 20)), "ROM-like"),
         ("readme_missing_rom_name", lambda d: (d / COMMON / "README.txt").write_text("no names\n"), "not described"),
-        ("two_bitstreams", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace(
-            '"filename": "bitstream.rbf_r"\n      }\n    ]', '"filename": "bitstream.rbf_r"\n      },\n      {"name": "b", "id": 1, "filename": "b.rbf_r"}\n    ]')), "ONE bitstream"),
+        ("extra_bitstream", lambda d: (d / cd / "core.json").write_text(__import__("json").dumps({"core": {**__import__("json").loads((d / cd / "core.json").read_text())["core"],
+            "cores": __import__("json").loads((d / cd / "core.json").read_text())["core"]["cores"] + [{"name": "b", "id": 7, "filename": "b.rbf_r"}]}}, indent=2)), "R2 core.json cores"),
         ("platform_mismatch", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace(f'"{PLATFORM}"', '"ga2rc1"', 1)), "platform_ids"),
         ("operator_persisted", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"persist": false', '"persist": true')), "R9"),
         ("operator_address", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace("0x90000000", "0x80000000")), "R9"),
         ("operator_default_on", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"defaultval": 0', '"defaultval": 1')), "R9"),
         ("operator_missing", lambda d: (d / cd / "interact.json").write_text('{"interact": {"magic": "APF_VER_1", "variables": [], "messages": []}}'), "R9"),
+        ("mouse_speed_address", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace("0x90000004", "0x90000008")), "R9"),
+        ("mouse_speed_not_persisted", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"persist": true', '"persist": false')), "R9"),
+        ("mouse_speed_masked", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"address": "0x90000004",', '"address": "0x90000004",\n        "mask": "0x00000003",')), "R9"),
+        ("mx_address", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"address": "0x90000008"', '"address": "0x9000000C"')), "R9"),
+        ("mx_not_persisted", lambda d: (d / cd / "interact.json").write_text(__import__("re").sub(r'("Controller 1 \+ mouse"[\s\S]*?"persist": )true', r'\g<1>false', (d / cd / "interact.json").read_text())), "R9"),
+        ("mx_default_flipped", lambda d: (d / cd / "interact.json").write_text(__import__("re").sub(r'("Controller 1 \+ mouse"[\s\S]*?"defaultval": )(\d)', lambda m: m.group(1) + str(1 - int(m.group(2))), (d / cd / "interact.json").read_text())), "R9"),
+        ("mx_options_swapped", lambda d: (d / cd / "interact.json").write_text((d / cd / "interact.json").read_text().replace('"name": "Plays P2"', '"name": "TMP"').replace('"name": "Shares P1"', '"name": "Plays P2"').replace('"name": "TMP"', '"name": "Shares P1"')), "R9"),
+        ("mx_missing", lambda d: (d / cd / "interact.json").write_text(__import__("json").dumps({"interact": {**__import__("json").loads((d / cd / "interact.json").read_text())["interact"], "variables": __import__("json").loads((d / cd / "interact.json").read_text())["interact"]["variables"][:2]}})), "R9"),
+        ("mouse_speed_default_fast", lambda d: (d / cd / "interact.json").write_text(__import__("re").sub(r'("Mouse speed"[\s\S]*?"defaultval": )0', r'\g<1>2', (d / cd / "interact.json").read_text())), "R9"),
         ("input_mapping_changed", lambda d: (d / cd / "input.json").write_text((d / cd / "input.json").read_text().replace("pad_btn_x", "pad_btn_l")), "mappings"),
         ("rbf_r_flipped_bit", flip, "NOT the bit-reversal"),
         ("missing_icon", lambda d: (d / cd / "icon.bin").unlink(), "missing file"),
@@ -546,21 +667,85 @@ def selftest(work):
             ("notices_no_source_url", lambda d: (d / cd / "THIRD_PARTY_NOTICES.txt").write_text((d / cd / "THIRD_PARTY_NOTICES.txt").read_text().replace(
                 SOURCE_URL, "the project page")), "source address"),
             ("updaters_missing", lambda d: (d / cd / "updaters.json").unlink(), "missing file: Cores/mmnbass.System32/updaters.json"),
-            ("updaters_codex_dropped", lambda d: (d / cd / "updaters.json").write_text('{"declare_ai": ["Claude Code"]}\n'), "R8 updaters.json is not exactly"),
+            ("updaters_codex_dropped", lambda d: (d / cd / "updaters.json").write_text('{"plugins": ["https://github.com/mmnbass/pocket-plugin-System32"], "declare_ai": ["Claude Code"]}\n'), "R8 updaters.json is not exactly"),
+            ("updaters_plugin_dropped", lambda d: (d / cd / "updaters.json").write_text('{"declare_ai": ["Claude Code", "OpenAI Codex"]}\n'), "R8 updaters.json is not exactly"),
+            ("updaters_plugin_url_noncanonical", lambda d: (d / cd / "updaters.json").write_text('{"plugins": ["https://github.com/mmnbass/pocket-plugin-System32/"], "declare_ai": ["Claude Code", "OpenAI Codex"]}\n'), "R8 updaters.json is not exactly"),
+            ("updaters_plugin_not_a_list", lambda d: (d / cd / "updaters.json").write_text('{"plugins": "https://github.com/mmnbass/pocket-plugin-System32", "declare_ai": ["Claude Code", "OpenAI Codex"]}\n'), "R8 updaters.json is not exactly"),
             ("updaters_invalid_json", lambda d: (d / cd / "updaters.json").write_text('{"declare_ai": ["Claude Code", "OpenAI Codex"]\n'), "R8 updaters.json is not valid JSON"),
             ("label_game_specific", lambda d: (d / cd / "input.json").write_text((d / cd / "input.json").read_text().replace('"Button 1"', '"Button 1 (Attack)"')), "game-neutral"),
         ]
+    if DUAL:
+        def flip_a3(d):
+            p = d / cd / "a3.rbf_r"; b = bytearray(p.read_bytes()); b[100] ^= 1; p.write_bytes(bytes(b))
+        cases += [
+            ("dual_large_extra_file", lambda d: (d / cd / "a3x.rbf_r").write_bytes(b"x" * ((1 << 20) + 17)), "larger than 1 MiB"),
+            ("dual_a3_missing", lambda d: (d / cd / "a3.rbf_r").unlink(), "missing file: Cores/mmnbass.System32/a3.rbf_r"),
+            ("dual_a3_flipped_bit", flip_a3, "a3.rbf_r is NOT the bit-reversal"),
+            ("dual_a3_equals_std", lambda d: (d / cd / "a3.rbf_r").write_bytes((d / cd / "bitstream.rbf_r").read_bytes()), "identical"),
+            ("dual_one_core", lambda d: (d / cd / "core.json").write_text(__import__("re").sub(r',\s*\{\s*"name": "alien3"[^}]*\}', "", (d / cd / "core.json").read_text())), "R2 core.json cores"),
+            ("dual_core_ids_swapped", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace('"id": 1', '"id": 9').replace('"id": 0', '"id": 1').replace('"id": 9', '"id": 0')), "R2 core.json cores"),
+            ("dual_alien3_on_std", inst("alien3", lambda i, b: i.update(core_select={"id": 0, "select": True})), "core_select"),
+            ("dual_alien3j_implicit", inst("alien3j", lambda i, b: i.update(core_select={"id": 1, "select": False})), "core_select"),
+            ("dual_std_on_a3", inst("sonic", lambda i, b: i.update(core_select={"id": 1, "select": True})), "core_select"),
+            ("dual_mx_default_std", lambda d: (d / cd / "interact.json").write_text(__import__("re").sub(r'("Controller 1 \+ mouse"[\s\S]*?"defaultval": )1', r'\g<1>0', (d / cd / "interact.json").read_text())), "R9"),
+        ]
     for name, edit, want in cases:
         dst = work / f"neg_{name}"; shutil.copytree(stage, dst)
+        before = {p: p.read_bytes() for p in dst.rglob("*") if p.is_file()}
         try:
             edit(dst)
+            after = {p: p.read_bytes() for p in dst.rglob("*") if p.is_file()}
+            if after == before: raise ValueError("the tamper changed no file")
         except Exception as ex:                                   # noqa: BLE001
             print(f"NEGATIVE {name}: tamper did not apply ({ex!r})"); ok = False; continue
-        e = validate(dst, fake)
+        e = validate(dst, fake, fake_a3 if DUAL else None)
         hit = any(want in x for x in e)
         print(f"NEGATIVE {name}: {'FAILS as required' if hit else 'NOT CAUGHT'}  ({next((x for x in e if want in x), e[0] if e else 'no error')[:150]})")
         ok &= hit
-    print(f"SELFTEST: {'PASS' if ok else 'FAIL'} (positive + {len(cases)} negative controls)")
+    # R9 against the RTL (Codex A3-MXFIX r1 #6): an attribute that disagrees with the initialiser, in the layouts Verilog allows
+    global RTL
+    rtl0 = RTL; t0 = rtl0.read_text(); nr = 0
+    dm = re.search(r"\n([ \t]*)(?:\(\*[^\n]*?\*\)\s*)?reg\s*mx_74\s*=\s*1'b(\d)\s*;[^\n]*", t0)
+    if not dm:
+        print("NEGATIVE rtl_*: mx_74's declaration not found"); ok = False
+    else:
+        v = int(dm.group(2)); wrong = "LOW" if v else "HIGH"
+        for name, decl in (("rtl_attr_line_above", f'(* altera_attribute="-name POWER_UP_LEVEL {wrong}" *)\n    reg mx_74 = 1\'b{v};'),
+                           ("rtl_attr_spaces", f'(*  altera_attribute =  "-name POWER_UP_LEVEL {wrong}"  *)   reg   mx_74   =   1\'b{v} ;'),
+                           ("rtl_attr_two_lines", f'(* altera_attribute = "-name POWER_UP_LEVEL {wrong}" *)\n    // configuration value\n    reg mx_74 = 1\'b{v};'),
+                           ("rtl_attr_block_comment", f'(* altera_attribute = "-name POWER_UP_LEVEL {wrong}" *)\n    /* persisted; applies on first load */\n    reg mx_74 = 1\'b{v};')):
+            nr += 1
+            f = work / f"{name}.sv"; f.write_text(t0[:dm.start()] + "\n    " + decl + t0[dm.end():])
+            RTL = f
+            try:
+                e = validate(stage, fake, fake_a3 if DUAL else None)
+            finally:
+                RTL = rtl0
+            hit = any("disagrees with its initialiser" in x for x in e)
+            print(f"NEGATIVE {name}: {'FAILS as required' if hit else 'NOT CAUGHT'}  ({next((x for x in e if 'disagrees' in x), e[0] if e else 'no error')[:150]})")
+            ok &= hit
+    if DUAL:   # Codex V030-PUB r1 #8: a std-only menu-address change, and an a3 attribute removed while its initialiser stays
+        global RTL_STD
+        s0 = RTL_STD; ts = s0.read_text(); f = work / "rtl_std_op_address.sv"
+        f.write_text(ts.replace("bridge_addr == 32'h90000000) op_74", "bridge_addr == 32'h90000010) op_74")); RTL_STD = f
+        try:
+            e = validate(stage, fake, fake_a3)
+        finally:
+            RTL_STD = s0
+        hit = f.read_text() != ts and any("op_74's bridge address differs" in x for x in e); nr += 1
+        print(f"NEGATIVE rtl_std_op_address: {'FAILS as required' if hit else 'NOT CAUGHT'}"); ok &= hit
+        for reg in ("mx_74", "ms_74"):
+            f = work / f"rtl_attr_removed_{reg}.sv"
+            t1 = re.sub(r'\(\*\s*altera_attribute\s*=\s*"-name POWER_UP_LEVEL \w+"\s*\*\)\s*(reg\s*(?:\[1:0\]\s*)?' + reg + r'\b)', r"\1", t0, count=1)
+            f.write_text(t1); RTL = f
+            try:
+                e = validate(stage, fake, fake_a3)
+            finally:
+                RTL = rtl0
+            hit = t1 != t0 and any(f"{reg} has no POWER_UP_LEVEL" in x for x in e); nr += 1
+            print(f"NEGATIVE rtl_attr_removed_{reg}: {'FAILS as required' if hit else 'NOT CAUGHT'}"); ok &= hit
+        nr += 2   # dual_rbf_args_swapped, dual_no_std_rbf
+    print(f"SELFTEST: {'PASS' if ok else 'FAIL'} (positive + {len(cases) + nr} negative controls)")
     return 0 if ok else 1
 
 
@@ -575,7 +760,8 @@ if __name__ == "__main__":
     if not a or a[0].startswith("--"):
         sys.exit(__doc__)
     rbf = a[a.index("--rbf") + 1] if "--rbf" in a else None
-    errs = validate(a[0], rbf)
+    rbf_a3 = a[a.index("--rbf-a3") + 1] if "--rbf-a3" in a else None
+    errs = validate(a[0], rbf, rbf_a3)
     for x in errs:
         print("FAIL:", x)
     print("VALIDATION", "FAILED" if errs else "PASSED", f"({len(errs)} problem(s))")

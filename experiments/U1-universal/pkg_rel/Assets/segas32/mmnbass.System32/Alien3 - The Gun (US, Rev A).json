@@ -1,0 +1,36 @@
+{
+  "instance": {
+    "magic": "APF_VER_1",
+    "data_path": "",
+    "core_select": {
+      "id": 1,
+      "select": true
+    },
+    "data_slots": [
+      {
+        "id": 1,
+        "filename": "alien3u_main.bin"
+      },
+      {
+        "id": 2,
+        "filename": "alien3u_tiles.bin"
+      },
+      {
+        "id": 3,
+        "filename": "alien3u_sprites.bin"
+      },
+      {
+        "id": 7,
+        "filename": "alien3u_sound.bin"
+      },
+      {
+        "id": 4,
+        "filename": "alien3u_eeprom.bin"
+      },
+      {
+        "id": 6,
+        "filename": "alien3u_u1cfg.bin"
+      }
+    ]
+  }
+}

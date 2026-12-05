@@ -11,7 +11,7 @@
 //              upstream rtl/mem/s32_rom_loader.sv (desc_r assignments)
 //   word 12    input profile (bit 0; bits 15:1 0), or CB: {1, 0, cabinet word[5:0], cabinet low bit[3:0], 000, profile bit 0}
 //              (the game's CABINET TYPE in its 93C46 EEPROM: 2-bit value at that word / low bit, 0 = 2P, 1 = 3P, 2 = 4P)
-//              word 13 video options (bit 0)
+//              word 13 video options (bit 0); A3-SR: bit 1 = external sprite RAM (Alien3: sprite RAM on SRAM bank 1)
 //   word 14-15, 28-30  HS score-block persistence (u1_hiscore): word 14 = {enable, work-RAM word address[14:0]}, word 15 =
 //              words - 1 (9 bits), word 28 = {marker 1 value, marker 0 value}, word 29 = marker 1 byte offset (10 bits),
 //              word 30 = save-format tag (non-zero). With enable = 0 all five words must be 0 (the files of games without
@@ -37,8 +37,23 @@
 //
 // SCOPE (U1): the descriptor fields outside the mask stay constant 0 in the core, so synthesis still removes the
 // upstream blocks they gate (protection HLEs, trackball, ADC, ...), exactly as the constant GA2 descriptor did.
+//
+// PROF (prof/a3-spec, Michael 2026-12-02: build profiles by compile-time specialisation of the shared RTL): three parameters narrow
+// the compiled scope. With the defaults every expression below is the universal one it replaced (SCOPE_ONLY 0: e0-e3 = d0-d3 and no
+// extra term; SCOPE_GUN / SCOPE_SEXT 1: the added terms are constant true), so the universal build is unchanged.
+//   SCOPE_ONLY  non-zero: a single-board bitstream. Only the descriptor whose bytes {3, 2, 1, 0} equal this value is in scope (any
+//               other board: reason 4, CPU held in reset) and the descriptor outputs are this value's bits gated by cfg_ok, i.e.
+//               constant 0 for every feature the board does not have, so synthesis removes the hardware behind them. The narrowed
+//               scope is always a subset of the universal one (the universal check still applies).
+//               A3 profile (Alien3: 08 0C 00 83) = 32'h83000C08.
+//   SCOPE_GUN   0: the gun board (has_adc + gun_aim + coin_swap) is outside the scope (reason 4); those outputs are constant 0.
+//   SCOPE_SEXT  0: the external sprite RAM (word 13 bit 1) is not in this bitstream: the bit is reserved (reason 5); spr_ext constant 0.
 `default_nettype none
-module u1_board_cfg (
+module u1_board_cfg #(
+    parameter [31:0] SCOPE_ONLY = 32'd0,
+    parameter [0:0]  SCOPE_GUN  = 1'b1,
+    parameter [0:0]  SCOPE_SEXT = 1'b1
+) (
     input  wire         clk,
     input  wire         ld_en,             // data_loader write strobe (this clock domain)
     input  wire  [7:0]  ld_addr,           // byte address within the slot
@@ -52,6 +67,10 @@ module u1_board_cfg (
     output wire  [1:0]  sprite_bank_mask,
     output wire  [1:0]  profile,
     output wire         spr_over_nbg0,     // DM: video options (word 13) bit 0
+    output wire         spr_ext,           // A3-SR: word 13 bit 1, external sprite RAM
+    output wire         has_adc,           // A3: descriptor byte 0 bit 3 (MSM6253 analog board)
+    output wire         gun_aim,           // A3: byte 1 bit 2 (positional-gun inputs)
+    output wire         coin_swap,         // A3: byte 1 bit 3 (Alien3 cabinet coin / trigger wiring)
     output wire         trackball,         // SN: descriptor analog_profile = ANALOG_TRACKBALL
     output wire         prot_sonic,        // SN: descriptor prot_sel = PROT_SONIC
     output wire         hs_en,             // HS: score-block persistence (all 0 unless cfg_ok and enabled)
@@ -88,9 +107,15 @@ end
     wire       complete  = (&written) && !oversize;
     wire       magic_ok  = w[0] == 16'h3353 && w[1] == 16'h4332 && w[2] == 16'd1;
     wire       sum_ok    = csum == 16'd0;
-    wire       scope_ok  = (d0 & ~8'h22) == 8'h00 && (d1 == 8'h00 || d1 == 8'h30) && (d2 == 8'h00 || d2 == 8'h07) &&
+    // A3 (Alien3): has_adc (d0 bit 3) only together with the gun pair gun_aim + coin_swap (d1 = 0x0C), and the gun pair only with has_adc
+    wire       gun_ok    = d0[3] ? (d1 == 8'h0C) : (d1 != 8'h0C);
+    wire       scope_u   = (d0 & ~8'h2A) == 8'h00 && (d1 == 8'h00 || d1 == 8'h30 || d1 == 8'h0C) && gun_ok && (d2 == 8'h00 || d2 == 8'h07) &&
                            (d3 == 8'h80 || d3 == 8'h81 || d3 == 8'h83) &&
                            w[6] == 16'd0 && w[7] == 16'd0 && w[8] == 16'd0 && w[9] == 16'd0 && w[10] == 16'd0 && w[11] == 16'd0;
+    // PROF: the compiled profile's scope (defaults: scope_ok = scope_u, e0-e3 = d0-d3)
+    localparam ONLY = SCOPE_ONLY != 32'd0;
+    wire       scope_ok  = scope_u && (!ONLY || {d3, d2, d1, d0} == SCOPE_ONLY) && (SCOPE_GUN || !d0[3]);
+    wire [7:0] e0 = ONLY ? SCOPE_ONLY[7:0] : d0, e1 = ONLY ? SCOPE_ONLY[15:8] : d1, e2 = ONLY ? SCOPE_ONLY[23:16] : d2, e3 = ONLY ? SCOPE_ONLY[31:24] : d3;
     wire [15:0] hs_end   = {1'b0, w[14][14:0]} + {7'd0, w[15][8:0]};          // last word of the block
     wire       hs_ok     = w[14][15] ? (w[15][15:9] == 7'd0 && w[29][15:10] == 6'd0 && w[30] != 16'd0 && !hs_end[15] &&
                                         w[29][9:1] <= w[15][8:0])
@@ -98,18 +123,22 @@ end
     wire       ch_ok     = w[3][15] ? (w[3][13:12] == 2'd0 && w[3][7:6] == 2'd0) : (w[3] == 16'd0);   // MP
     wire       cb_ok     = w[12][15] ? (w[12][14] == 1'b0 && w[12][3:1] == 3'd0 && w[3][15] && w[12][7:4] != 4'd15)   // CB: needs the chute
                                     : (w[12][15:1] == 15'd0);                                                        // field; low bit <= 14
-    wire       rest_ok   = cb_ok && ch_ok && w[13][15:1] == 15'd0 && hs_ok;
+    wire       rest_ok   = cb_ok && ch_ok && w[13][15:2] == 14'd0 && (SCOPE_SEXT || !w[13][1]) && hs_ok;   // A3-SR: bits 0 and 1 defined (PROF: bit 1 reserved without the external sprite RAM)
 assign reason = !complete ? 4'd1 : !magic_ok ? 4'd2 : !sum_ok ? 4'd3 : !scope_ok ? 4'd4 : !rest_ok ? 4'd5 : 4'd0;
 assign cfg_ok = reason == 4'd0;
 // decoded fields (upstream s32_rom_loader field map), gated by ok
-assign has_v25           = cfg_ok && d0[1];
-assign has_ppi           = cfg_ok && d0[5];
-assign sprite_bank_valid = cfg_ok && d3[7];
-assign sprite_bank_mask  = cfg_ok ? d3[1:0] : 2'd0;
+assign has_v25           = cfg_ok && e0[1];
+assign has_ppi           = cfg_ok && e0[5];
+assign sprite_bank_valid = cfg_ok && e3[7];
+assign sprite_bank_mask  = cfg_ok ? e3[1:0] : 2'd0;
 assign profile           = cfg_ok ? w[12][1:0] : 2'd0;
 assign spr_over_nbg0     = cfg_ok && w[13][0];
-assign trackball         = cfg_ok && d1[5];
-assign prot_sonic        = cfg_ok && d2[0];
+assign spr_ext           = SCOPE_SEXT && cfg_ok && w[13][1];   // A3-SR
+assign has_adc           = SCOPE_GUN && cfg_ok && e0[3];      // A3
+assign gun_aim           = SCOPE_GUN && cfg_ok && e1[2];
+assign coin_swap         = SCOPE_GUN && cfg_ok && e1[3];
+assign trackball         = cfg_ok && e1[5];
+assign prot_sonic        = cfg_ok && e2[0];
 assign hs_en     = cfg_ok && w[14][15];
 assign hs_base   = hs_en ? w[14][14:0] : 15'd0;
 assign hs_lenm1  = hs_en ? w[15][8:0] : 9'd0;

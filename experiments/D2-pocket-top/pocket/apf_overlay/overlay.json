@@ -1,0 +1,23 @@
+{
+ "what": "APF template overlay (additive): see apf_overlay.py / OVERLAY.md",
+ "template_rev": "da3a021b1eaf742604d86d8dc9b33a6666263e6a",
+ "configs": [
+  "rel"
+ ],
+ "files": {
+  "apf/io_pad_controller.v": {
+   "overlay": "io_pad_controller.v",
+   "patch": "io_pad_controller.v.patch",
+   "upstream_sha256": "70cda74af63d3baa53f87473e1d9e2d524ea305b299a3f832d6c1292771a305e",
+   "overlay_sha256": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584",
+   "inserted_lines": 7
+  },
+  "apf/apf_top.v": {
+   "overlay": "apf_top.v",
+   "patch": "apf_top.v.patch",
+   "upstream_sha256": "6c24aa45a3dab52d8b86944cdd90330aa74cfdcd62e2d43e39d33d4791d173c7",
+   "overlay_sha256": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
+   "inserted_lines": 5
+  }
+ }
+}

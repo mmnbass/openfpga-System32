@@ -54,9 +54,11 @@ DEFAULT_ARGS = ["--reset-native"]
 # BS (2026-11-24): + bs = MOVBSU / MOVBSD (research/v60-bs); the list without it is no longer accepted.
 # CC (2026-11-24): + cc = CMPC.B / CMPC.H (research/v60-cc); ceiling 2,000 words (Michael).
 GEN_SONIC = "var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc"
+GEN_ALIEN3 = GEN_SONIC + ",a3"   # dev/s32-alien3: + the Alien3 census forms (a3)
 ALLOWED_ARGS = (["--reset-native"], ["--reset-native", "--mc-pack=tail,zero"],
                 ["--reset-native", "--mc-pack=tail,zero", "--arith=mul,div"],
-                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_SONIC}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_SONIC}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ALIEN3}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
 # release/s32-v1-ro2: the third list selects the S1 multiply / divide routine (research/v60-s1md); the builder honours no environment switch for it.
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")

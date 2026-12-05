@@ -9,9 +9,10 @@
  },
  "git_objects": {
   "UPSTREAM.lock": "3cc03455be3c0e16de65508f71fee00b67961a4f",
-  "experiments/D2-pocket-top/gen_d2.py": "debafed9f7d87090ecefca43c6e1d82da19affc2",
+  "experiments/D2-pocket-top/gen_d2.py": "b53641e3092fa93af5ca907672c8565ffe6e6bc1",
   "experiments/D2-pocket-top/make_d2_derived.py": "70f4788b3e8fef1340eea28552bf50a0a931feda",
   "experiments/D2-pocket-top/pll_plan.py": "3c0b3e7538190a31d3747ca3d368bbecbbd1ac8d",
+  "experiments/D2-pocket-top/pocket/apf_overlay": "50cd12dee7470511f3ccd6fe658b87de70c237a8",
   "experiments/D2-pocket-top/pocket/d2_au3_constraints.sdc": "5198bd6fc34063f30a07d08db9a16b2bd7e8dd6b",
   "experiments/D2-pocket-top/pocket/d2_au3_io.tcl": "d1d0ef91e255ae6d82dd608b5629192f1c1b3d4f",
   "experiments/D2-pocket-top/pocket/d2_au_constraints.sdc": "1c856beb6d84a767ddc3ff57f1763b21b0f1e549",
@@ -19,17 +20,17 @@
   "experiments/D2-pocket-top/pocket/d2_core_constraints.sdc": "371f02498b42a45b59bc45078cf597fbcba8862d",
   "experiments/D2-pocket-top/pocket/d2_pocket_io.py": "ba7fd650b121fdae920c3b0af86368caed378009",
   "experiments/D2-pocket-top/pocket/d2_timing.tcl": "f1a8f40edb76db40d4e0cfc03775681fee93b756",
-  "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": "ef32dd0b65c0cdd9695bcaf3f40a3e40ae6ac807",
+  "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": "c25292b28074336d2c770d2cae709d6337d7260f",
   "experiments/D2-pocket-top/rtl": "3ed0531b8ac20ffc447d6551066d3e5bd4f1fe9d",
   "experiments/F2-fullchip/rtl": "eb0923e6d7ccfc5a221da62b165a6a4e33613fa2",
-  "experiments/M1-functional": "34b33084f4a6222772fb795a2dde4e1c001f02cb",
+  "experiments/M1-functional": "21f9109bd5e33351be1c0c579b000acdc211e397",
   "experiments/P1-pocket-top/BASELINE_S2.md": "dd6e32ca285851b934bda6f38c8f5388a18fd97e",
   "experiments/P1-pocket-top/rtl": "7fd3dbe2eca28b13754eadc002d57fa37384fc53",
   "experiments/SM1-spidman/rtl": "44172bffdc0c77288cbb1f5ac3fbacc1600c10f3",
-  "experiments/SP-sprite-path/rtl": "f078cb37d7a9a1b8129c973ea021549dec990035",
-  "experiments/U1-universal/games": "8287c77939682f2b8b4101e801eead60b2ac7186",
+  "experiments/SP-sprite-path/rtl": "d1119cf19de850dc32727ab3c769782270fee35c",
+  "experiments/U1-universal/games": "3c904dab960060fbfaccdea8bd6260445f3c14f7",
   "experiments/U1-universal/pocket/u1_fit_hold.sdc": "62cbeb95b5faa14fae241ee32527a251f34b2a5c",
-  "experiments/U1-universal/rtl": "a675412299b34389dad48cbac25fba49338c91fe",
+  "experiments/U1-universal/rtl": "65c2558b0f42ca23c0916ebca62c37d4e7928dcc",
   "experiments/V2-datapath-floor/ci_quartus.sh": "7e3bbe891801505e83544d83e71cbb0b5544816a",
   "experiments/V2-datapath-floor/rtl": "93826276fd6850f43fb07932abe98d3dd80e0f68",
   "experiments/V2-datapath-floor/toolchain.json": "4a49d3d1e33821277334acfb82f09686cb780c64",
@@ -40,10 +41,10 @@
  },
  "microcode_pin": {
   "path": "experiments/D2-pocket-top/reference/microcode_pin_rel.json",
-  "sha256": "90f2f8d52bb1a0cdd87ccf352569578240e87ad67818d7926373a3a31613ad5a",
+  "sha256": "55c4ea012569444eb96eb508e6df024c6dcdbe328a5d447cef802d64a2e47804",
   "source": {
-   "m1_functional_tree": "34b33084f4a6222772fb795a2dde4e1c001f02cb",
-   "repo_commit": "18b73f6c250e75b056de0d7855c2642ef1118079"
+   "m1_functional_tree": "21f9109bd5e33351be1c0c579b000acdc211e397",
+   "repo_commit": "18f3e3787c99641ce8710890ad0073197647244d"
   }
  },
  "qsf_sha256": "289832bdeb42892d6e05b1890ebd486ad0dd16e927e7c4e96878aea471990731",
@@ -885,13 +886,20 @@
   ]
  },
  "run_json": {
+  "apf_overlay": {
+   "files": {
+    "apf/apf_top.v": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
+    "apf/io_pad_controller.v": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584"
+   },
+   "manifest_sha256": "14178509d9e2a7452dd2835c545331dcb4500a9b39a446d5f0b8fecca808daa6"
+  },
   "config": "rel",
   "experiment": "D2",
   "gen_dir_files": {
-   "d2_core.qip": "1d355b73280fee35e42f03acc5e10587b09be83f6d7c08945abf21ec8211c361",
-   "files_synth.f": "5f9728ef8cb4c7cb4f5749b3154e4ff0539c3a5c271dbc65d426589a3618fef2",
+   "d2_core.qip": "f6f6c858f06923bd3834e14cb5d34fa51b8d72e7ca735bdfa5dc0f3b5c9d41a1",
+   "files_synth.f": "c89baadacbfbdab75274470e572015bbd5c1d561dc8219146b99e77d3694c0c8",
    "files_synth_vhdl.f": "93f5fdcbef3cb88e744a2ed1e5ea44c028cfbb12fceeb3390b19bc7bd5183728",
-   "sources.json": "8ec0182b64e1627cbcd56d92699a212cfb5ad1dfdeb14ef390d2ab8cd0f37191"
+   "sources.json": "bb38f4ae94824df08e432c70479d73f55f0d341fd0642edde906419a1651d68c"
   },
   "io_script_sha256": "98fa20a335b108e1857633df3575f86518b4cd560032f8dd53a3f607be16e344",
   "macros": [
@@ -907,24 +915,24 @@
   ],
   "microcode": {
    "baseline_s2_expected": {
-    "v2_cstore.hex": "8a58b9168a09bbdbe3fe1af3f51c2709b3f3ed177cb5adb720bf76b991b93aba",
-    "v2_dispatch.hex": "3611799508c083e510bb2b335017fcf69189f82cc5bc47daf0ba3bab95e59e60",
-    "v2_mode.hex": "2044cb3792ff03e5b2b54a8f9b4c72ed1508af6e8fa6f6543e194f5d51cc2444"
+    "v2_cstore.hex": "bf54b4f0d32b8621f14899c72254e612c464c06d2897e31893ffd04aa22373a2",
+    "v2_dispatch.hex": "94e6518e0705700624e645b3b7d79a54217e962be9e4e230a1594d7ce04e5968",
+    "v2_mode.hex": "ccd4ada1bbf6996f56896d92fd41d9e58f6674c2f1af0793f591e67268614b9c"
    },
    "builder": "experiments/M1-functional/m1_m11_microcode.py",
    "builder_args": [
     "--reset-native",
     "--mc-pack=tail,zero",
-    "--gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc",
+    "--gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,a3",
     "--pack-budget=20000"
    ],
-   "builder_sha256": "36495809924c7df4ae5eb42aab2545ffdff2bf18688098ac38dd0ecb8d8298ad",
+   "builder_sha256": "06a1b5835964af66043ad0addd53c5670225f3cdff31d4235ea6891f765d3c73",
    "images_sha256": {
-    "v2_cstore.hex": "8a58b9168a09bbdbe3fe1af3f51c2709b3f3ed177cb5adb720bf76b991b93aba",
-    "v2_dispatch.hex": "3611799508c083e510bb2b335017fcf69189f82cc5bc47daf0ba3bab95e59e60",
-    "v2_mode.hex": "2044cb3792ff03e5b2b54a8f9b4c72ed1508af6e8fa6f6543e194f5d51cc2444"
+    "v2_cstore.hex": "bf54b4f0d32b8621f14899c72254e612c464c06d2897e31893ffd04aa22373a2",
+    "v2_dispatch.hex": "94e6518e0705700624e645b3b7d79a54217e962be9e4e230a1594d7ce04e5968",
+    "v2_mode.hex": "ccd4ada1bbf6996f56896d92fd41d9e58f6674c2f1af0793f591e67268614b9c"
    },
-   "pin_sha256": "90f2f8d52bb1a0cdd87ccf352569578240e87ad67818d7926373a3a31613ad5a",
+   "pin_sha256": "55c4ea012569444eb96eb508e6df024c6dcdbe328a5d447cef802d64a2e47804",
    "ref": "HEAD",
    "v25_microcode_bin_sha256": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
    "verified_against": "experiments/D2-pocket-top/reference/microcode_pin_rel.json"
@@ -933,26 +941,26 @@
   "project_files": {
    "apf/apf.qip": "94af53185dde4d51ef30e75bb1ec8df672126742af36399bd62f4efb3a84b26a",
    "apf/apf_constraints.sdc": "18b72957181178b046c2f27711190cb426482edcd7b58fcda9cfea27e855dd2e",
-   "apf/apf_top.v": "6c24aa45a3dab52d8b86944cdd90330aa74cfdcd62e2d43e39d33d4791d173c7",
+   "apf/apf_top.v": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
    "apf/build_id.mif": "3ef497ff9c6bd44ad96c936a2ee3bcf8e624f8b74ef4b37bedd10e98f0e91ee3",
    "apf/build_id_gen.tcl": "6279533fec80081e3c91884e1cc5df853b2a716df0b573636147f3420aace996",
    "apf/common.v": "c1615e2c6c12b111537f6ca11e826e5061eb91f405e349bdc649a17b48e24d4e",
    "apf/io_bridge_peripheral.v": "fb9c13e0311ac6b01019898d0ca7786f370228380356fe618fc2b473f2add17d",
-   "apf/io_pad_controller.v": "70cda74af63d3baa53f87473e1d9e2d524ea305b299a3f832d6c1292771a305e",
+   "apf/io_pad_controller.v": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584",
    "apf/mf_datatable.qip": "8d4fac9c708f86c426e5241055d8000063e16dbe9b5c414f320a8b24c44a0632",
    "apf/mf_datatable.v": "e2cc2e33ccc22b9a8be3c426141848e0ea7800abb45ce55530eebe17dd23ffd7",
    "apf/mf_ddio_bidir_12.qip": "f0ed4e73a07d734115bbde6501b43fe5878a7409f9b3b68bb4c7e0424b31b42e",
    "apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
    "core/core_constraints.sdc": "a02c35bacd9ca9a109297433c451f34462ed5d886f893f2f15362cdb7ee63474",
    "core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
-   "d2_core.qip": "6cb3c9041cbdc4c59112651ef1c88acf62af3c2d861efe409535ffeb0b1f021d",
-   "files_synth_resolved.f": "8b65d198a8d8bee6050e954879ae585c5ec8a19a4750141cac54790b6fa2fd61",
+   "d2_core.qip": "fda8c656462635c92b155e4526f146a465db219e81ca4aeeb2ce724c2430844d",
+   "files_synth_resolved.f": "3f8b2ace7aca1407dcdbb2ad9f6b107cb68f3cc69c60794ba4e22833deb2fd1f",
    "ga2_d2.qpf": "de0eb30f9037b03a90174ffccc06290421dea4f9fa659a0c299a0a64cb01586a",
    "ga2_d2.qsf": "289832bdeb42892d6e05b1890ebd486ad0dd16e927e7c4e96878aea471990731",
    "microcode.bin": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
-   "v2_cstore.hex": "8a58b9168a09bbdbe3fe1af3f51c2709b3f3ed177cb5adb720bf76b991b93aba",
-   "v2_dispatch.hex": "3611799508c083e510bb2b335017fcf69189f82cc5bc47daf0ba3bab95e59e60",
-   "v2_mode.hex": "2044cb3792ff03e5b2b54a8f9b4c72ed1508af6e8fa6f6543e194f5d51cc2444"
+   "v2_cstore.hex": "bf54b4f0d32b8621f14899c72254e612c464c06d2897e31893ffd04aa22373a2",
+   "v2_dispatch.hex": "94e6518e0705700624e645b3b7d79a54217e962be9e4e230a1594d7ce04e5968",
+   "v2_mode.hex": "ccd4ada1bbf6996f56896d92fd41d9e58f6674c2f1af0793f591e67268614b9c"
   },
   "repo": {
    "dirty": false,
@@ -973,10 +981,10 @@
   ],
   "seed": 1,
   "source_files": {
-   "build/D2REL/seed1/apf/apf_top.v": "6c24aa45a3dab52d8b86944cdd90330aa74cfdcd62e2d43e39d33d4791d173c7",
+   "build/D2REL/seed1/apf/apf_top.v": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
    "build/D2REL/seed1/apf/common.v": "c1615e2c6c12b111537f6ca11e826e5061eb91f405e349bdc649a17b48e24d4e",
    "build/D2REL/seed1/apf/io_bridge_peripheral.v": "fb9c13e0311ac6b01019898d0ca7786f370228380356fe618fc2b473f2add17d",
-   "build/D2REL/seed1/apf/io_pad_controller.v": "70cda74af63d3baa53f87473e1d9e2d524ea305b299a3f832d6c1292771a305e",
+   "build/D2REL/seed1/apf/io_pad_controller.v": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584",
    "build/D2REL/seed1/apf/mf_datatable.v": "e2cc2e33ccc22b9a8be3c426141848e0ea7800abb45ce55530eebe17dd23ffd7",
    "build/D2REL/seed1/apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
    "build/D2REL/seed1/core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
@@ -990,7 +998,6 @@
    "experiments/D2-pocket-top/rtl/derived/d2_sram_port.sv": "25f88ea6e7826d5c06cdd710a6a9910512a9620fa84382665f9fc19fac07f96a",
    "experiments/D2-pocket-top/rtl/derived/d2_v60_hw.sv": "0476df8febd15144633e7b69c44db4758f204d8ff2d7c89bd70dadb757993d28",
    "experiments/D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv": "2f21b5945d6f2576d180d928dea6a4119be61b946ad3e5dde3d72e128a8fe261",
-   "experiments/D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv": "ef9c6038a58d2c319e5bce0ce6c5c9c9d74f8f5f09a073131c67aec48c190b7e",
    "experiments/D2-pocket-top/rtl/derived/v2_core.sv": "57935a76167cfe34de1d85bce298bfb3f827554faab62801383fe006d3c40064",
    "experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv": "2ff186ecad4a22db8c69ac002f515e6d7da0464faa57b08a0a808dd42da0fe5a",
    "experiments/D2-pocket-top/rtl/mf_pll_ga2.v": "307ae526ac707305564236d5106667f789dc4ea4ddd7dd7b33fbb3d824c84d5f",
@@ -1001,14 +1008,18 @@
    "experiments/SM1-spidman/rtl/sm_eep_bridge_rd.sv": "6d7e44ab2821ba61657ee6931fc739d09d20c051edcfe3775e810d7a4579fbac",
    "experiments/SP-sprite-path/rtl/derived/sp_sdram.sv": "c2d96fde94463a5061588f621997b16d9481060aacf97831d81fec7ad0dd1468",
    "experiments/SP-sprite-path/rtl/sp_fb_sdram.sv": "a23920192d0f10234adc28eb2feca0f8989a2b34aab0d810b1d98b0a3ed973fb",
-   "experiments/SP-sprite-path/rtl/sp_spriteram_win.sv": "4b4d0583f713e57c5c46086f754ad260a16003c07c2322c3d30f6871aeedabed",
-   "experiments/U1-universal/rtl/derived/d2_core_top_rel.sv": "81c3bdfc31f0838c2b9c95b8ff2d1dc70defa55375a3fe5f807cba01368f55c9",
-   "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv": "aa205c7ba82195312ce0f7007a02316c9554fe80652dec2c7b2a266abd13fc47",
-   "experiments/U1-universal/rtl/u1_board_cfg.sv": "efdea3bc75a6c703857172a09696c391a06c533fde45903e33aba62a6ff4da37",
+   "experiments/SP-sprite-path/rtl/sp_spriteram_win.sv": "2f5e2ab973c293d4a9fb8b655062c8c066ccd25a61e76622c2981b890db724e4",
+   "experiments/U1-universal/rtl/derived/d2_core_top_rel.sv": "e3cd7f34c8e41b9179a891b733ff1998630a3f55b0330fb3b951d8aa55668ab4",
+   "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv": "50fa2ae33d129dc48a15db5e1f8c87a14008867886de247560d8fed6d508f1f4",
+   "experiments/U1-universal/rtl/derived/s32_sprite_u1.sv": "96e2281290b6b6499ff52f1b7eec5060c3ac3f3b5fa9cefcbccd31bf309b766d",
+   "experiments/U1-universal/rtl/u1_board_cfg.sv": "8e4ec01e0fd363fbeb49ab2bdf07c3fad0b8b4510f87bea66098d417ec3649d8",
+   "experiments/U1-universal/rtl/u1_gun.sv": "2ca130175e3577143d3fb35dd5db84526219e1a59b69f4e388ac75c81b91d06d",
    "experiments/U1-universal/rtl/u1_hiscore.sv": "89f78e702f4bcf2e7cb9240a8408e7df2e2e73ebc188a5bfce7947c21a6800bb",
    "experiments/U1-universal/rtl/u1_save_rd.sv": "f1d944f6e5984975adca1cc4cfa2fc7a0a1a3438432f83b7cd5e2f8bc111b965",
+   "experiments/U1-universal/rtl/u1_spr_eng_if.sv": "735e994d3e7ca5b2aaa6d1e962909d2aadad8654e09dcfd7c1beff7b679666bb",
+   "experiments/U1-universal/rtl/u1_sram_arb.sv": "d710ef59477b129675ff588db8329c5c82fa7afed2b119d4e9817cabe0eda1e5",
    "experiments/U1-universal/rtl/u1_video.sv": "87f00d8f180be1232a027dab6334960c2c7e5b93af2c4fd42f3c391e41aa29fb",
-   "experiments/U1-universal/rtl/u1_wram_pr.sv": "0d3c85f61927a0c94afaa9bedc3aa3831d3db82013c1a7118ba0932453b85756",
+   "experiments/U1-universal/rtl/u1_wram_pr.sv": "b156feef13054378e516290a208720d9f1f81841cdb8701601ccad4dedcae24a",
    "experiments/V2-datapath-floor/rtl/v2_agu.sv": "25ade3f68b8e425dc81ff5f51c2cee9a01ca1c1ce5865076b0ec98a13105e694",
    "experiments/V2-datapath-floor/rtl/v2_alu.sv": "ec56a0c63b0a86a84ea1988c11c59b9e587f5ba043f5ab3ef8f01f6281b93c62",
    "experiments/V2-datapath-floor/rtl/v2_bcd_bitfield.sv": "89746e479b508dd3bba9d31f36a618880079185d03480e9c57d96634cae1cefe",
@@ -1203,14 +1214,16 @@
    "run_json.io_script_sha256",
    "run_json.revision",
    "run_json.experiment",
+   "base project_files.apf/apf_top.v is Analogue's pinned original (APF_OVERLAY_FILES)",
+   "base project_files.apf/io_pad_controller.v is Analogue's pinned original (APF_OVERLAY_FILES)",
    "project_files.apf/apf.qip",
    "project_files.apf/apf_constraints.sdc",
-   "project_files.apf/apf_top.v",
+   "project_files.apf/apf_top.v (APF overlay)",
    "project_files.apf/build_id.mif",
    "project_files.apf/build_id_gen.tcl",
    "project_files.apf/common.v",
    "project_files.apf/io_bridge_peripheral.v",
-   "project_files.apf/io_pad_controller.v",
+   "project_files.apf/io_pad_controller.v (APF overlay)",
    "project_files.apf/mf_datatable.qip",
    "project_files.apf/mf_datatable.v",
    "project_files.apf/mf_ddio_bidir_12.qip",
@@ -1236,12 +1249,12 @@
    "git_objects.tools/d2_gate.py",
    "git_objects.tools/pll_gate.py"
   ],
-  "repo_commit": "1acd4ac5449c26c3c2749ea105ec670ee16a2c85"
+  "repo_commit": "43ab353c6ea3bab3ebb80d93d4ab5f31c52355d0"
  },
  "source_run": {
   "config": "rel",
   "kind": "self",
-  "repo_commit": "1acd4ac5449c26c3c2749ea105ec670ee16a2c85",
+  "repo_commit": "43ab353c6ea3bab3ebb80d93d4ab5f31c52355d0",
   "seed": 1
  },
  "source_sha256_lines": [

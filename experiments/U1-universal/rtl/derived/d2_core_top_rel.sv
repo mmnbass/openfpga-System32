@@ -91,6 +91,8 @@ import s32_pkg::*;
 // 14 select, 15 start), two-flop synchronised into clk; the same per-pad player layout for players 1-4 (pdig).
 //   profile 0 = GA2 US wiring, exactly GA2 RC1's d2_controls (MAME ga2u; AU3_2P / AU3_4P): p2a = P2, ppa / ppb = P3 / P4;
 //     svc12 b4 Start1, b5 Start2, b3 Coin3, b2 Coin4; ppi_pc b3 Coin1, b2 Coin2, b0 Start3, b1 Start4.
+//   PT (2026-11-30, before v0.3.0): ports 2-4 count only while their type field (key[31:28]) is 2 or 3 (docked game controller)
+//     in EVERY profile; profile 0 no longer passes a docked keyboard (type 4) or mouse (type 5) to players 2-4.
 //   profile 1 = World wiring, exactly SpidAudio1-4P's (MAME spidman; sa_derive.py E): ports 2-4 count only while their type field
 //     (key[31:28]) is 2 or 3 (docked game controller); svc12 b4 Start1, b5 Start2, b2 Coin1 (P1 / P3 select), b3 Coin2 (P2 / P4
 //     select); ppi_pc b0 Start3, b1 Start4, b3:2 released.
@@ -103,13 +105,16 @@ module u1_controls (
     input  wire [31:0] key2, key3, key4,
     input  wire  [1:0] profile,      // 0: GA2 US (ga2u) wiring; 1: World wiring (spidman)
     input  wire        hold,         // pause: keys held during a pause stay masked after it until released
+    input  wire        p1off, swap,  // MX (rc3): player 1 off slot 1 / slot 1 plays player 2 (u1_gun's registers; 0 for every other game)
+    input  wire        pm, snp, gx,  // MX (rc3): slot 1 taken per completed poll (pm) at snp; the guard extension (u1_gun; 0 for every other game)
     input  wire        trackball,    // SN: the d-pads drive the trackball directions; player-port d-pad bits read released
     output wire  [3:0] trk1, trk2,   // SN: {down, up, left, right} of pads 1 / 2, active high, 0 unless trackball
     output wire  [3:0] trk3,         // MP: pad 3 (SegaSonic player 3), same layout
     input  wire        op_en,        // MP: operator buttons on: controller 1's L = SERVICE, R = TEST
     input  wire        cshared,      // MP: coin wiring: 1 = shared chute (World / Japan layout), 0 = one chute per player (US)
     input  wire  [1:0] cab,          // CB: the game's CABINET TYPE (0 = 2P, 1 = 3P, 2 = 4P; 3 read as 4P); INDIVIDUAL only
-    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc
+    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc,
+    output wire [15:0] q1o, q2o     // A3: the guarded keys of players 1 / 2 (u1_gun)
 );
     reg  [15:0] key_m = 16'd0, key_s = 16'd0;
     reg  [19:0] k2_m = 20'd0, k2_s = 20'd0, k3_m = 20'd0, k3_s = 20'd0, k4_m = 20'd0, k4_s = 20'd0;   // {type, keys}
@@ -120,23 +125,29 @@ always @(posedge clk) begin
     k4_m <= {key4[31:28], key4[15:0]}; k4_s <= k4_m;
 end
     wire        world = profile[0];
-    function automatic [15:0] pad(input [19:0] k, input gate);   // World: only a docked game controller (type 2 / 3) counts
+    function automatic [15:0] pad(input [19:0] k, input gate);   // only a docked game controller (type 2 / 3) counts
         pad = (!gate || k[19:16] == 4'd2 || k[19:16] == 4'd3) ? k[15:0] : 16'd0;
     endfunction
     function automatic [7:0] pdig(input [15:0] k);   // player port (P1_A layout), active low; X or Y = the third button
         pdig = ~{k[2], k[3], k[0], k[1], 1'b0, k[6] | k[7], k[5], k[4]};
     endfunction
-    wire [15:0] r1 = key_s, r2 = pad(k2_s, world), r3 = pad(k3_s, world), r4 = pad(k4_s, world);
+    reg   [1:0] sw_d = 2'b00;   // MX
+    reg  [15:0] s1 = 16'd0;     // MX: slot 1's keys as taken at the last completed poll (u1_gun's snp, the clock the routing is taken)
+always @(posedge clk) begin sw_d <= {p1off, swap}; if (snp) s1 <= key_s; end
+    wire [15:0] kk1 = pm ? s1 : key_s;   // MX: slot 1 as taken with the routing (pm), else live (rc2)
+    wire        hx = hold || gx || ({p1off, swap} != sw_d);   // MX: players 1 / 2 treat a routing change as a pause (guard; released on its clock)
+    wire [15:0] r1 = p1off ? 16'd0 : kk1, r2 = swap ? kk1 : pad(k2_s, 1'b1), r3 = pad(k3_s, 1'b1), r4 = pad(k4_s, 1'b1);   // PT: every profile filters by type
     reg  [15:0] g1 = 16'd0, g2 = 16'd0, g3 = 16'd0, g4 = 16'd0;   // resume guard
 always @(posedge clk) begin
-    g1 <= hold ? (g1 | r1) : (g1 & r1);
-    g2 <= hold ? (g2 | r2) : (g2 & r2);
+    g1 <= hx ? (g1 | r1) : (g1 & r1);   // MX: hx
+    g2 <= hx ? (g2 | r2) : (g2 & r2);
     g3 <= hold ? (g3 | r3) : (g3 & r3);
     g4 <= hold ? (g4 | r4) : (g4 & r4);
 end
-    wire [15:0] q1 = r1 & ~g1 & {16{~hold}}, q2 = r2 & ~g2 & {16{~hold}}, q3 = r3 & ~g3 & {16{~hold}}, q4 = r4 & ~g4 & {16{~hold}};
+    wire [15:0] q1 = r1 & ~g1 & {16{~hx}}, q2 = r2 & ~g2 & {16{~hx}}, q3 = r3 & ~g3 & {16{~hold}}, q4 = r4 & ~g4 & {16{~hold}};
     wire [15:0] dmask = trackball ? 16'hfff0 : 16'hffff;   // SN
     wire [15:0] xmask = trackball ? 16'hff3f : 16'hffff;   // MP: SegaSonic: P1_A bit 2 is player 3's button, not P1's X / Y
+assign q1o = q1; assign q2o = q2;   // A3
 assign p1a    = pdig(q1 & dmask & xmask) & ~(trackball ? {5'b00000, q3[4], 2'b00} : 8'h00);
 assign p2a    = pdig(q2 & dmask);
 assign trk1   = trackball ? {q1[1], q1[0], q1[2], q1[3]} : 4'd0;
@@ -144,7 +155,8 @@ assign trk2   = trackball ? {q2[1], q2[0], q2[2], q2[3]} : 4'd0;
 assign trk3   = trackball ? {q3[1], q3[0], q3[2], q3[3]} : 4'd0;   // MP
 assign ppa    = pdig(q3);
 assign ppb    = pdig(q4);
-    wire        op_svc = op_en & q1[8], op_test = op_en & q1[9];   // MP: L / R of controller 1 while the operator buttons are on
+    wire [15:0] qo = swap ? q2 : q1;   // MX: the physical controller 1
+    wire        op_svc = op_en & qo[8], op_test = op_en & qo[9];   // MP: L / R of controller 1 while the operator buttons are on
     wire        p3_tb  = trackball;                                // MP: SegaSonic: SERVICE12 b6 COIN3, b7 START3 (MAME sonic)
 // CB: INDIVIDUAL coin lines by cabinet type (ci_p3 / ci_p2 = 8255 PC b3 / b2, ci_s3 / ci_s2 = SERVICE12 b3 / b2, active high)
     wire        cab2   = cab == 2'd0, cab3 = cab == 2'd1;
@@ -398,7 +410,8 @@ input   wire    [31:0]  cont4_joy,
 input   wire    [15:0]  cont1_trig,
 input   wire    [15:0]  cont2_trig,
 input   wire    [15:0]  cont3_trig,
-input   wire    [15:0]  cont4_trig
+input   wire    [15:0]  cont4_trig,
+input   wire            cont_poll_done   // v0.3.0 APF overlay: toggles once per completed poll (clk_74a)
     
 );
 
@@ -656,6 +669,8 @@ data_loader #(.ADDRESS_MASK_UPPER_4(4'h7), .ADDRESS_SIZE(22), .OUTPUT_WORD_SIZE(
     wire        u1c_ok, u1c_has_v25, u1c_has_ppi, u1c_spr_valid; wire [1:0] u1c_spr_mask, u1c_profile;   // rel R: u1_board_cfg's raw outputs
     wire [31:0] u1_exp_sum0, u1_exp_fl0, u1_exp_sum1, u1_exp_fl1, u1_exp_sum2, u1_exp_fl2;
 wire u1c_son, u1_son;   // DM
+wire u1c_spr_ext, u1_sext, u1_mhold; wire sx_init_done;   // A3-SR: external sprite RAM (u1_sext / u1_mhold: u1_sram_mode)
+wire u1c_adc, u1c_gun, u1c_cswp; reg u1_adc = 1'b0, u1_gunm = 1'b0, u1_cswp = 1'b0;   // A3: the gun board
 wire u1c_trk, u1_trk, u1c_prot, u1_prot;   // SN
 // HS: the score-block fields, registered once in clk_sys (static after the configuration load)
 wire u1c_hs_en; wire [14:0] u1c_hs_base; wire [8:0] u1c_hs_lenm1; wire [7:0] u1c_hs_m0, u1c_hs_m1; wire [9:0] u1c_hs_m1_off; wire [15:0] u1c_hs_tag;
@@ -669,7 +684,7 @@ wire        u1c_cb_en; wire [3:0] u1c_cb_bit; wire [5:0] u1c_cb_word; wire [1:0]
 u1_board_cfg cfg (
     .clk(clk_sys), .ld_en(cf_en), .ld_addr(cf_addr), .ld_data(cf_data),
     .cfg_seen(u1_seen), .cfg_ok(u1c_ok), .reason(u1_reason),
-    .has_v25(u1c_has_v25), .has_ppi(u1c_has_ppi), .sprite_bank_valid(u1c_spr_valid), .sprite_bank_mask(u1c_spr_mask), .profile(u1c_profile), .spr_over_nbg0(u1c_son), .trackball(u1c_trk), .prot_sonic(u1c_prot),
+    .has_v25(u1c_has_v25), .has_ppi(u1c_has_ppi), .sprite_bank_valid(u1c_spr_valid), .sprite_bank_mask(u1c_spr_mask), .profile(u1c_profile), .spr_over_nbg0(u1c_son), .spr_ext(u1c_spr_ext), .has_adc(u1c_adc), .gun_aim(u1c_gun), .coin_swap(u1c_cswp), .trackball(u1c_trk), .prot_sonic(u1c_prot),
     .chute_en(u1c_ch_en), .chute_pol(u1c_ch_pol), .chute_bit(u1c_ch_bit), .chute_word(u1c_ch_word),   // MP2
     .cab_en(u1c_cb_en), .cab_bit(u1c_cb_bit), .cab_word(u1c_cb_word),   // CB
     .hs_en(u1c_hs_en), .hs_base(u1c_hs_base), .hs_lenm1(u1c_hs_lenm1), .hs_m0(u1c_hs_m0), .hs_m1(u1c_hs_m1), .hs_m1_off(u1c_hs_m1_off), .hs_tag(u1c_hs_tag),   // HS
@@ -678,6 +693,8 @@ u1_board_cfg cfg (
 // rel R: the consumed outputs registered in clk_sys (u1_cfg_reg, top of this file); every consumer below uses the registered names
 u1_cfg_reg cfgq (.clk(clk_sys), .son_c(u1c_son), .son(u1_son), .trk_c(u1c_trk), .trk(u1_trk), .prot_c(u1c_prot), .prot(u1_prot), .ok_c(u1c_ok), .v25_c(u1c_has_v25), .ppi_c(u1c_has_ppi), .sprv_c(u1c_spr_valid), .sprm_c(u1c_spr_mask),
     .prof_c(u1c_profile), .ok(u1_ok), .v25(u1_has_v25), .ppi(u1_has_ppi), .sprv(u1_spr_valid), .sprm(u1_spr_mask), .prof(u1_profile));
+// A3-SR: the pin owner u1_sext is u1_sram_mode's register (it changes only with the CPU held, after the lower clear)
+always @(posedge clk_sys) begin u1_adc <= u1c_adc; u1_gunm <= u1c_gun; u1_cswp <= u1c_cswp; end   // A3
 
 // ============================================================================================ SM1.2 EEPROM persistence (clk_74a -> clk_sys)
 // The 93C46's 64 words are an APF nonvolatile Save slot (id 10, bridge 0x5000_0000, 128 bytes, read back over the bridge when
@@ -811,7 +828,7 @@ always @(posedge clk_sys)
     end
     reg  [31:0] vcnt_r = 32'd0;
 always @(posedge clk_sys) begin
-    if (!vd_s[1] || !reset_n_s || !locked_s || !(wv_clear_done || wclr_to) || !rp_vf_done || !u1_ok || !wram_clr_done) begin rst_r <= 1'b1; vrst_r <= 1'b1; vcnt_r <= 32'd0; end   // AU: + wave-RAM clear (AU2: or timeout); AU3: + the PSRAM sound-ROM read-back; U1: + valid configuration
+    if (!vd_s[1] || !reset_n_s || !locked_s || !(wv_clear_done || wclr_to) || !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1; vrst_r <= 1'b1; vcnt_r <= 32'd0; end   // AU: + wave-RAM clear (AU2: or timeout); AU3: + the PSRAM sound-ROM read-back; U1: + valid configuration
     else begin
         rst_r <= 1'b0;
         if (vcnt_r < VIDEO_AFTER_RST) vcnt_r <= vcnt_r + 32'd1; else vrst_r <= 1'b0;
@@ -857,12 +874,35 @@ s32_audio_ce audio_ce (
 u1_wram_clear wram_clr (.clk(clk_sys), .start(locked_s), .c_addr(wx_addr), .c_wdata(wx_wdata), .c_be(wx_be), .c_we(wx_we), .c_rd(wx_rd),
     .p_addr(wp_addr), .p_wdata(wp_wdata), .p_be(wp_be), .p_we(wp_we), .p_rd(wp_rd), .done(wram_clr_done));
     wire [31:0] sram_reads, sram_writes, sram_overlap;
+    // A3-SR: d2_sram_port owns the pins in both modes (v0.2.0's pin registers and DQ capture); u1_sram_mode selects its request
+    // source: the work path (window mode, as before) or u1_sram_arb's transactions (external mode: work / sprite CPU / engine / init)
+    wire [16:0] lp_a; wire [15:0] lp_q; wire lp_rdy, u1_a16;
+    wire [15:0] pp_addr, pp_wdata; wire [1:0] pp_be; wire pp_we, pp_rd, pp_rst;
 d2_sram_port sram_port (
-    .clk(clk_sys), .rd_edges(3'(RD_EDGES)), .rst(rst_r && wram_clr_done), .addr(wp_addr), .wdata(wp_wdata), .be(wp_be), .we(wp_we),   // WC
-    .rd(wp_rd), .q(wx_q), .rdy(wx_rdy),
-    .sram_a(sram_a), .sram_dq_o(sram_dq_o), .sram_dq_oe(sram_dq_oe), .sram_dq_i(sram_dq),
+    .clk(clk_sys), .rd_edges(3'(RD_EDGES)), .rst(pp_rst), .addr(pp_addr), .wdata(pp_wdata), .be(pp_be), .we(pp_we),   // WC; A3-SR: via u1_sram_mode
+    .rd(pp_rd), .q(lp_q), .rdy(lp_rdy),
+    .sram_a(lp_a), .sram_dq_o(sram_dq_o), .sram_dq_oe(sram_dq_oe), .sram_dq_i(sram_dq),
     .sram_oe_n(sram_oe_n), .sram_we_n(sram_we_n), .sram_ub_n(sram_ub_n), .sram_lb_n(sram_lb_n),
     .sample_now(sram_sample_now), .n_reads(sram_reads), .n_writes(sram_writes), .overlap(sram_overlap));
+assign sram_a = {u1_a16, lp_a[15:0]};   // A3-SR: A16 = bank (0 in the window mode, where the port drives 0)
+    wire [15:0] xa_rdata, xw_q, xp_addr, xp_wdata; wire [1:0] xp_be; wire xp_we, xp_rd, xp_a16, xw_rdy, xw_busy;
+    wire [2:0] xa_req, xa_we, xa_done; wire [16:0] xa_addr [0:2]; wire [15:0] xa_wdata [0:2]; wire [1:0] xa_be [0:2];
+    wire [1:0] xa_owner; wire [31:0] xa_ngrant [0:3]; wire [31:0] xw_overlap; wire xa_rst, xa_stop, xa_idle;
+u1_sram_work_if sram_work (.clk(clk_sys), .rst(xa_rst), .addr(wp_addr), .wdata(wp_wdata), .be(wp_be), .we(wp_we && u1_sext),
+    .rd(wp_rd && u1_sext), .q(xw_q), .rdy(xw_rdy), .w_busy(xw_busy), .overlap(xw_overlap),
+    .a_req(xa_req[0]), .a_we(xa_we[0]), .a_addr(xa_addr[0]), .a_wdata(xa_wdata[0]), .a_be(xa_be[0]), .a_done(xa_done[0]), .a_rdata(xa_rdata));
+u1_sram_arb sram_arb (.clk(clk_sys), .rst(xa_rst), .stop(xa_stop), .idle(xa_idle), .init_start(u1_sext && u1_ok && wram_clr_done),
+    .init_done(sx_init_done), .req(xa_req), .we(xa_we), .addr(xa_addr), .wdata(xa_wdata), .be(xa_be), .done(xa_done), .rdata(xa_rdata),
+    .p_addr(xp_addr), .p_wdata(xp_wdata), .p_be(xp_be), .p_we(xp_we), .p_rd(xp_rd), .p_q(lp_q), .p_rdy(lp_rdy && u1_sext), .p_a16(xp_a16),
+    .owner(xa_owner), .n_grant(xa_ngrant));
+assign xa_we[2] = 1'b0; assign xa_wdata[2] = 16'h0000; assign xa_be[2] = 2'b11;   // the engine client only reads
+u1_sram_mode sram_mode (.clk(clk_sys), .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),
+    .init_done(sx_init_done), .arb_idle(xa_idle), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2
+    .w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done),
+    .x_addr(xp_addr), .x_wdata(xp_wdata), .x_be(xp_be), .x_we(xp_we), .x_rd(xp_rd), .x_a16(xp_a16),
+    .p_addr(pp_addr), .p_wdata(pp_wdata), .p_be(pp_be), .p_we(pp_we), .p_rd(pp_rd), .p_rst(pp_rst), .a16(u1_a16));
+assign wx_q   = u1_sext ? xw_q : lp_q;
+assign wx_rdy = u1_sext ? xw_rdy : lp_rdy;
 assign sram_dq = sram_dq_oe ? sram_dq_o : 16'hZZZZ;
 
 // ============================================================================================ the core
@@ -876,10 +916,15 @@ always_comb begin
     run_board.sprite_bank_mask  = u1_spr_mask;
     run_board.analog_profile    = u1_trk ? ANALOG_TRACKBALL : 2'd0;   // SN
     run_board.prot_sel          = u1_prot ? PROT_SONIC : PROT_NONE;   // SN
+    run_board.has_adc           = u1_adc;    // A3
+    run_board.gun_aim           = u1_gunm;
+    run_board.coin_swap         = u1_cswp;
 end
     wire [7:0] adc_ch [0:7];
+    wire [7:0] gn_p1a, gn_p2a, gn_svc12; wire [15:0] g_q1, g_q2;   // A3: u1_gun (instance after u1_controls)
+    wire       g_p1off, g_swap, g_pm, g_snp, g_gx;   // MX (rc3): u1_gun's routing registers, poll strobe, guard extension
 genvar gi;
-generate for (gi = 0; gi < 8; gi = gi + 1) begin : g_adc
+generate for (gi = 4; gi < 8; gi = gi + 1) begin : g_adc
     assign adc_ch[gi] = 8'h80;
 end endgenerate
 
@@ -920,6 +965,16 @@ u1_hiscore hiscore (.clk(clk_sys), .rst(rst_r), .vbl(vb && !hs_vb_q),
 always @(posedge clk_74a) if (!reset_n) op_74 <= 1'b0; else if (bridge_wr && bridge_addr == 32'h90000000) op_74 <= |bridge_wr_data;
     reg   [1:0] op_s = 2'b00;
 always @(posedge clk_sys) op_s <= {op_s[0], op_74};
+// A3: Mouse speed (interact.json "Mouse speed": bridge 0x90000004, list 0-3, persisted; NOT cleared by reset_n: the host writes persisted values at boot step 14, BEFORE Reset Exit (Analogue core boot process), A3M2 #2; 0 = Normal at configuration)
+    reg   [1:0] ms_74 = 2'd0;
+always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000004) ms_74 <= bridge_wr_data[1:0];
+    reg   [3:0] ms_s = 4'd0;
+always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};
+// MX (rc3): Controller 1 + mouse (interact.json: bridge 0x90000008, list, persisted; 0 = Plays P2 = the default and the configuration
+// value, 1 = Shares P1). Like Mouse speed NOT cleared by reset_n (the host writes persisted values before Reset Exit); quasi-static,
+// two-flop synchronised in u1_gun (clk_sys).
+    reg         mx_74 = 1'b0;
+always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000008) mx_74 <= bridge_wr_data[0];
     wire        op_en_s = op_s[1];
     wire        u1_cshared = u1_ch_shared;    // MP2: the game's own coin-chute setting (regional default unless its file enables it)
 u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bit), .word(u1c_ch_word), .dflt_shared(u1_profile[0]),
@@ -929,7 +984,14 @@ u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bi
 u1_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard
     .profile(u1_profile), .hold(pause_r), .trackball(u1_trk), .trk1(g_trk1), .trk2(g_trk2),   // SN
     .trk3(g_trk3), .op_en(op_en_s), .cshared(u1_cshared), .cab(u1_cab),   // MP; CB
-    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc));
+    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing
+u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3
+    .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),
+    .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)
+    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)
+    .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing
+    .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),
+    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));
 
 s32_core core (
     .clk_sys(clk_sys), .clk_ram(clk_ram), .clk_v25(clk_v25),
@@ -955,6 +1017,9 @@ s32_core core (
     .fb_rd_x(fb_rd_x_u), .fb_rd_pix(sp_fb_rd_pix),   // SP
     .wram_ext_addr(wx_addr), .wram_ext_wdata(wx_wdata), .wram_ext_be(wx_be), .wram_ext_we(wx_we), .wram_ext_rd(wx_rd),
     .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),
+    .spr_ext(u1_sext), .wram_ext_wbusy(u1_sext && xw_busy),   // A3-SR
+    .sx_c_req(xa_req[1]), .sx_c_we(xa_we[1]), .sx_c_addr(xa_addr[1]), .sx_c_wdata(xa_wdata[1]), .sx_c_be(xa_be[1]), .sx_c_done(xa_done[1]),
+    .sx_e_req(xa_req[2]), .sx_e_addr(xa_addr[2]), .sx_e_done(xa_done[2]), .sx_rdata(xa_rdata),
     .hs_req(hs_req), .hs_we(hs_we), .hs_addr(hs_addr), .hs_wdata(hs_wdata), .hs_q(hs_q), .hs_ack(hs_ack),   // HS
     .dbg_irq_ack(irq_ack_v2), .dbg_irq_vector(irq_vec),
     .dbg_spr_oow_wr(spr_oow_wr), .dbg_spr_oow_rd(spr_oow_rd), .dbg_spr_oow_eng(spr_oow_eng),   // SP (observation)
@@ -963,8 +1028,8 @@ s32_core core (
     .eep_ld_wr(eep_ld_wr), .eep_ld_addr(eep_ld_addr), .eep_ld_data(eep_ld_data),   // SM1.2: Save / default slots (EEPROM persistence)
     .eep_rd_data(eep_rd_data), .eep_rd_addr(eu_addr),
     .eep_upload(1'b0), .eep_modified(eep_modified_unused),
-    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2
-    .in_svc12(g_svc12), .in_svc34(8'hff),
+    .in_p1a(u1_gunm ? gn_p1a : g_p1a), .in_p2a(u1_gunm ? gn_p2a : g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns
+    .in_svc12(u1_gunm ? gn_svc12 : g_svc12), .in_svc34(8'hff),   // A3
     .in_p1b(8'hff), .in_p2b(8'hff),
     .in_portc_b(8'hff), .in_svc12_b(8'hff), .in_svc34_b(8'hff),
     .adc_ch(adc_ch),

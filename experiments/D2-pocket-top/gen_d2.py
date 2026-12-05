@@ -66,10 +66,17 @@ def main():
                          "univ (U1): sp with the universal top/core (experiments/U1-universal: run-time board configuration slot, EEPROM "
                          "persistence, V25 stub gated by has_v25) and upstream s32_io.sv (UNIV_EEP_MODEL=mame: the WC-sim variant, diagnostic only); "
                          "rel (release/s32-v1): au3 with the universal top/core (experiments/U1-universal/rtl/derived/d2_core_top_rel.sv) and upstream s32_io.sv")
+    ap.add_argument("--rel-profile", choices=("univ", "a3", "std"), default="univ",
+                    help="--config rel only (prof/a3-spec, experiments/U1-universal/prof_derive.py): the BUILD PROFILE of the release top. univ (default): "
+                         "the universal top d2_core_top_rel.sv, every output of this script unchanged; a3: the Alien3 light-gun profile top "
+                         "d2_core_top_a3.sv; std: the mirror profile top d2_core_top_std.sv (derivation / lint only). Only the top file differs: "
+                         "every other compiled file is the shared one. sources.json records rel_profile when it is not univ")
     ap.add_argument("--t80-sim", help="au / au3 / rel only, SIMULATION list only: the GHDL Verilog netlist of upstream T80s (never synthesised)")
     a = ap.parse_args()
     if a.t80_sim and a.config not in ("au", "au3", "rel"):
         ap.error("--t80-sim is for --config au / au3 / rel only")
+    if a.rel_profile != "univ" and a.config != "rel":
+        ap.error("--rel-profile is for --config rel only")
     sp_like = a.config in ("sp", "au", "au3", "univ", "rel")   # au = sp + sound: every sp substitution applies (au3 = au with the ROM in PSRAM)
     au_like = a.config in ("au", "au3", "rel")                 # rel = au3 + the universal top / core
     u1_like = a.config in ("univ", "rel")
@@ -98,7 +105,8 @@ def main():
     dsnd = (HERE / "rtl/derived/s32_soundsys_d2_au.sv" if au_like else          # au / au3 / rel: + the mixer-input registers (timing)
             HERE / "rtl/derived/s32_soundsys_d2.sv" if a.config in ("fit", "sp", "univ") else snd)
     spr = ROOT / "references/s32/rtl/video/s32_sprite.sv"; assert spr in files
-    dspr = (HERE / "rtl/derived/s32_sprite_d2_au3.sv" if a.config in ("au3", "rel") else          # au3 / rel: the r3 engine + the r4 patch
+    dspr = (ROOT / "experiments/U1-universal/rtl/derived/s32_sprite_u1.sv" if a.config in ("univ", "rel") else   # A3-SR: + the external fetch gate
+            HERE / "rtl/derived/s32_sprite_d2_au3.sv" if a.config == "au3" else          # au3: the r3 engine + the r4 patch
             HERE / "rtl/derived/s32_sprite_d2.sv" if a.config in ("fit", "sp", "au", "univ") else spr)   # fit / sp / au / univ: the r3 derived sprite engine
     SP = ROOT / "experiments/SP-sprite-path/rtl"
     usdram = ROOT / "references/s32/rtl/mem/sdram.sv"
@@ -113,7 +121,8 @@ def main():
     if sp_like: files += [SP / "sp_fb_sdram.sv", SP / "sp_spriteram_win.sv"]
     wq = HERE / {"sp": "rtl/derived/d2_load_wq3.sv", "au": "rtl/derived/d2_load_wq4.sv", "au3": "rtl/derived/d2_load_wq3.sv",
                  "univ": "rtl/derived/d2_load_wq3.sv", "rel": "rtl/derived/d2_load_wq3.sv"}[a.config] if sp_like else P1 / "rtl/p1_load_wq.sv"
-    topf = ({"univ": U1 / "rtl/derived/d2_core_top_univ.sv", "rel": U1 / "rtl/derived/d2_core_top_rel.sv"}.get(a.config) or
+    topf = ({"univ": U1 / "rtl/derived/d2_core_top_univ.sv",
+             "rel": U1 / {"univ": "rtl/derived/d2_core_top_rel.sv", "a3": "rtl/derived/d2_core_top_a3.sv", "std": "rtl/derived/d2_core_top_std.sv"}[a.rel_profile]}.get(a.config) or   # PROF: the profile's top
             HERE / {"sp": "rtl/derived/d2_core_top_sp.sv", "au": "rtl/derived/d2_core_top_au.sv", "au3": "rtl/derived/d2_core_top_au3.sv"}[a.config]) if sp_like else HERE / "rtl/d2_core_top.sv"
     verify = HERE / {"sp": "rtl/derived/d2_slot_verify3.sv", "au": "rtl/derived/d2_slot_verify4.sv", "au3": "rtl/derived/d2_slot_verify3.sv",
                      "univ": "rtl/derived/d2_slot_verify3.sv", "rel": "rtl/derived/d2_slot_verify3.sv"}[a.config] if sp_like else HERE / "rtl/d2_slot_verify.sv"
@@ -135,7 +144,8 @@ def main():
         HERE / "rtl/mf_pll_ga2.v", topf]
     if u1_like:   # U1: Spider-Man's Save-slot read-back and the configuration register file, before the top
         synth[synth.index(topf):synth.index(topf)] = [ROOT / "experiments/SM1-spidman/rtl/sm_eep_bridge_rd.sv", U1 / "rtl/u1_board_cfg.sv",
-                                                      U1 / "rtl/u1_wram_pr.sv", U1 / "rtl/u1_hiscore.sv"] + (
+                                                      U1 / "rtl/u1_wram_pr.sv", U1 / "rtl/u1_hiscore.sv", U1 / "rtl/u1_spr_eng_if.sv",
+                                                      U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
                                                       [U1 / "rtl/u1_video.sv", U1 / "rtl/u1_save_rd.sv"] if a.config == "rel" else [])   # SN: the work RAM's protection port; SN2: rel's video bridge
     # au: sync_fifo.sv names every dcfifo port; tb/sim_models/dcfifo_au_sim.sv = the P1 model + those ports (logic unchanged)
     dcf_sim = HERE / "tb/sim_models/dcfifo_au_sim.sv" if au_like else P1 / "rtl/sim/dcfifo_sim.sv"
@@ -186,8 +196,9 @@ def main():
         "n_synth": len(synth), "n_sim": len(sim), "macros": macros, "template": str(T), "template_sha256": tsha,
         "config": a.config, "core": str(dcore.relative_to(HERE)), "soundsys": str(dsnd), "sprite": str(dspr),
         "eeprom_model": "upstream (s32_io.sv)" if eep_upstream else "mame (WC-sim s32_io_eep_mame.sv)",
-        **({"t80_sim": str(t80_sim) if t80_sim else None} if au_like else {})}, indent=2))
-    print(f"config {a.config}: {len(synth)} synth / {len(sim)} sim files -> {out}")
+        **({"t80_sim": str(t80_sim) if t80_sim else None} if au_like else {}),
+        **({"rel_profile": a.rel_profile, "top": str(topf.relative_to(ROOT))} if a.rel_profile != "univ" else {})}, indent=2))   # PROF: recorded only for a profile (univ: unchanged)
+    print(f"config {a.config}{' profile ' + a.rel_profile if a.rel_profile != 'univ' else ''}: {len(synth)} synth / {len(sim)} sim files -> {out}")
 
 if __name__ == "__main__":
     main()

@@ -173,6 +173,18 @@ module s32_core #(
     output            wram_ext_rd,     // level: CPU read cycle to work RAM in progress
     input      [15:0] wram_ext_q,      // read data; must hold the word for this read while wram_ext_rdy is high
     input             wram_ext_rdy,    // the external port has sampled the data for the current read
+    // A3-SR: external sprite-RAM mode (u1_sram_arb clients 1 = CPU sprite RAM, 2 = engine; bank 1); spr_ext = 0: unchanged
+    input             spr_ext,
+    input             wram_ext_wbusy,  // the work port holds an accepted write (u1_sram_work_if); 0 with d2_sram_port
+    output            sx_c_req, sx_c_we,
+    output     [16:0] sx_c_addr,
+    output     [15:0] sx_c_wdata,
+    output      [1:0] sx_c_be,
+    input             sx_c_done,
+    output            sx_e_req,
+    output     [16:0] sx_e_addr,
+    input             sx_e_done,
+    input      [15:0] sx_rdata,
     // D2 VARIANT: V2 interrupt acknowledge and the pending vector, for the on-screen diagnostic band only
     output            dbg_irq_ack,
     output      [7:0] dbg_irq_vector,
@@ -481,7 +493,7 @@ u1_wram_pr wram_pr (
     .pr_req(mx_req), .pr_we(mx_we), .pr_addr(mx_addr), .pr_wdata(mx_wdata), .pr_be(mx_be), .pr_q(pr_q), .pr_ack(mx_ack),
     .busy(wram_pr_busy),
     .x_addr(wram_ext_addr), .x_wdata(wram_ext_wdata), .x_be(wram_ext_be), .x_we(wram_ext_we), .x_rd(wram_ext_rd),
-    .x_q(wram_ext_q), .x_rdy(wram_ext_rdy));
+    .x_q(wram_ext_q), .x_rdy(wram_ext_rdy), .x_wbusy(wram_ext_wbusy));
 `ifdef SIMULATION
 always @(posedge clk_sys) if (br_pram_we) $display("P1 VARIANT ERROR: write to work-RAM byte port (Burning Rival), which this variant does not have");
 `endif
@@ -526,6 +538,16 @@ s32_vram vram (
 
 // sprite RAM: CPU port + engine port
 wire [15:0] sprram_q, sprlist_q;
+// A3-SR: the engine's external read port and the CPU's sprite-RAM transactions (spr_ext = 1 only)
+wire [15:0] sx_e_data; wire sx_e_ok, sx_e_stall;
+u1_spr_eng_if spr_eng_if (.clk_ram(clk_ram), .rst_ram(rst || !spr_ext), .addr(slist_addr), .stall(sx_e_stall), .data(sx_e_data),
+    .ok(sx_e_ok), .a_req(sx_e_req), .a_addr(sx_e_addr), .a_done(sx_e_done), .a_rdata(sx_rdata),
+    .cw_done(sx_c_done && sx_c_we), .cw_addr(sx_c_addr[15:0]),   // CPU sprite writes keep the held word coherent (A3-IMP r1 #1)
+    .n_fetch(), .n_stall());
+reg        sx_c_got = 1'b0;      // this CPU sprite-RAM cycle's transaction has completed (held until the acknowledge)
+reg [15:0] sx_c_q = 16'h0;
+wire       sx_c_now = sx_c_done || sx_c_got;
+wire [15:0] sx_c_qd = sx_c_done ? sx_rdata : sx_c_q;
 wire [15:0] slist_addr;
 // D2 SP VARIANT: sprite RAM = SP's window (experiments/SP-sprite-path/rtl/sp_spriteram_win.sv; 11 x 1K-word pages of the
 // 64K-word space on chip: words 0x0000, 0x4000, 0x8000-0x9FFF, 0xA000; everything else dropped / read as 0000 and counted).
@@ -539,7 +561,7 @@ sp_spriteram_win #(
 ) sprite_ram (
     .clock_a(clk_sys), .address_a(A[16:1]),
     .data_a(m_wdata), .byteena_a(m_be),
-    .wren_a(m_req && m_we && sel_sprram), .q_a(sprram_q),
+    .wren_a(m_req && m_we && sel_sprram && !spr_ext), .q_a(sprram_q),   // A3-SR: no window writes in the external mode
     .clock_b(clk_ram), .address_b(slist_addr),
     .data_b(16'h0000), .byteena_b(2'b00),
     .wren_b(1'b0), .q_b(sprlist_q),
@@ -767,7 +789,8 @@ s32_sprite #(
     .ctl_we(wr_stb && m_we && sel_sprctl && m_be[0]),
     .ctl_addr(A[3:1]), .ctl_wdata(m_wdata[7:0]),
     .ctl_rdata(sprctl_q), .ctl_raddr(A[3:1]),
-    .slist_addr(slist_addr), .slist_data(sprlist_q),
+    .slist_addr(slist_addr), .slist_data(spr_ext ? sx_e_data : sprlist_q),
+    .slist_ext(spr_ext), .slist_ok(sx_e_ok), .slist_stall(sx_e_stall),   // A3-SR
     .srom_req(sdr_p2_req), .srom_addr(sdr_p2_addr[23:4]),
     .srom_data(sdr_p2_dout), .srom_ack(sdr_p2_ack),
     .fb_wr_start(fb_wr_start), .fb_wr_buf(fb_wr_buf), .fb_wr_x(fb_wr_x),
@@ -1534,6 +1557,16 @@ reg [23:1] rom_addr_r;
 // here so the icache lookup can suppress re-arming a completed ROM read while
 // the V60 bus still holds m_req; the driving logic lives in the read-mux block.
 reg        ack_r;
+// A3-SR: the CPU's sprite-RAM transaction (external mode): one per bus cycle, requested until done, acknowledged when done
+assign sx_c_req   = spr_ext && m_req && sel_sprram && !ack_r && !sx_c_got;
+assign sx_c_we    = m_we;
+assign sx_c_addr  = {1'b1, A[16:1]};
+assign sx_c_wdata = m_wdata;
+assign sx_c_be    = m_be;
+always @(posedge clk_sys) begin
+    if (!m_req || ack_r) sx_c_got <= 1'b0;
+    else if (sx_c_done) begin sx_c_got <= 1'b1; sx_c_q <= sx_rdata; end
+end
 assign sdr_p0_req   = rom_req_r;
 assign sdr_p0_burst = rom_burst_r;
 assign sdr_p0_addr  = {2'b00, rom_addr_r[21:1]};
@@ -1699,6 +1732,8 @@ always @(posedge clk_sys) begin
         else if (!m_we && !rd_wait) rd_wait <= 1'b1;
         else if (!m_we && sel_wram && !wram_cpu_rdy) begin end   // P1-POCKET-TOP VARIANT: wait for the external SRAM sample
         else if (m_we && sel_wram && wram_pr_busy) begin end     // SN: a protection access owns the SRAM port; the write starts after it
+        else if (m_we && sel_wram && wram_ext_wbusy) begin end   // A3-SR: the work port still holds the previous write (it is captured when free)
+        else if (spr_ext && sel_sprram && !sx_c_now) begin end  // A3-SR: external sprite RAM: acknowledge when the transaction is done
         else begin
             rd_wait <= 1'b0;
             ack_r <= 1'b1;   // BRAM/regs
@@ -1706,7 +1741,7 @@ always @(posedge clk_sys) begin
                 br_trap:      rmux <= br_trap_q;
                 sel_wram:     rmux <= wram_q;
                 sel_vram:    rmux <= vram_cpu_q;
-                sel_sprram:  rmux <= sprram_q;
+                sel_sprram:  rmux <= spr_ext ? sx_c_qd : sprram_q;
                 sel_sprctl:  rmux <= {8'hff, sprctl_q};
                 is_pal0:     rmux <= pal0_cpu_q;
                 is_mix0:     rmux <= mix0_q;

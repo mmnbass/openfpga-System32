@@ -4,7 +4,7 @@
     "data_path": "",
     "core_select": {
       "id": 0,
-      "select": false
+      "select": true
     },
     "data_slots": [
       {

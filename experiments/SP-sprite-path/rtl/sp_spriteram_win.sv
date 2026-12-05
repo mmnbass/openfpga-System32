@@ -120,7 +120,8 @@ s32_big_dpram #(
 reg va_q = 1'b0, vb_q = 1'b0;
 always @(posedge clock_a) va_q <= va;
 always @(posedge clock_b) vb_q <= vb;
-assign q_a = va_q ? ram_q_a : 16'h0000;
+wire [15:0] q_a_w, q_b_w;   // the window's answers (q_a / q_b below)
+assign q_a_w = va_q ? ram_q_a : 16'h0000;
 
 // First-write bypass (engine port). While the allocating write is on port A the page has no tag yet, so a
 // port-B read of the SAME word in those clocks would miss and return 0000, where the full RAM's mixed-port
@@ -134,10 +135,10 @@ if (MIXED_COLLISION_FWD) begin : g_fw
         fw_r <= alloc && (address_a == address_b);
         fw_d <= {byteena_a[1] ? data_a[15:8] : 8'h00, byteena_a[0] ? data_a[7:0] : 8'h00};
     end
-    assign q_b = fw_r ? fw_d : (vb_q ? ram_q_b : 16'h0000);
+    assign q_b_w = fw_r ? fw_d : (vb_q ? ram_q_b : 16'h0000);
 end
 else begin : g_nofw
-    assign q_b = vb_q ? ram_q_b : 16'h0000;
+    assign q_b_w = vb_q ? ram_q_b : 16'h0000;
 end
 endgenerate
 
@@ -155,11 +156,74 @@ end
 `ifdef SIMULATION
 // simulation report: the allocation order and what was dropped
 always @(posedge clock_a) if (alloc) $display("DMAP alloc slot=%0d page=%0d (word %04x)", n_used, pg_a, {pg_a, {PAGE_BITS{1'b0}}});
+// Alien3 census (simulation only): every page that ever receives a non-zero CPU write, mapped or not, i.e. what the window would
+// need with unlimited slots, and whether the first such write found a slot.
+reg [(1 << PW) - 1:0] pg_dem = '0;
+integer pg_nw [0:(1 << PW) - 1];      // CPU writes per page (any data), and the last write's simulation time
+time    pg_lt [0:(1 << PW) - 1];
+integer pg_nr [0:(1 << PW) - 1];      // CPU reads per page
+initial for (i = 0; i < (1 << PW); i = i + 1) begin pg_nw[i] = 0; pg_lt[i] = 0; pg_nr[i] = 0; end
+always @(posedge clock_a) begin
+    if (wren_a && nz_a) begin
+        if (!pg_dem[pg_a]) $display("DMAP demand page=%0d mapped=%0d t=%0t", pg_a, va | alloc, $time);
+        pg_dem[pg_a] <= 1'b1;
+    end
+    if (wren_a) begin pg_nw[pg_a] = pg_nw[pg_a] + 1; pg_lt[pg_a] = $time; end
+    if (rd_strobe_a) pg_nr[pg_a] = pg_nr[pg_a] + 1;
+end
+final begin
+    $write("DMAPDEMAND pages=");
+    for (i = 0; i < (1 << PW); i = i + 1) if (pg_dem[i]) $write("%0d ", i);
+    $write("\n");
+    for (i = 0; i < (1 << PW); i = i + 1) if (pg_nw[i] != 0 || pg_nr[i] != 0)
+        $display("DMAPPAGE page=%0d writes=%0d reads=%0d last_write_t=%0t", i, pg_nw[i], pg_nr[i], pg_lt[i]);
+end
 final begin
     $write("DMAPSUM slots_used=%0d of %0d overflow_wr=%0d unmapped_cpu_rd=%0d unmapped_eng=%0d pages=", n_used, NSLOT, n_oow_wr_a, n_oow_rd_a, n_oow_rd_b);
     for (i = 0; i < NSLOT; i = i + 1) if (tag_v[i]) $write("%0d ", tag[i]);
     $write("\n");
 end
+`endif
+
+// Alien3 census (SIMULATION ONLY, +define+SIM_FULL_SPRRAM): answer both ports from a full 2^ADDR_WIDTH-word RAM of the same parameters
+// (upstream's s32_big_dpram, the reference the window is equivalent to while it does not overflow); the window, its tags and its
+// counters still run alongside. The define is refused outside simulation (deliberate compile error below).
+wire [15:0] full_q_a, full_q_b;
+`ifdef SIM_FULL_SPRRAM
+`ifndef SIMULATION
+SIM_FULL_SPRRAM_is_simulation_only this_build_must_not_define_it;
+`endif
+localparam bit FULLREF = 1'b1;
+s32_big_dpram #(
+    .ADDR_WIDTH(ADDR_WIDTH), .NUM_WORDS(NUM_WORDS), .MIXED_RDW_MODE(MIXED_RDW_MODE), .PORT_B_READ_ONLY(PORT_B_READ_ONLY),
+    .MIXED_COLLISION_FWD(MIXED_COLLISION_FWD), .SIM_COLLISION_POISON(SIM_COLLISION_POISON)
+) full_ram (
+    .clock_a(clock_a), .address_a(address_a), .data_a(data_a), .byteena_a(byteena_a), .wren_a(wren_a), .q_a(full_q_a),
+    .clock_b(clock_b), .address_b(address_b), .data_b(data_b), .byteena_b(byteena_b), .wren_b(wren_b), .q_b(full_q_b)
+);
+assign q_a = full_q_a;
+assign q_b = full_q_b;
+`else
+localparam bit FULLREF = 1'b0;
+assign full_q_a = 16'h0000;
+assign full_q_b = 16'h0000;
+assign q_a = q_a_w;
+assign q_b = q_b_w;
+`endif
+
+`ifdef SIMULATION
+// Reference check (Codex A3-SR r1 #11), full-RAM builds only: while the window has dropped nothing it must answer exactly as the full
+// RAM on both ports at their registered latency (the window's invariant); the first difference is reported and all are counted.
+integer n_ref_diff_a = 0, n_ref_diff_b = 0;
+always @(posedge clock_a) if (FULLREF && n_oow_wr_a == 16'd0 && q_a_w !== full_q_a) begin
+    if (n_ref_diff_a == 0) $display("DMAPREF first port-A difference: window %04x full %04x", q_a_w, full_q_a);
+    n_ref_diff_a = n_ref_diff_a + 1;
+end
+always @(posedge clock_b) if (FULLREF && n_oow_wr_a == 16'd0 && q_b_w !== full_q_b) begin
+    if (n_ref_diff_b == 0) $display("DMAPREF first port-B difference: window %04x full %04x", q_b_w, full_q_b);
+    n_ref_diff_b = n_ref_diff_b + 1;
+end
+final if (FULLREF) $display("DMAPREF diffs_before_overflow port_a=%0d port_b=%0d", n_ref_diff_a, n_ref_diff_b);
 `endif
 
 endmodule

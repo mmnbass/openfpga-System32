@@ -752,6 +752,7 @@ s32_core core (
     .fb_rd_x(fb_rd_x_u), .fb_rd_pix(sp_fb_rd_pix),   // SP
     .wram_ext_addr(wx_addr), .wram_ext_wdata(wx_wdata), .wram_ext_be(wx_be), .wram_ext_we(wx_we), .wram_ext_rd(wx_rd),
     .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),
+    .spr_ext(1'b0), .wram_ext_wbusy(1'b0), .sx_c_done(1'b0), .sx_e_done(1'b0), .sx_rdata(16'h0000),   // A3-SR: idle (univ)
     .dbg_irq_ack(irq_ack_v2), .dbg_irq_vector(irq_vec),
     .dbg_spr_oow_wr(spr_oow_wr), .dbg_spr_oow_rd(spr_oow_rd), .dbg_spr_oow_eng(spr_oow_eng),   // SP (observation)
     .dbg_v2(dbg_v2), .dbg_bus(dbg_bus),   // GA2Play5 freeze readout (observation)

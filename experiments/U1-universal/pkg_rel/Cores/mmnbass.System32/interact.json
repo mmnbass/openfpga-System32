@@ -13,6 +13,54 @@
         "defaultval": 0,
         "value": 1,
         "value_off": 0
+      },
+      {
+        "name": "Mouse speed",
+        "id": 2,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "writeonly": true,
+        "address": "0x90000004",
+        "defaultval": 0,
+        "options": [
+          {
+            "value": 0,
+            "name": "Normal"
+          },
+          {
+            "value": 1,
+            "name": "Slow"
+          },
+          {
+            "value": 2,
+            "name": "Fast"
+          },
+          {
+            "value": 3,
+            "name": "Very fast"
+          }
+        ]
+      },
+      {
+        "name": "Controller 1 + mouse",
+        "id": 3,
+        "type": "list",
+        "enabled": true,
+        "persist": true,
+        "writeonly": true,
+        "address": "0x90000008",
+        "defaultval": 1,
+        "options": [
+          {
+            "value": 0,
+            "name": "Plays P2"
+          },
+          {
+            "value": 1,
+            "name": "Shares P1"
+          }
+        ]
       }
     ],
     "messages": []

@@ -292,7 +292,7 @@ if __name__ == "__main__":
 # ---- V60 completion stage S3-B (research/v60-s3): integer forms, one switch per group: `rv` RVBIT; `sf` SETF with any condition source and the
 # register-field form; `xc` XCH in the two-specifier format with a memory first operand; `pp` PUSH / POP with bank-1 memory operands; `gp` GETPSW to
 # memory; `js` JSR to a double-displacement target; `up` UPDPSW in the single-specifier format. Each only retargets a trap branch or fills a trap entry.
-assert _C1GEN <= {"var", "dbcc", "cv", "mul", "div", "addc", "bit", "sh", "am", "rv", "sf", "xc", "pp", "gp", "js", "up", "ld", "st", "jx", "mf", "bs", "cc"}, f"C1_GEN: not ported: {_C1GEN}"
+assert _C1GEN <= {"var", "dbcc", "cv", "mul", "div", "addc", "bit", "sh", "am", "rv", "sf", "xc", "pp", "gp", "js", "up", "ld", "st", "jx", "mf", "bs", "cc", "a3"}, f"C1_GEN: not ported: {_C1GEN}"
 _AM = "am" in _C1GEN
 _S3B = {k: k in _C1GEN for k in ("rv", "sf", "xc", "pp", "gp", "js", "up")}
 assert not any(_S3B.values()) or "cv" in _C1GEN, "S3-B groups use the cv store path"
@@ -302,6 +302,7 @@ assert not any(_S3B.values()) or "cv" in _C1GEN, "S3-B groups use the cv store p
 # for STPR, IDs 16-28 trap `regid`: a conservative policy, not established architecture (experiments/V60-S3C/README.md).
 _S3C = {k: k in _C1GEN for k in ("ld", "st")}
 _CC = "cc" in _C1GEN          # string compare CMPC.B / CMPC.H (58 / 5A, sub-opcode 0): experiments/V60-CC
+_A3 = "a3" in _C1GEN          # Alien3: census 1 DIVUX with a #imm32 divisor (B6 F2 D=1, mode F4; alien3 0x40995 divux #0x64, R0); COIN ASSIGNMENTS DIVX Rs, Rn (A6 F2 D=0, 0x0A528C)
 _BS = "bs" in _C1GEN          # bit-string moves MOVBSU / MOVBSD (5B, sub-opcodes 8 / 9): experiments/V60-BS
 _MF = "mf" in _C1GEN          # SegaSonic CPU step 2: MOVCFU (.B / .H): MOVCU, then the rest of the destination filled with R26
 _JX = "jx" in _C1GEN          # SegaSonic CPU step 1: JSR with an index prefix on any direct base (register-based, d8 / d16[PC], /abs)
@@ -344,7 +345,11 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
 
     def poll(ofs, msel):                                # wait for decode-ready
         here = len(p)
-        p.append(word(NXT=2, CPOL=1, JADDR=here, IMM_OFS=ofs, MODM_SEL=msel, **cond(C_READY)))
+        if here < 4096:
+            p.append(word(NXT=2, CPOL=1, JADDR=here, IMM_OFS=ofs, MODM_SEL=msel, **cond(C_READY)))
+        else:                                           # A3 (wide pre-compaction addresses): the self-loop through the fix-up list
+            fix.append((here, here))
+            p.append(word(NXT=2, CPOL=1, IMM_OFS=ofs, MODM_SEL=msel, **cond(C_READY)))
 
     def operand(msel):                                  # look up the specifier at the head
         poll(0, msel)
@@ -3123,9 +3128,15 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         br(C_D, "trap_mode", pol=1)
         operand(MS_B6)
         br(C_QUICK, "dvx_q")
+        if _A3:                                          # a3: #imm32 divisor (mode F4): T5 <- imm32, then the #q path from its second word
+            br(C_IMM, "trap_mode", pol=1)
+            w(IMM_LD=1, IMM_OFS=1, IMM_SZ=2, CONSUME=5, ASEL=A["IMM"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
+            jmp("dvx_q2")
         jmp("trap_mode")
         at("dvx_q")
         w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, CONSUME=1, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=15, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
+        if _A3:
+            at("dvx_q2")
         w(ASEL=A["RT"], TADDR=7, BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])                                   # (n + 1) >> 5
         pad(2)
         br(C_ZERO, "trap_mode", pol=1)                   # n = 31
@@ -4346,7 +4357,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
             w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
             p.append(word(CONSUME=2))
             br(C_F1, "trap_mode")
-            br(C_D, "trap_mode", pol=1)
+            br(C_D, "dsr" if (_A3 and not mut.get("a3_no_dsr")) else "trap_mode", pol=1)   # a3: F2 D = 0 (register divisor) -> dsr
             operand(MS_B6)
             br(C_QUICK, "dsx_q")
             jmp("trap_mode")
@@ -4436,8 +4447,121 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         # (U1 merge: SpidPlay1's SHL F1 <count>, <memory> routine `sm_shl_f1` removed; GA2Play6's shl_f1 serves the form, the g_shl F1 branch
         #  goes there for both lines; sm_shl_nof1 / sm_shl_f1_nostore / sm_shl_f1_shr act on shl_f1.)
 
+    if _A3 and not mut.get("a3_no_dsr") and not smc_test and not mut.get("sp3e_off"):   # placed last (g_divx's conditions): only its branch-only labels may lie above 4,095 before compaction
+        # ---- a3: DIVX Rs, Rn (A6, F2 D = 0, destination register direct: modm 1 0x60|n; Alien3 COIN ASSIGNMENTS 0x0A528C: a6 56 74 =
+        # divx R22, R20). MAME opDIVX: dv = R[n+1]:R[n] (int64) / (int32) R[s]; R[n] <- the low 32 bits of the quotient (truncated
+        # toward zero), R[n+1] <- the remainder (sign of the dividend); S Z from R[n]; OV CY unchanged. The divisor may be negative
+        # here (the #q form's is not): the loop runs on |dividend| / |divisor|, then the quotient is negated when the signs differ and
+        # the remainder when the dividend is negative. Divisor 0: quotient 0, remainder R[n] (the dvx_z convention). n = 31 and a
+        # memory destination trap `mode`. Its own exit writes R[n] / R[n+1] by index (dvx_done writes the format-byte register).
+        # Temps: T1 r, T2 hi, T3 lo, T4 q, T5 |d|, T6 count, T7 n + 1, T8 PSW, T9 dividend sign, T10 n, T11 divisor sign.
+        at("dsr")
+        w(RA_SEL=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)                 # T5 = R[s]
+        operand(MS_B6)
+        br(C_REGDIR, "dsr_r")
+        jmp("trap_mode")
+        at("dsr_r")
+        w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, CONSUME=1, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=10)   # n
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)   # n + 1
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])                              # (n + 1) >> 5 (forwarded: T7 is not readable yet)
+        pad(2)
+        br(C_ZERO, "trap_mode", pol=1)           # n = 31
+        w(TADDR=10, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(TADDR=10, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                         # MDR <- R[n]
+        w(ASEL=A["PSW"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)                                # (MDR latency: 3 words)
+        w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4)
+        w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)                                # lo = R[n]
+        w(TADDR=7, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(TADDR=7, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                          # MDR <- R[n + 1]
+        w(ASEL=A["CONST"], RCONST=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=6, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=6)   # 64 iterations
+        pad(1)
+        w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)                                # hi = R[n + 1] (4 words after)
+        w(ASEL=A["RT"], TADDR=5, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "dsr_z")                      # divisor 0
+        w(RA_SEL=1, ASEL=A["RA"], BSEL=A["CONST"], RCONST=31, SH_OP=6, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)   # T11 = R[s] >> 31 (the divisor's sign)
+        pad(2)
+        br(C_ZERO, "dsr_dpos")
+        if not mut.get("a3_dsr_nodsign"):
+            w(ASEL=A["RT"], TADDR=5, BSEL=A["ZERO"], ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])   # d <- 0 - d
+            pad(3)
+        at("dsr_dpos")
+        w(ASEL=A["RT"], TADDR=2, BSEL=A["CONST"], RCONST=31, SH_OP=6, RES_SEL=RES["SHIFT"])                               # the dividend's sign (shared with dsx: tail-packed)
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=9)
+        pad(2)
+        br(C_ZERO, "dsr_loop")
+        w(ASEL=A["RT"], TADDR=3, ALU_OP=ALU["NOT"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], FLAG_UPD=0b1000, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)   # lo <- ~lo + 1
+        w(ASEL=A["RT"], TADDR=2, ALU_OP=ALU["NOT"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["ZERO"], ALU_OP=ALU["ADDC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)    # hi <- ~hi + CY
+        pad(3)
+        at("dsr_loop")                           # a copy of dsx_loop (unsigned restoring division of the 64-bit |dividend| by |d|)
+        for t_ in (3, 2, 1):
+            w(ASEL=A["RT"], TADDR=t_, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=t_, ALU_OP=ALU["ADD" if t_ == 3 else "ADDC"], FLAG_UPD=0b1000, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        pad(3)
+        br(3, "dsr_sub")
+        w(ASEL=A["RT"], TADDR=5, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1, ALU_OP=ALU["SUB"], FLAG_UPD=0b1000, RES_SEL=RES["ALU"])
+        pad(3)
+        br(3, "dsr_q0")
+        at("dsr_sub")
+        w(ASEL=A["RT"], TADDR=5, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1, ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=4, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4)
+        jmp("dsr_next")
+        at("dsr_q0")
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=4, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        at("dsr_next")
+        w(TADDR=6, BSEL=A["RT"], ALU_OP=ALU["DEC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        pad(2)
+        br(C_ZERO, "dsr_fix")
+        jmp("dsr_loop")
+        at("dsr_fix")
+        w(ASEL=A["RT"], TADDR=9, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "dsr_rpos")                   # dividend >= 0: remainder as is
+        if not mut.get("a3_dsr_norsign"):
+            w(ASEL=A["RT"], TADDR=1, BSEL=A["ZERO"], ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])   # r <- 0 - r
+            pad(3)
+        at("dsr_rpos")
+        w(ASEL=A["RT"], TADDR=9, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=9 if mut.get("a3_dsr_qsign_dividend") else 11, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])   # signs differ?
+        pad(2)
+        br(C_ZERO, "dsr_done")
+        w(ASEL=A["RT"], TADDR=4, BSEL=A["ZERO"], ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])       # q <- 0 - q
+        pad(3)
+        jmp("dsr_done")
+        at("dsr_z")                              # divisor 0: quotient 0 (T4, zeroed in the setup), remainder R[n]
+        w(ASEL=A["RT"], TADDR=3, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        pad(3)
+        at("dsr_done")
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                              # MDR <- quotient
+        pad(3)
+        w(TADDR=10, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(TADDR=10, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])                     # R[n] <- quotient
+        w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                              # MDR <- remainder
+        pad(3)
+        w(TADDR=7, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(TADDR=7, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])                      # R[n + 1] <- remainder
+        w(ASEL=A["RT"], TADDR=8, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                              # the PSW as it was
+        pad(3)
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], FLAG_UPD=0b0011, RES_SEL=RES["ALU"])                               # S, Z from the quotient
+        jmp("disp")
+
+    WIDE.clear()
     for i, name in fix:                                 # resolve jump targets
-        p[i] |= sym[name] << 8
+        tgt = name if isinstance(name, int) else sym[name]
+        if tgt < 4096:
+            p[i] |= tgt << 8
+        else:                                           # A3: a pre-compaction target above 4,095 (JADDR is 12 bits): kept aside, resolved by compact()
+            WIDE[i] = tgt
 
     dtab = {op: sym["trap"] for op in range(256)}
     dtab[0x00] = sym["halt"]
@@ -4675,7 +4799,13 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         if "dbcc" in _C1GEN and "g_tb" in sym:
             dtab[0xC7] = ((1 << 8) << 12) | sym["g_tb"]                                                      # fmt[8]: the complemented conditions
         stubs_pending = True                                # CC-1: the stubs are added below (after compaction when it runs)
-    assert len(p) <= 4096 and max(sym.values()) < 4096, f"the uncompacted program has {len(p)} words: microcode addresses are 12 bits (a routine above 4,095 corrupts its table entry; CC-1: the stubs no longer count)"
+    # A3 (dev/s32-alien3): the uncompacted source may exceed 4,096 words when this build compacts: jump targets above 4,095 are held in WIDE
+    # and renumbered by compact(). Table entries keep 12-bit addresses (their upper bits are flags), so every label above 4,095 must be a
+    # branch-only label of WIDE_LABELS (never a dispatch / mode-table target); compact() then requires every address below 4,096.
+    _wide_ok = not mut.get("no_compact") and not _NO_COMPACT
+    _hi = sorted(k for k, v in sym.items() if v >= 4096)
+    assert all(any(k.startswith(x) for x in WIDE_LABELS) for k in _hi), f"labels above 4,095 that are not branch-only (WIDE_LABELS): {_hi}"
+    assert (_wide_ok and len(p) <= 8192) or (len(p) <= 4096 and not _hi), f"the uncompacted program has {len(p)} words: microcode addresses are 12 bits (a routine above 4,095 corrupts its table entry; CC-1: the stubs no longer count; A3: wide only when compacting)"
     stubs_pending = locals().get("stubs_pending", False)
     if not mut.get("no_compact") and not _NO_COMPACT:
         compact(p, sym, dtab, mtab)
@@ -4713,6 +4843,8 @@ def _add_irq_stubs(p, sym, dtab):
 
 
 LAST_COMPACTION = {}
+WIDE = {}                   # A3: word index -> pre-compaction jump target above 4,095 (resolved by compact())
+WIDE_LABELS = ("dsr",)      # A3: the only labels allowed above 4,095 before compaction (branch-only: DIVX Rs, Rn)
 
 
 def compact(p, sym, dtab, mtab):
@@ -4731,7 +4863,7 @@ def compact(p, sym, dtab, mtab):
         if a in seen or a >= N:
             continue
         seen.add(a)
-        n = f(p[a], "NXT"); j = f(p[a], "JADDR")
+        n = f(p[a], "NXT"); j = WIDE.get(a, f(p[a], "JADDR"))
         if n in (0, 5, 6):
             work.append(a + 1)
         elif n == 1:
@@ -4745,8 +4877,12 @@ def compact(p, sym, dtab, mtab):
     for old in keep:
         wd = p[old]
         if f(wd, "NXT") in (1, 2, 3):
-            assert f(wd, "JADDR") in new, f"word {old} jumps to deleted word {f(wd, 'JADDR')}"
-            wd = (wd & ~(((1 << jw) - 1) << jlsb)) | (new[f(wd, "JADDR")] << jlsb)
+            j_ = WIDE.get(old, f(wd, "JADDR"))
+            assert j_ in new, f"word {old} jumps to deleted word {j_}"
+            assert new[j_] < 4096, f"word {old}: target {new[j_]} after compaction"
+            wd = (wd & ~(((1 << jw) - 1) << jlsb)) | (new[j_] << jlsb)
+        else:
+            assert old not in WIDE, f"word {old}: a wide target on a word that does not jump"
         q.append(wd)
     deleted = sorted((k for k, v in sym.items() if v not in new), key=lambda k: sym[k])
     nsym = {k: new[v] for k, v in sym.items() if v in new}
@@ -4767,6 +4903,8 @@ def compact(p, sym, dtab, mtab):
     LAST_COMPACTION.update(words_before=N, words_after=len(q), reachable=len(seen), deleted_words=N - len(q), deleted_label_spans=span, deleted_labels=deleted)
     for k in deleted:
         assert k not in nsym
+    assert len(q) <= 4096 and all(v < 4096 for v in nsym.values()), f"{len(q)} words after compaction"
+    WIDE.clear()
     p[:] = q
     sym.clear(); sym.update(nsym)
 

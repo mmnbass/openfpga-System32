@@ -1,0 +1,24 @@
+--- template/apf/io_pad_controller.v
++++ overlay/apf/io_pad_controller.v
+@@ -38,4 +38,9 @@
+ // 2020-08-17 Analogue
+ //
++// Modified 2026-11-30 by mmnbass (openfpga-System32, v0.3.0): ADDITIVE change only. One output, cont_poll_done, toggles
++// in the clock cycle that writes cont4_trig (the 12th and last word of a completed poll), so a core can tell when a
++// docked mouse report (cont4_key, cont4_joy, cont4_trig) is complete. Nothing else is changed: timing, polling, decoding
++// and reset behaviour are Analogue's. See experiments/D2-pocket-top/pocket/apf_overlay/OVERLAY.md.
++//
+ 
+ module io_pad_controller (
+@@ -59,4 +64,5 @@
+ output  reg     [15:0]  cont4_trig,
+ 
++output  reg             cont_poll_done = 1'b0,   // mmnbass: toggles once per completed poll (with the cont4_trig write)
+ output  reg             rx_timed_out
+ );
+@@ -157,4 +163,5 @@
+             11: begin
+                 cont4_trig <= rx_word[15:0];
++                cont_poll_done <= ~cont_poll_done;   // mmnbass
+                 state <= ST_IDLE;   
+             end

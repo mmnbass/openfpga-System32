@@ -12,6 +12,9 @@ module d2_tb #(
     input  wire         clk_74a,
     input  wire  [31:0] cont1_key_in,    // Pocket controller 1 key bitmap, driven by the C++ bench (--keys), clk_74a domain
     input  wire  [31:0] cont2_key_in, cont3_key_in, cont4_key_in,   // MP: controllers 2-4 (--keys2/3/4; type nibble 2 = docked game controller)
+    input  wire  [31:0] cont2_joy_in, cont4_joy_in,   // A3 (simulation only): --stick2 (controller 2 left stick) / --mouse (controller 4 = Dock mouse: X delta, buttons)
+    input  wire  [15:0] cont4_trig_in,                // A3: --mouse Y delta
+    input  wire         cont_poll_done_in,            // v0.3.0 (rel): the APF overlay's completed-poll toggle (--mouse flips it after Y)
     input  wire         pll_c0, pll_c1, pll_c2, pll_c3, pll_c4, pll_lock,
     // APF bridge (clk_74a)
     input  wire  [31:0] bridge_addr,
@@ -141,8 +144,11 @@ core_top #(.CE_MODE(CE_MODE), .RD_EDGES(RD_EDGES)) ic (
     .bridge_endian_little(bridge_endian_little), .bridge_addr(bridge_addr), .bridge_rd(bridge_rd),
     .bridge_rd_data(bridge_rd_data), .bridge_wr(bridge_wr), .bridge_wr_data(bridge_wr_data),
     .cont1_key(cont1_key_in), .cont2_key(cont2_key_in), .cont3_key(cont3_key_in), .cont4_key(cont4_key_in),   // MP
-    .cont1_joy(32'd0), .cont2_joy(32'd0), .cont3_joy(32'd0), .cont4_joy(32'd0),
-    .cont1_trig(16'd0), .cont2_trig(16'd0), .cont3_trig(16'd0), .cont4_trig(16'd0)
+    .cont1_joy(32'd0), .cont2_joy(cont2_joy_in), .cont3_joy(32'd0), .cont4_joy(cont4_joy_in),   // A3: stick / mouse (0 unless --stick2 / --mouse)
+    .cont1_trig(16'd0), .cont2_trig(16'd0), .cont3_trig(16'd0), .cont4_trig(cont4_trig_in)
+`ifdef S32_REL
+    , .cont_poll_done(cont_poll_done_in)   // v0.3.0: only the rel top has this input
+`endif
 );
 
 d2_v2_monitor mon (.clk(ic.clk_sys));
@@ -232,5 +238,6 @@ assign ob_fb_shadow_drop = 16'd0; assign ob_fb_erase_skip = 16'd0; assign ob_fb_
 assign ob_ro_px = 1'b0; assign ob_ro_we = 1'b0; assign ob_ro_st = 3'd0; assign ob_ro_upc = 12'd0; assign ob_ro_pc = 24'd0; assign ob_ro_da = 24'd0;
 assign ob_ro_fa = 24'd0; assign ob_ro_fl = 8'd0; assign ob_ro_age = 8'd0; assign ob_ro_op = 32'd0; assign ob_ipc = 32'd0;
 `endif
+`include "d2_a3_traffic.svh"   // Alien3 SRAM-feasibility monitor (simulation only, +a3traffic)
 endmodule
 `default_nettype wire

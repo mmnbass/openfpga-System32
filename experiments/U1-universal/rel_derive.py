@@ -101,6 +101,8 @@ U1_CONTROLS = (
     "// 14 select, 15 start), two-flop synchronised into clk; the same per-pad player layout for players 1-4 (pdig).\n"
     "//   profile 0 = GA2 US wiring, exactly GA2 RC1's d2_controls (MAME ga2u; AU3_2P / AU3_4P): p2a = P2, ppa / ppb = P3 / P4;\n"
     "//     svc12 b4 Start1, b5 Start2, b3 Coin3, b2 Coin4; ppi_pc b3 Coin1, b2 Coin2, b0 Start3, b1 Start4.\n"
+    "//   PT (2026-11-30, before v0.3.0): ports 2-4 count only while their type field (key[31:28]) is 2 or 3 (docked game controller)\n"
+    "//     in EVERY profile; profile 0 no longer passes a docked keyboard (type 4) or mouse (type 5) to players 2-4.\n"
     "//   profile 1 = World wiring, exactly SpidAudio1-4P's (MAME spidman; sa_derive.py E): ports 2-4 count only while their type field\n"
     "//     (key[31:28]) is 2 or 3 (docked game controller); svc12 b4 Start1, b5 Start2, b2 Coin1 (P1 / P3 select), b3 Coin2 (P2 / P4\n"
     "//     select); ppi_pc b0 Start3, b1 Start4, b3:2 released.\n"
@@ -124,13 +126,13 @@ U1_CONTROLS = (
     "    k4_m <= {key4[31:28], key4[15:0]}; k4_s <= k4_m;\n"
     "end\n"
     "    wire        world = profile[0];\n"
-    "    function automatic [15:0] pad(input [19:0] k, input gate);   // World: only a docked game controller (type 2 / 3) counts\n"
+    "    function automatic [15:0] pad(input [19:0] k, input gate);   // only a docked game controller (type 2 / 3) counts\n"
     "        pad = (!gate || k[19:16] == 4'd2 || k[19:16] == 4'd3) ? k[15:0] : 16'd0;\n"
     "    endfunction\n"
     "    function automatic [7:0] pdig(input [15:0] k);   // player port (P1_A layout), active low; X or Y = the third button\n"
     "        pdig = ~{k[2], k[3], k[0], k[1], 1'b0, k[6] | k[7], k[5], k[4]};\n"
     "    endfunction\n"
-    "    wire [15:0] r1 = key_s, r2 = pad(k2_s, world), r3 = pad(k3_s, world), r4 = pad(k4_s, world);\n"
+    "    wire [15:0] r1 = key_s, r2 = pad(k2_s, 1'b1), r3 = pad(k3_s, 1'b1), r4 = pad(k4_s, 1'b1);   // PT: every profile filters by type\n"
     "    reg  [15:0] g1 = 16'd0, g2 = 16'd0, g3 = 16'd0, g4 = 16'd0;   // resume guard\n"
     "always @(posedge clk) begin\n"
     "    g1 <= hold ? (g1 | r1) : (g1 & r1);\n"
@@ -413,6 +415,11 @@ MP = [
      "always @(posedge clk_74a) if (!reset_n) op_74 <= 1'b0; else if (bridge_wr && bridge_addr == 32'h90000000) op_74 <= |bridge_wr_data;\n"
      "    reg   [1:0] op_s = 2'b00;\n"
      "always @(posedge clk_sys) op_s <= {op_s[0], op_74};\n"
+     "// A3: Mouse speed (interact.json \"Mouse speed\": bridge 0x90000004, list 0-3, persisted; NOT cleared by reset_n: the host writes persisted values at boot step 14, BEFORE Reset Exit (Analogue core boot process), A3M2 #2; 0 = Normal at configuration)\n"
+     "    reg   [1:0] ms_74 = 2'd0;\n"
+     "always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000004) ms_74 <= bridge_wr_data[1:0];\n"
+     "    reg   [3:0] ms_s = 4'd0;\n"
+     "always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};\n"
      "    wire        op_en_s = op_s[1];\n"
      "    wire        u1_cshared = u1_profile[0];   // MP step 1: the regional default (World / Japan shared, US individual)\n", 1),
     (".track_p3_dir(4'd0),   // SN\n", ".track_p3_dir(g_trk3),   // SN; MP: player 3\n", 1),
@@ -530,6 +537,9 @@ CB_CHUTE = [
 ]
 
 MUT = {
+    "mx_tied": [(".q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));", ".q2o(g_q2), .p1off(1'b0), .swap(1'b0), .pm(1'b0), .snp(1'b0), .gx(1'b0));")],
+    "mx_reset": [("always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000008) mx_74 <= bridge_wr_data[0];",
+                  "always @(posedge clk_74a) if (!reset_n) mx_74 <= 1'b0; else if (bridge_wr && bridge_addr == 32'h90000008) mx_74 <= bridge_wr_data[0];")],
     "noguard": [("    .profile(u1_profile), .hold(pause_r),\n", "    .profile(u1_profile), .hold(1'b0),   // MUTANT noguard\n")],
     "nopause": [("always @(posedge clk_sys) begin menu_m <= osnotify_inmenu; menu_s <= menu_m; pause_r <= menu_s; end\n",
                  "always @(posedge clk_sys) begin menu_m <= 1'b0; menu_s <= menu_m; pause_r <= menu_s; end   // MUTANT nopause\n")],
@@ -544,7 +554,158 @@ MUT = {
                   "    .vf_start(ld_s[1]), .vf_bytes(size4_r), .vf_done(rp_vf_done), .vf_sum(v_sum3), .vf_fl(v_fl3),   // MUTANT size_ram\n")],
 }
 
-FULL_MUT = ("cab_tied", "eep_addr0")   # Codex CB r1: the EEPROM read-address connection
+FULL_MUT = ("cab_tied", "eep_addr0", "mx_tied", "mx_reset")   # rc3 MX: the routing tied off / the menu value cleared by reset   # Codex CB r1: the EEPROM read-address connection
+
+# A3-SR (dev/s32-alien3, Codex A3-SR r2): the per-game external sprite-RAM mode. spr_ext (configuration word 13 bit 1, registered on
+# the same clk_sys stage as u1_cfg_reg) = 0 for every released set: d2_sram_port drives the SRAM pins exactly as before (its inputs
+# unchanged, the arbiter's work client never requests, the core's sprite clients never request, the CPU reset gate unchanged). = 1
+# (Alien3): u1_sram_arb owns the pins (work RAM on bank 0 through u1_sram_work_if, the core's CPU sprite-RAM and engine clients on
+# bank 1); d2_sram_port's inputs are held idle; bank 1 is cleared after the work-RAM clear and before the CPU leaves reset. The
+# arbiter's reset is the memory-service reset (PLL lock), never the CPU reset (Codex A3-SR r1 #9, r2 #6).
+A3SR = [
+    ("wire u1c_son, u1_son;   // DM\n",
+     "wire u1c_son, u1_son;   // DM\n"
+     "wire u1c_spr_ext, u1_sext, u1_mhold; wire sx_init_done;   // A3-SR: external sprite RAM (u1_sext / u1_mhold: u1_sram_mode)\n", 1),
+    (".spr_over_nbg0(u1c_son), .trackball(u1c_trk),", ".spr_over_nbg0(u1c_son), .spr_ext(u1c_spr_ext), .trackball(u1c_trk),", 1),
+    ("    .prof_c(u1c_profile), .ok(u1_ok), .v25(u1_has_v25), .ppi(u1_has_ppi), .sprv(u1_spr_valid), .sprm(u1_spr_mask), .prof(u1_profile));\n",
+     "    .prof_c(u1c_profile), .ok(u1_ok), .v25(u1_has_v25), .ppi(u1_has_ppi), .sprv(u1_spr_valid), .sprm(u1_spr_mask), .prof(u1_profile));\n"
+     "// A3-SR: the pin owner u1_sext is u1_sram_mode's register (it changes only with the CPU held, after the lower clear)\n", 1),
+    ("|| !rp_vf_done || !u1_ok || !wram_clr_done) begin rst_r <= 1'b1;",
+     "|| !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1;", 1),
+    ("d2_sram_port sram_port (\n"
+     "    .clk(clk_sys), .rd_edges(3'(RD_EDGES)), .rst(rst_r && wram_clr_done), .addr(wp_addr), .wdata(wp_wdata), .be(wp_be), .we(wp_we),   // WC\n"
+     "    .rd(wp_rd), .q(wx_q), .rdy(wx_rdy),\n"
+     "    .sram_a(sram_a), .sram_dq_o(sram_dq_o), .sram_dq_oe(sram_dq_oe), .sram_dq_i(sram_dq),\n"
+     "    .sram_oe_n(sram_oe_n), .sram_we_n(sram_we_n), .sram_ub_n(sram_ub_n), .sram_lb_n(sram_lb_n),\n"
+     "    .sample_now(sram_sample_now), .n_reads(sram_reads), .n_writes(sram_writes), .overlap(sram_overlap));\n"
+     "assign sram_dq = sram_dq_oe ? sram_dq_o : 16'hZZZZ;\n",
+     "    // A3-SR: d2_sram_port owns the pins in both modes (v0.2.0's pin registers and DQ capture); u1_sram_mode selects its request\n"
+     "    // source: the work path (window mode, as before) or u1_sram_arb's transactions (external mode: work / sprite CPU / engine / init)\n"
+     "    wire [16:0] lp_a; wire [15:0] lp_q; wire lp_rdy, u1_a16;\n"
+     "    wire [15:0] pp_addr, pp_wdata; wire [1:0] pp_be; wire pp_we, pp_rd, pp_rst;\n"
+     "d2_sram_port sram_port (\n"
+     "    .clk(clk_sys), .rd_edges(3'(RD_EDGES)), .rst(pp_rst), .addr(pp_addr), .wdata(pp_wdata), .be(pp_be), .we(pp_we),   // WC; A3-SR: via u1_sram_mode\n"
+     "    .rd(pp_rd), .q(lp_q), .rdy(lp_rdy),\n"
+     "    .sram_a(lp_a), .sram_dq_o(sram_dq_o), .sram_dq_oe(sram_dq_oe), .sram_dq_i(sram_dq),\n"
+     "    .sram_oe_n(sram_oe_n), .sram_we_n(sram_we_n), .sram_ub_n(sram_ub_n), .sram_lb_n(sram_lb_n),\n"
+     "    .sample_now(sram_sample_now), .n_reads(sram_reads), .n_writes(sram_writes), .overlap(sram_overlap));\n"
+     "assign sram_a = {u1_a16, lp_a[15:0]};   // A3-SR: A16 = bank (0 in the window mode, where the port drives 0)\n"
+     "    wire [15:0] xa_rdata, xw_q, xp_addr, xp_wdata; wire [1:0] xp_be; wire xp_we, xp_rd, xp_a16, xw_rdy, xw_busy;\n"
+     "    wire [2:0] xa_req, xa_we, xa_done; wire [16:0] xa_addr [0:2]; wire [15:0] xa_wdata [0:2]; wire [1:0] xa_be [0:2];\n"
+     "    wire [1:0] xa_owner; wire [31:0] xa_ngrant [0:3]; wire [31:0] xw_overlap; wire xa_rst, xa_stop, xa_idle;\n"
+     "u1_sram_work_if sram_work (.clk(clk_sys), .rst(xa_rst), .addr(wp_addr), .wdata(wp_wdata), .be(wp_be), .we(wp_we && u1_sext),\n"
+     "    .rd(wp_rd && u1_sext), .q(xw_q), .rdy(xw_rdy), .w_busy(xw_busy), .overlap(xw_overlap),\n"
+     "    .a_req(xa_req[0]), .a_we(xa_we[0]), .a_addr(xa_addr[0]), .a_wdata(xa_wdata[0]), .a_be(xa_be[0]), .a_done(xa_done[0]), .a_rdata(xa_rdata));\n"
+     "u1_sram_arb sram_arb (.clk(clk_sys), .rst(xa_rst), .stop(xa_stop), .idle(xa_idle), .init_start(u1_sext && u1_ok && wram_clr_done),\n"
+     "    .init_done(sx_init_done), .req(xa_req), .we(xa_we), .addr(xa_addr), .wdata(xa_wdata), .be(xa_be), .done(xa_done), .rdata(xa_rdata),\n"
+     "    .p_addr(xp_addr), .p_wdata(xp_wdata), .p_be(xp_be), .p_we(xp_we), .p_rd(xp_rd), .p_q(lp_q), .p_rdy(lp_rdy && u1_sext), .p_a16(xp_a16),\n"
+     "    .owner(xa_owner), .n_grant(xa_ngrant));\n"
+     "assign xa_we[2] = 1'b0; assign xa_wdata[2] = 16'h0000; assign xa_be[2] = 2'b11;   // the engine client only reads\n"
+     "u1_sram_mode sram_mode (.clk(clk_sys), .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),\n"
+     "    .init_done(sx_init_done), .arb_idle(xa_idle), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2\n"
+     "    .w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done),\n"
+     "    .x_addr(xp_addr), .x_wdata(xp_wdata), .x_be(xp_be), .x_we(xp_we), .x_rd(xp_rd), .x_a16(xp_a16),\n"
+     "    .p_addr(pp_addr), .p_wdata(pp_wdata), .p_be(pp_be), .p_we(pp_we), .p_rd(pp_rd), .p_rst(pp_rst), .a16(u1_a16));\n"
+     "assign wx_q   = u1_sext ? xw_q : lp_q;\n"
+     "assign wx_rdy = u1_sext ? xw_rdy : lp_rdy;\n"
+     "assign sram_dq = sram_dq_oe ? sram_dq_o : 16'hZZZZ;\n", 1),
+    ("    .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),\n",
+     "    .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),\n"
+     "    .spr_ext(u1_sext), .wram_ext_wbusy(u1_sext && xw_busy),   // A3-SR\n"
+     "    .sx_c_req(xa_req[1]), .sx_c_we(xa_we[1]), .sx_c_addr(xa_addr[1]), .sx_c_wdata(xa_wdata[1]), .sx_c_be(xa_be[1]), .sx_c_done(xa_done[1]),\n"
+     "    .sx_e_req(xa_req[2]), .sx_e_addr(xa_addr[2]), .sx_e_done(xa_done[2]), .sx_rdata(xa_rdata),\n", 1),
+]
+
+# A3 (dev/s32-alien3): Alien3's positional guns. has_adc / gun_aim / coin_swap from the configuration (descriptor, registered on the
+# u1_cfg_reg stage) = 0 for every released set: run_board unchanged, ADC channels 80 as before, u1_controls' ports go to the core.
+# = 1 (Alien3): u1_gun drives ADC channels 0-3 (P1 X / Y, P2 X / Y), P1_A / P2_A and SERVICE12 (coins on bits 3 / 2).
+A3G = [
+    # v0.3.0 (A3M2 r2 #1 option A): core_top gains one input, the overlay receiver's completed-poll toggle (apf_overlay: apf_top.v
+    # passes io_pad_controller's cont_poll_done; only the rel build uses the overlay)
+    ("input   wire    [15:0]  cont4_trig\n    \n);\n",
+     "input   wire    [15:0]  cont4_trig,\ninput   wire            cont_poll_done   // v0.3.0 APF overlay: toggles once per completed poll (clk_74a)\n    \n);\n", 1),
+    ("wire u1c_spr_ext, u1_sext, u1_mhold; wire sx_init_done;   // A3-SR: external sprite RAM (u1_sext / u1_mhold: u1_sram_mode)\n",
+     "wire u1c_spr_ext, u1_sext, u1_mhold; wire sx_init_done;   // A3-SR: external sprite RAM (u1_sext / u1_mhold: u1_sram_mode)\n"
+     "wire u1c_adc, u1c_gun, u1c_cswp; reg u1_adc = 1'b0, u1_gunm = 1'b0, u1_cswp = 1'b0;   // A3: the gun board\n", 1),
+    (".spr_ext(u1c_spr_ext), .trackball(u1c_trk),", ".spr_ext(u1c_spr_ext), .has_adc(u1c_adc), .gun_aim(u1c_gun), .coin_swap(u1c_cswp), .trackball(u1c_trk),", 1),
+    ("// A3-SR: the pin owner u1_sext is u1_sram_mode's register (it changes only with the CPU held, after the lower clear)\n",
+     "// A3-SR: the pin owner u1_sext is u1_sram_mode's register (it changes only with the CPU held, after the lower clear)\n"
+     "always @(posedge clk_sys) begin u1_adc <= u1c_adc; u1_gunm <= u1c_gun; u1_cswp <= u1c_cswp; end   // A3\n", 1),
+    ("    run_board.prot_sel          = u1_prot ? PROT_SONIC : PROT_NONE;   // SN\n",
+     "    run_board.prot_sel          = u1_prot ? PROT_SONIC : PROT_NONE;   // SN\n"
+     "    run_board.has_adc           = u1_adc;    // A3\n"
+     "    run_board.gun_aim           = u1_gunm;\n"
+     "    run_board.coin_swap         = u1_cswp;\n", 1),
+    ("genvar gi;\n"
+     "generate for (gi = 0; gi < 8; gi = gi + 1) begin : g_adc\n"
+     "    assign adc_ch[gi] = 8'h80;\n"
+     "end endgenerate\n",
+     "    wire [7:0] gn_p1a, gn_p2a, gn_svc12; wire [15:0] g_q1, g_q2;   // A3: u1_gun (instance after u1_controls)\n"
+     "genvar gi;\n"
+     "generate for (gi = 4; gi < 8; gi = gi + 1) begin : g_adc\n"
+     "    assign adc_ch[gi] = 8'h80;\n"
+     "end endgenerate\n", 1),
+    ("    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc));\n",
+     "    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2));   // A3: + guarded keys\n"
+     "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3\n"
+     "    .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),\n"
+     "    .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)\n"
+     "    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)\n"
+     "    .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),\n"
+     "    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));\n", 1),
+    # A3 (fit rel-a3-1, area): u1_controls exports its guarded keys of players 1 / 2 for u1_gun (an added output; the others unchanged)
+    ("    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc\n);\n",
+     "    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc,\n    output wire [15:0] q1o, q2o     // A3: the guarded keys of players 1 / 2 (u1_gun)\n);\n", 1),
+    ("assign p1a    = pdig(q1",
+     "assign q1o = q1; assign q2o = q2;   // A3\nassign p1a    = pdig(q1", 1),
+    ("    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2\n",
+     "    .in_p1a(u1_gunm ? gn_p1a : g_p1a), .in_p2a(u1_gunm ? gn_p2a : g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns\n", 1),
+    ("    .in_svc12(g_svc12), .in_svc34(8'hff),\n", "    .in_svc12(u1_gunm ? gn_svc12 : g_svc12), .in_svc34(8'hff),   // A3\n", 1),
+]
+
+# MX (v0.3.0 rc3, Michael 2026-12-01, option A of docs/v0.3.0-qualification.md section 10): mixed mouse + game controller. With a USB
+# mouse docked a single controller is slot 1, which rc2 made a second player-1 controller. u1_gun's registers (Alien3, menu
+# "Controller 1 + mouse" = Plays P2, slot 4 a mouse, slot 2 no controller): p1off = player 1 reads nothing from slot 1; swap = p1off
+# and slot 1 a controller: slot 1 is player 2's; pm (Plays P2 with a mouse): slot 1's keys are the ones taken at u1_gun's snp, the
+# clock all three are taken once per completed APF poll (Codex V032 r1 #1); gx: u1_gun's guard extension. A change of p1off / swap acts on players 1 / 2 like a pause (the resume guard: keys held
+# across it stay masked until released, outputs released on its clock); the operator buttons (L / R) follow the physical controller 1.
+# All 0 (every other game, Shares P1, no mouse) leave every output exactly as before; a mouse and two controllers: pm only (the same
+# routing, slot 1 taken per poll). The menu value: bridge 0x90000008, persisted, 0 = Plays P2 = reset value.
+MX = [
+    ("    input  wire        hold,         // pause: keys held during a pause stay masked after it until released\n",
+     "    input  wire        hold,         // pause: keys held during a pause stay masked after it until released\n"
+     "    input  wire        p1off, swap,  // MX (rc3): player 1 off slot 1 / slot 1 plays player 2 (u1_gun's registers; 0 for every other game)\n"
+     "    input  wire        pm, snp, gx,  // MX (rc3): slot 1 taken per completed poll (pm) at snp; the guard extension (u1_gun; 0 for every other game)\n", 1),
+    ("    wire [15:0] r1 = key_s, r2 = pad(k2_s, 1'b1),",
+     "    reg   [1:0] sw_d = 2'b00;   // MX\n"
+     "    reg  [15:0] s1 = 16'd0;     // MX: slot 1's keys as taken at the last completed poll (u1_gun's snp, the clock the routing is taken)\n"
+     "always @(posedge clk) begin sw_d <= {p1off, swap}; if (snp) s1 <= key_s; end\n"
+     "    wire [15:0] kk1 = pm ? s1 : key_s;   // MX: slot 1 as taken with the routing (pm), else live (rc2)\n"
+     "    wire        hx = hold || gx || ({p1off, swap} != sw_d);   // MX: players 1 / 2 treat a routing change as a pause (guard; released on its clock)\n"
+     "    wire [15:0] r1 = p1off ? 16'd0 : kk1, r2 = swap ? kk1 : pad(k2_s, 1'b1),", 1),
+    ("    g1 <= hold ? (g1 | r1) : (g1 & r1);\n    g2 <= hold ? (g2 | r2) : (g2 & r2);\n",
+     "    g1 <= hx ? (g1 | r1) : (g1 & r1);   // MX: hx\n    g2 <= hx ? (g2 | r2) : (g2 & r2);\n", 1),
+    ("    wire [15:0] q1 = r1 & ~g1 & {16{~hold}}, q2 = r2 & ~g2 & {16{~hold}},",
+     "    wire [15:0] q1 = r1 & ~g1 & {16{~hx}}, q2 = r2 & ~g2 & {16{~hx}},", 1),
+    ("    wire        op_svc = op_en & q1[8], op_test = op_en & q1[9];",
+     "    wire [15:0] qo = swap ? q2 : q1;   // MX: the physical controller 1\n"
+     "    wire        op_svc = op_en & qo[8], op_test = op_en & qo[9];", 1),
+    ("    wire [7:0] gn_p1a, gn_p2a, gn_svc12; wire [15:0] g_q1, g_q2;   // A3: u1_gun (instance after u1_controls)\n",
+     "    wire [7:0] gn_p1a, gn_p2a, gn_svc12; wire [15:0] g_q1, g_q2;   // A3: u1_gun (instance after u1_controls)\n"
+     "    wire       g_p1off, g_swap, g_pm, g_snp, g_gx;   // MX (rc3): u1_gun's routing registers, poll strobe, guard extension\n", 1),
+    (".svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2));   // A3: + guarded keys\n",
+     ".svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing\n", 1),
+    ("    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)\n",
+     "    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)\n"
+     "    .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing\n", 1),
+    ("always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};\n",
+     "always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};\n"
+     "// MX (rc3): Controller 1 + mouse (interact.json: bridge 0x90000008, list, persisted; 0 = Plays P2 = the default and the configuration\n"
+     "// value, 1 = Shares P1). Like Mouse speed NOT cleared by reset_n (the host writes persisted values before Reset Exit); quasi-static,\n"
+     "// two-flop synchronised in u1_gun (clk_sys).\n"
+     "    reg         mx_74 = 1'b0;\n"
+     "always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000008) mx_74 <= bridge_wr_data[0];\n", 1),
+]
 
 HDR = ("// *** RELEASE (release/s32-v1) UNIVERSAL DERIVED COPY. Generated by experiments/U1-universal/rel_derive.py from GA2 RC1's\n"
        "// experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv with univ_derive.py's universal replacements, the sound ROM on slot\n"
@@ -572,7 +733,7 @@ def gen(skip_c=False, dm=True, sn=True):   # dm=False: the negative-control muta
         t = apply(t, SN)
         t = apply(t, HS)
         t = apply(t, LD)
-        t = apply(apply(apply(apply(t, WC), MP), MP2), CB) + U1_WRAM_CLEAR + apply(U1_CHUTE, CB_CHUTE)
+        t = apply(apply(apply(apply(apply(t, WC), MP), MP2), CB), A3SR + A3G + MX) + U1_WRAM_CLEAR + apply(U1_CHUTE, CB_CHUTE)   # A3-SR last
     assert "module d2_controls" not in t and "\nd2_controls " not in t, "a d2_controls module / instance survived"
     return HDR + t
 
@@ -587,7 +748,11 @@ if __name__ == "__main__":
         o.write_text(g); print(f"wrote NEGATIVE-CONTROL mutant {mk}", o); sys.exit(0)
     g = gen()
     if "--check" in sys.argv:
-        ok = OUT.is_file() and OUT.read_text() == g
-        print(f"rel top equals regenerated: {ok} ({len(U)} univ as is, {len(V)} univ re-targeted, {len(C)} slot id 7, {len(S)} no sound sums, "
+        ok_top = OUT.is_file() and OUT.read_text() == g
+        import u1_sprite_derive   # A3-IMP r1 #4: the rel build's sprite engine (s32_sprite_u1.sv) is checked by the same step
+        ok_spr = u1_sprite_derive.OUT.is_file() and u1_sprite_derive.OUT.read_text() == u1_sprite_derive.gen()
+        ok = ok_top and ok_spr
+        print(f"s32_sprite_u1 equals regenerated: {ok_spr}")
+        print(f"rel top equals regenerated: {ok_top} ({len(U)} univ as is, {len(V)} univ re-targeted, {len(C)} slot id 7, {len(S)} no sound sums, "
               f"controls K (module + {len(K_INST)}), {len(X)} size crossing, cfg register R (module + {len(R_INST)}))"); sys.exit(0 if ok else 1)
     OUT.parent.mkdir(parents=True, exist_ok=True); OUT.write_text(g); print("wrote", OUT)

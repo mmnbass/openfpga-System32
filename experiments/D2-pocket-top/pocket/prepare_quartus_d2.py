@@ -66,6 +66,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools"))
 import d2_pocket_io  # noqa: E402
 import microcode_pin  # noqa: E402
+import apf_overlay  # noqa: E402  (v0.3.0: the rel configuration's additive APF overlay)
+import synth_settings  # noqa: E402  (the synthesis-settings experiment; --synth-set, default speed = the production QSF unchanged)
 
 TEMPLATE_REV = "da3a021b1eaf742604d86d8dc9b33a6666263e6a"        # .github/workflows/hw-build.yml TEMPLATE_REV (v1.3.0)
 REVISION = "ga2_d2"
@@ -182,6 +184,10 @@ def main():
     ap.add_argument("--mc-ref", default="HEAD", help="commit the microcode is generated from (default HEAD)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--microcode-pin", type=Path, help="deliberate microcode change: expected hashes from this pin (tools/microcode_pin.py) instead of BASELINE_S2.md section 9")
+    ap.add_argument("--synth-set", default=synth_settings.PRODUCTION, choices=list(synth_settings.SETS),
+                    help="synthesis-settings set (synth_settings.py). speed (default) = the production settings: the QSF and run.json are "
+                         "exactly what they are without this option. Any other set is an EXPERIMENT (not a release configuration): only "
+                         "the set's global assignments change in the QSF, and run.json records synth_set")
     a = ap.parse_args()
     gen, out, t = a.gen.resolve(), a.out.resolve(), a.template.resolve()
     if out.exists():
@@ -253,6 +259,9 @@ def main():
     # --- project
     out.mkdir(parents=True)
     shutil.copytree(t / "apf", out / "apf")
+    overlay = None
+    if src["config"] in apf_overlay.CONFIGS:   # v0.3.0: Analogue's apf_top.v / io_pad_controller.v + the verified ADDITIVE overlay
+        overlay = apf_overlay.apply(t, out / "apf")
     shutil.copy2(t / "core" / "core_bridge_cmd.v", out / "core_bridge_cmd.v")
     (out / "core").mkdir()
     if src["config"] == "univ":            # the shared SDC, byte for byte, then the univ-only fragment (nothing else differs)
@@ -300,6 +309,10 @@ def main():
     # One line-ending convention for the whole file: the template's CRLF (d2_pocket_io's appended block and the lines above
     # are LF). Line endings only; no assignment text changes (d2_project_check C6 compares after the same normalisation).
     full = full.replace("\r\n", "\n").replace("\n", "\r\n")
+    try:                                 # speed (the default): the same text, untouched; an experimental set replaces only its named assignments
+        full = synth_settings.apply(full, a.synth_set)
+    except synth_settings.SetError as e:
+        raise SystemExit(f"refusing: --synth-set {a.synth_set}: {e}")
     (out / f"{REVISION}.qsf").write_bytes(full.encode())
     (out / f"{REVISION}.qpf").write_text(f'PROJECT_REVISION = "{REVISION}"\n')
     resolved = [(D2 / p).resolve() for _d, p in qfiles] + [out / "core_bridge_cmd.v"] + sorted((out / "apf").glob("*.v"))
@@ -328,6 +341,12 @@ def main():
         "project_files": {p.relative_to(out).as_posix(): sha(p) for p in sorted(out.rglob("*")) if p.is_file()},
         "note": "NOT built: no Quartus was run. project_files are hashed at preparation time (run.json excluded).",
     }
+    if overlay is not None:                  # recorded only where the overlay applies (rel); the other configurations' run.json is unchanged
+        rec["apf_overlay"] = overlay
+    if a.synth_set != synth_settings.PRODUCTION:   # recorded only for an EXPERIMENTAL set (the production project's run.json is unchanged)
+        rec["synth_set"] = a.synth_set
+    if src.get("rel_profile"):               # PROF (prof/a3-spec): recorded only for a build profile of rel (gen_d2.py --rel-profile; univ: run.json unchanged)
+        rec["rel_profile"] = src["rel_profile"]
     if src["config"] in ("univ", "rel"):     # recorded only for univ / rel (the other configurations' run.json is unchanged)
         rec["sdc_univ_fragment"] = {"path": UNIV_SDC_FRAGMENT, "sha256": sha(ROOT / UNIV_SDC_FRAGMENT)}
     if pin_path is not None:
@@ -336,6 +355,8 @@ def main():
             rec["microcode"]["builder_args"] = mc_args
     (out / "run.json").write_text(json.dumps(rec, indent=2) + "\n")
     print(f"project {out / (REVISION + '.qpf')} ({len(qfiles)} QIP files; dirty={rec['repo']['dirty']}); scratch {mcdir}; not built")
+    if a.synth_set != synth_settings.PRODUCTION:
+        print(f"EXPERIMENT: synthesis-settings set {a.synth_set} ({', '.join(f'{k} {v}' for k, v in synth_settings.SETS[a.synth_set].items())}); not a release configuration")
 
 
 if __name__ == "__main__":

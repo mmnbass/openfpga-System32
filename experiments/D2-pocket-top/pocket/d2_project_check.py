@@ -64,6 +64,11 @@ Checks (ids are used by the negative controls):
       --config rel: the au3 set with d2_core_top_rel.sv / s32_core_d2_univ.sv instead of the au3 top / s32_core_d2_sp.sv, + u1_board_cfg.sv,
       sm_eep_bridge_rd.sv and upstream rtl/io/s32_io.sv; not compiled: the au3 / univ / sp / Spider-Man tops, s32_core_d2_sp.sv, the WC-sim
       EEPROM variant; the rel top has the au3 structure with the sound-ROM data_loader on bridge nibble 7 (slot id 7).
+      PROF (prof/a3-spec, --rel-profile univ|a3|std, --config rel only; experiments/U1-universal/prof_derive.py): the release top is the
+      profile's (univ: d2_core_top_rel.sv, a3: d2_core_top_a3.sv, std: d2_core_top_std.sv), compiled once, and the other profiles' tops
+      are not compiled; the top instantiates u1_board_cfg with exactly the profile's scope parameters (univ: none) and, for a3, carries
+      the four run_board constants (has_v25 / has_ppi 1'b0, analog_profile 2'd0, prot_sel PROT_NONE), u1_controls .trackball(1'b0) and
+      the clk_v25 toggle observed through two clk_sys flops by one (* noprune *) clk_ram register (the top's only noprune); C11: run.json's rel_profile is the profile (absent for univ).
   C10 no simulation-only file in the compiled set (check_synth_set.py on the list re-derived from the QIP).
   C11 run.json: config (fit, or the --config value), template rev == pinned, microcode verified, every recorded project file hash matches. With
       --microcode-pin: run.json records that pin (verified_against = its repository path, pin_sha256 = its sha256) and its hashes
@@ -106,6 +111,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools"))
 import d2_pocket_io  # noqa: E402
 import prepare_quartus_d2 as prep  # noqa: E402
+import synth_settings  # noqa: E402
 from hwt_project_check import pll_feasible  # noqa: E402
 
 ASSIGN = re.compile(r'^\s*set_(?:global|instance)_assignment\s+(?:.*?\s)?-name\s+(\S+)\s+(.*?)\s*$')
@@ -125,6 +131,11 @@ UNIV_FRAGMENT_CODE = (
     '}',
 )
 U1_README = ROOT / "experiments/U1-universal/README.md"
+# PROF (prof/a3-spec): the build profile of the rel configuration (main() sets it from --rel-profile; univ = the universal release top)
+REL_PROFILE = "univ"
+REL_TOPS = {"univ": "d2_core_top_rel.sv", "a3": "d2_core_top_a3.sv", "std": "d2_core_top_std.sv"}
+REL_CFG_INST = {"univ": r"\bu1_board_cfg\s+cfg\s*\(", "a3": r"\bu1_board_cfg\s+#\(\.SCOPE_ONLY\(32'h83000C08\)\)\s+cfg\s*\(",
+                "std": r"\bu1_board_cfg\s+#\(\.SCOPE_GUN\(1'b0\),\s*\.SCOPE_SEXT\(1'b0\)\)\s+cfg\s*\("}
 
 
 def sdc_code(text):
@@ -236,8 +247,16 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     same = (proj / "core_bridge_cmd.v").is_file() and (proj / "core_bridge_cmd.v").read_bytes() == (tpl / "core/core_bridge_cmd.v").read_bytes()
     tfiles = sorted(p.relative_to(tpl / "apf").as_posix() for p in (tpl / "apf").rglob("*") if p.is_file() and p.name != ".DS_Store")
     pfiles = sorted(p.relative_to(proj / "apf").as_posix() for p in (proj / "apf").rglob("*") if p.is_file()) if (proj / "apf").is_dir() else []
-    apf_same = tfiles == pfiles and all((tpl / "apf" / f).read_bytes() == (proj / "apf" / f).read_bytes() for f in tfiles)
-    check("C3", same and apf_same, f"C3 core_bridge_cmd.v and apf/ ({len(tfiles)} files) byte-identical to the template's")
+    ovf = {}   # v0.3.0: apf/<file> -> the verified overlay bytes, for the configurations that use the APF overlay (rel)
+    if config in prep.apf_overlay.CONFIGS:
+        oerr = prep.apf_overlay.verify(tpl, quiet=True)
+        check("C3", not oerr, "C3 the APF overlay verifies against the pinned template (template + declared insertions only, apf_overlay.py)"
+              + (f": {oerr[0]}" if oerr else ""))
+        # the same canonical overlay files apply() copies (Codex V030 r1 #2), for exactly the declared destinations
+        ovf = {Path(f).relative_to("apf").as_posix(): prep.apf_overlay.overlay_path(f).read_bytes() for f in prep.apf_overlay.INSERTIONS}
+    apf_same = tfiles == pfiles and all((proj / "apf" / f).read_bytes() == ovf.get(f, (tpl / "apf" / f).read_bytes()) for f in tfiles)
+    check("C3", same and apf_same, f"C3 core_bridge_cmd.v and apf/ ({len(tfiles)} files) byte-identical to the template's"
+          + (f", except {sorted(ovf)} == the verified overlay" if ovf else ""))
 
     # ---- C4 SDC
     sdc_items = [p for n, p in files if n == "SDC_FILE"]
@@ -310,6 +329,13 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         check("C6", qsf.count("\n") == qsf.count("\r\n") and qsf.endswith("\r\n"), "C6 the QSF uses CRLF line endings throughout (no bare LF)")
     except SystemExit as e:
         check("C6", False, f"C6 d2_pocket_io.apply on the template: {e}")
+    # the synthesis-settings experiment (synth_settings.py; prepare_quartus_d2.py --synth-set): only the PRODUCTION set is a device
+    # configuration. A project made with an experimental set is refused here by name (the byte comparison above refuses it too).
+    sset = synth_settings.which_set(qsf)
+    check("C6", sset == synth_settings.PRODUCTION,
+          f"C6 synthesis settings are the production set ({', '.join(f'{k} {v}' for k, v in synth_settings.BASE.items())}): the QSF reads as "
+          f"{'set ' + repr(sset) if sset else 'no known set ' + repr(synth_settings.qsf_values(qsf))}"
+          + ("" if sset == synth_settings.PRODUCTION else " (EXPERIMENT: not a release configuration)"))
 
     # ---- C7 PLL
     srcs = [p for n, p in files if p.is_file() and p.suffix in (".v", ".sv")]
@@ -382,8 +408,9 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     elif config in ("au3", "rel"):   # au3 r4: the sprite engine is s32_sprite_d2_au3.sv (r3 + r4), never s32_sprite_d2.sv
         rel = config == "rel"   # rel: the univ core / rel top replace the sp core / au3 top; + the universal files
         CORE_F = "U1-universal/rtl/derived/s32_core_d2_univ.sv" if rel else "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"
-        TOP_F = "U1-universal/rtl/derived/d2_core_top_rel.sv" if rel else "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"
-        want1 = (CORE_F, "D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv",
+        TOP_F = "U1-universal/rtl/derived/" + REL_TOPS[REL_PROFILE] if rel else "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"
+        SPR_F = "U1-universal/rtl/derived/s32_sprite_u1.sv" if rel else "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv"   # A3-SR: + the external fetch gate
+        want1 = (CORE_F, "D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv", SPR_F,
                  "SP-sprite-path/rtl/derived/sp_sdram.sv", "SP-sprite-path/rtl/sp_fb_sdram.sv", "SP-sprite-path/rtl/sp_spriteram_win.sv",
                  TOP_F, "D2-pocket-top/rtl/derived/d2_load_wq3.sv", "D2-pocket-top/rtl/derived/d2_slot_verify3.sv",
                  "D2-pocket-top/rtl/derived/d2_diag_band_au3.sv", "D2-pocket-top/rtl/d2_wave_psram.sv", "D2-pocket-top/rtl/d2_rom_psram.sv",
@@ -396,10 +423,12 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                  "D2-pocket-top/rtl/derived/d2_slot_verify4.sv", "D2-pocket-top/rtl/derived/d2_diag_band_au.sv", "D2-pocket-top/rtl/d2_diag_band.sv",
                  "t80s_ghdl.v", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv")
         if rel:
-            want1 = want1 + ("U1-universal/rtl/u1_board_cfg.sv", "U1-universal/rtl/u1_wram_pr.sv", "U1-universal/rtl/u1_hiscore.sv", "U1-universal/rtl/u1_video.sv", "U1-universal/rtl/u1_save_rd.sv", "SM1-spidman/rtl/sm_eep_bridge_rd.sv", "references/s32/rtl/io/s32_io.sv")   # SN: + u1_wram_pr
+            want1 = want1 + ("U1-universal/rtl/u1_board_cfg.sv", "U1-universal/rtl/u1_wram_pr.sv", "U1-universal/rtl/u1_hiscore.sv", "U1-universal/rtl/u1_video.sv", "U1-universal/rtl/u1_save_rd.sv", "SM1-spidman/rtl/sm_eep_bridge_rd.sv", "references/s32/rtl/io/s32_io.sv",   # SN: + u1_wram_pr
+                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G
             want0 = want0 + ("D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv",
                              "U1-universal/rtl/derived/d2_core_top_univ.sv", "SM1-spidman/rtl/derived/d2_core_top_spid.sv",
-                             "WC-sim/rtl/sim_variants/s32_io_eep_mame.sv")
+                             "WC-sim/rtl/sim_variants/s32_io_eep_mame.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv")   # A3-SR: never the ungated engine
+            want0 = want0 + tuple("U1-universal/rtl/derived/" + f for k, f in REL_TOPS.items() if k != REL_PROFILE)   # PROF: never another profile's top
         check("C9", all(has(w) == 1 for w in want1) and all(has(w) == 0 for w in want0),
               f"C9 {config} compiled once each: " + ", ".join(Path(w).name for w in want1) + "; not compiled: " + ", ".join(Path(w).name for w in want0)
               + "".join(f"; {Path(w).name} x{has(w)}" for w in want1 if has(w) != 1) + "".join(f"; {Path(w).name} x{has(w)} (must be 0)" for w in want0 if has(w)))
@@ -427,14 +456,56 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
             "sp_sdram instance == the sp top's (p3 tied off)": sdr(at) is not None and sdr(at) == sdr(spt) and ".p3_req(1'b0), .p3_addr(24'd0), .p3_dout(), .p3_ack()," in sdr(at),
             "no ack stub on p3 / p4 / wave": not re.search(r"d2_ack_stub[^;]*\bst_(p3|p4|wv)\b", at),
             "cram1 driven by rmps (no tie-off)": "assign cram1_ce0_n=1;" not in at and ".cram_ce0_n(cram1_ce0_n)" in at,
-            "rst_r waits for rp_vf_done": ("|| !rp_vf_done || !u1_ok || !wram_clr_done) begin rst_r <= 1'b1;" if rel else "|| !rp_vf_done) begin rst_r <= 1'b1;") in at,   # rel: + the valid configuration; WC: + the work-RAM clear
+            "rst_r waits for rp_vf_done": ("|| !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1;" if rel else "|| !rp_vf_done) begin rst_r <= 1'b1;") in at,   # rel: + the valid configuration; WC: + the work-RAM clear
             **({"WC: work-RAM clear in front of the SRAM port, port reset released for it": re.search(r"\bu1_wram_clear\s+wram_clr\s*\(", at) is not None
-                    and ".rst(rst_r && wram_clr_done), .addr(wp_addr), .wdata(wp_wdata), .be(wp_be), .we(wp_we)," in at and ".rd(wp_rd), .q(wx_q), .rdy(wx_rdy)," in at} if rel else {}),
+                    and ".rst(pp_rst), .addr(pp_addr), .wdata(pp_wdata), .be(pp_be), .we(pp_we)," in at and ".rd(pp_rd), .q(lp_q), .rdy(lp_rdy)," in at
+                    and ".w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done)," in at} if rel else {}),
         }
         if rel:
-            au3_struct["rel: u1_board_cfg cfg, u1_controls ctl with the guard"] = (re.search(r"\bu1_board_cfg\s+cfg\s*\(", at) is not None
+            au3_struct[f"rel: u1_board_cfg cfg (profile {REL_PROFILE} scope parameters), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST[REL_PROFILE], at) is not None
+                                                                              and len(re.findall(r"\bu1_board_cfg\b[^;]*?\bcfg\s*\(", at)) == 1
                                                                               and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None)
             au3_struct["rel: read-back size from the clk_sys copy"] = ".vf_bytes(size4_sys)" in at
+            a3_consts = ("run_board.has_v25 = 1'b0;", "run_board.has_ppi = 1'b0;", "run_board.analog_profile = 2'd0;", "run_board.prot_sel = PROT_NONE;")
+            sq = re.sub(r"[ \t]+", " ", at)
+            code = re.sub(r"//[^\n]*", "", sq)   # without line comments: the identifier counts below are of code only
+            if REL_PROFILE == "a3":   # PROF: the Alien3 profile's constants and the clk_v25 keep register (prof_derive.py a3)
+                au3_struct["PROF a3: run_board has_v25 / has_ppi / analog_profile / prot_sel constant off, u1_controls .trackball(1'b0)"] = (
+                    all(c in sq for c in a3_consts) and not any(x in sq for x in ("run_board.has_v25 = u1_", "run_board.has_ppi = u1_", "run_board.analog_profile = u1_", "run_board.prot_sel = u1_"))
+                    and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.trackball\(1'b0\)", at, re.S) is not None)
+                # the clk_v25 toggle and its observers: clk_v25 toggle -> two clk_sys flops -> one clk_ram register, the only noprune one; no other reader
+                au3_struct["PROF a3: clk_v25 toggle observed through clk_sys by one noprune clk_ram register, read by nothing else"] = (
+                    "reg v25_clk_tgl = 1'b0;" in sq and "(* noprune *) reg v25_clk_tgl" not in sq and "always @(posedge clk_v25) v25_clk_tgl <= ~v25_clk_tgl;" in sq
+                    and "reg [1:0] v25_keep_s = 2'b00;" in sq and "always @(posedge clk_sys) v25_keep_s <= {v25_keep_s[0], v25_clk_tgl};" in sq
+                    and "(* noprune *) reg v25_keep_r = 1'b0;" in sq and "always @(posedge clk_ram) v25_keep_r <= v25_keep_s[1];" in sq
+                    and len(re.findall(r"\bv25_clk_tgl\b", code)) == 4 and len(re.findall(r"\bv25_keep_s\b", code)) == 4 and len(re.findall(r"\bv25_keep_r\b", code)) == 2
+                    and code.count("noprune") == 1 and "v25_clk_keep" not in sq)
+            else:                     # univ / std: the descriptor's V25 / i8255 / trackball / protection fields are run-time, no keep register
+                au3_struct[f"PROF {REL_PROFILE}: run_board has_v25 / has_ppi / analog_profile / prot_sel from the configuration, no clk_v25 keep register"] = (
+                    not any(c in sq for c in a3_consts) and "run_board.has_v25 = u1_has_v25;" in sq and not any(x in sq for x in ("v25_clk_keep", "v25_clk_tgl", "v25_keep_s", "v25_keep_r", "noprune")))
+            # A3-SR (Codex A3-IMP r1 #3 / #4 / #7): the external sprite-RAM path. d2_sram_port keeps the pins in both modes; u1_sram_mode
+            # selects its request source (one source through the lower clear, changed only with the CPU held); the arbiter and its work client run on the memory-service reset; the CPU is held
+            # by the mode; the engine port keeps its word coherent with CPU writes; the engine's three fetch-W states are gated.
+            mode_i = (re.search(r"\bu1_sram_mode\s+sram_mode\s*\(.*?\);", at, re.S) or [""])[0]
+            arb_i = (re.search(r"\bu1_sram_arb\s+sram_arb\s*\(.*?\);", at, re.S) or [""])[0]
+            wif_i = (re.search(r"\bu1_sram_work_if\s+sram_work\s*\(.*?\);", at, re.S) or [""])[0]
+            core_t = strip_c((ROOT / "experiments" / CORE_F).read_text())
+            eng_i = (re.search(r"\bu1_spr_eng_if\s+spr_eng_if\s*\(.*?\);", core_t, re.S) or [""])[0]
+            spr_t = strip_c((ROOT / "experiments" / SPR_F).read_text())
+            port_i = (re.search(r"\bd2_sram_port\s+sram_port\s*\(.*?\);", at, re.S) or [""])[0]
+            au3_struct["rel A3-SR: d2_sram_port owns the pins, u1_sram_mode selects its source"] = (bool(mode_i) and ".cpu_held(rst_r)" in mode_i
+                and ".cfg_ext(u1c_spr_ext)" in mode_i and ".clr_done(wram_clr_done)" in mode_i and ".locked(locked_s)" in mode_i and ".hold(u1_mhold)" in mode_i
+                and ".p_rst(pp_rst)" in mode_i and ".a16(u1_a16)" in mode_i
+                and all(f".{p}({p})" in port_i for p in ("sram_dq_o", "sram_dq_oe", "sram_oe_n", "sram_we_n", "sram_ub_n", "sram_lb_n"))
+                and ".sram_a(lp_a)" in port_i and ".sample_now(sram_sample_now)" in port_i
+                and "assign sram_a = {u1_a16, lp_a[15:0]};" in at
+                and len(re.findall(r"\bassign\s+sram_(a|we_n|oe_n|ub_n|lb_n|dq_o|dq_oe)\b", at)) == 1)
+            au3_struct["rel A3-SR: arbiter and work client on the mode's reset (lock + source), drained before a switch, driving the port"] = (
+                ".rst(xa_rst), .stop(xa_stop), .idle(xa_idle)" in arb_i and ".rst(xa_rst)" in wif_i
+                and ".arb_idle(xa_idle)" in mode_i and ".arb_rst(xa_rst), .arb_stop(xa_stop)" in mode_i and ".init_start(u1_sext && u1_ok && wram_clr_done)" in arb_i and ".p_q(lp_q), .p_rdy(lp_rdy && u1_sext)" in arb_i)
+            au3_struct["rel A3-SR: engine port coherent with CPU sprite writes"] = (".cw_done(sx_c_done && sx_c_we)" in eng_i and ".cw_addr(sx_c_addr[15:0])" in eng_i)
+            au3_struct["rel A3-SR: engine fetch-W states gated by slist_go"] = (spr_t.count("if (slist_go) begin") == 3
+                and "wire slist_go = !slist_ext || slist_ok;" in spr_t)
         check("C9", all(au3_struct.values()), f"C9 {config} top structure: " + ", ".join(au3_struct) + "".join(f"; MISSING {k}" for k, v in au3_struct.items() if not v))
     elif config in ("sp", "spid", "univ"):
         want1 = ("D2-pocket-top/rtl/derived/s32_core_d2_sp.sv", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv",
@@ -487,6 +558,11 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
 
     # ---- C11 provenance
     if run:
+        if config == "rel":   # PROF: the profile the project was generated for (absent = univ)
+            check("C11", run.get("rel_profile", "univ") == REL_PROFILE and ("rel_profile" in run) == (REL_PROFILE != "univ"),
+                  f"C11 run.json: rel_profile {REL_PROFILE} (is {run.get('rel_profile', 'absent = univ')!r})")
+        check("C11", "synth_set" not in run, "C11 run.json carries no synth_set (the production settings)" if "synth_set" not in run
+              else f"C11 run.json carries synth_set {run.get('synth_set')!r}: a synthesis-settings EXPERIMENT, not a release configuration")
         check("C11", run.get("config") == config and run.get("template", {}).get("rev") == prep.TEMPLATE_REV
               and run.get("microcode", {}).get("images_sha256") == run.get("microcode", {}).get("baseline_s2_expected"),
               f"C11 run.json: config {config} (is {run.get('config')!r}), template rev == pinned, microcode images == BASELINE_S2.md")
@@ -547,7 +623,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         return strip_c(p.read_text(errors="replace"))
     top = txt({"sp": "experiments/D2-pocket-top/rtl/derived/d2_core_top_sp.sv", "spid": "experiments/SM1-spidman/rtl/derived/d2_core_top_spid.sv",
                "univ": "experiments/U1-universal/rtl/derived/d2_core_top_univ.sv", "au": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au.sv",
-               "au3": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "rel": "experiments/U1-universal/rtl/derived/d2_core_top_rel.sv"}
+               "au3": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "rel": "experiments/U1-universal/rtl/derived/" + REL_TOPS[REL_PROFILE]}
               .get(config, "experiments/D2-pocket-top/rtl/d2_core_top.sv"))
     apf_top = (tpl / "apf/apf_top.v").read_text()
     core_v = txt("experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv" if config in ("univ", "rel") else
@@ -654,6 +730,10 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         return edit("ga2_d2.qsf", lambda t: (_ for _ in ()).throw(AssertionError(a)) if a not in t else t.replace(a, b, count))
 
     neg("qsf-bare-lf", "C6", edit("ga2_d2.qsf", lambda t: t.replace("\r\n", "\n", 1)))
+    for sn in synth_settings.SETS:               # the synthesis-settings experiment: every experimental set's QSF is refused
+        if sn != synth_settings.PRODUCTION:
+            neg(f"synth-set-{sn}", "C6", edit("ga2_d2.qsf", lambda t, sn=sn: synth_settings.apply(t, sn)))
+    neg("synth-set-run-json", "C11", edit("run.json", lambda t: t.replace('"experiment": "D2",', '"experiment": "D2",\n  "synth_set": "bal",', 1)))
     neg("hex-flip", "C8", edit("v2_cstore.hex", lambda t: t[:-2] + ("0" if t[-2] != "0" else "1") + t[-1:]))
     neg("v25-microcode-flip", "C8", edit("microcode.bin", lambda t: ("1" if t[0] != "1" else "0") + t[1:]))
     neg("sdc-changed", "C4", edit("core/core_constraints.sdc", lambda t: t + "# tampered\n"))
@@ -690,6 +770,15 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         edit("d2_core.qip", lambda q: q + "set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) extra_pll.v]\n")(d)
     neg("second-pll", "C7", second_pll)
     neg("template-core-file", "C3", edit("ga2_d2.qsf", lambda t: t + "set_global_assignment -name VERILOG_FILE core/core_top.v\n"))
+    neg("apf-common-changed", "C3", edit("apf/common.v", lambda t: t + "// tampered\n"))
+    if config in prep.apf_overlay.CONFIGS:   # v0.3.0: the overlay must be present and exactly the verified one
+        def apf_original(d):
+            (d / "apf" / "io_pad_controller.v").write_bytes((tpl / "apf" / "io_pad_controller.v").read_bytes())
+        neg("apf-overlay-missing", "C3", apf_original)
+        neg("apf-overlay-tampered", "C3", edit("apf/io_pad_controller.v", lambda t: t.replace("cont_poll_done <= ~cont_poll_done;", "cont_poll_done <= 1'b1;", 1)))
+        def apf_top_original(d):
+            (d / "apf" / "apf_top.v").write_bytes((tpl / "apf" / "apf_top.v").read_bytes())
+        neg("apf-top-original", "C3", apf_top_original)
     neg("signaltap-on", "C5", qsf_sub("ENABLE_SIGNALTAP OFF", "ENABLE_SIGNALTAP ON"))
     neg("wrong-device", "C5", qsf_sub("DEVICE 5CEBA4F23C8", "DEVICE 5CEBA2F23C8"))
     neg("no-synthesis-macro", "C1", qsf_sub('set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"\r\n', ""))
@@ -705,11 +794,21 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         neg("sp-core", "C9", qip_sub(U + "s32_core_d2_univ.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"))
         neg("window-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "sp_spriteram_win" not in l) + "\n"))
         neg("upstream-sdram", "C9", qip_sub("SP-sprite-path/rtl/derived/sp_sdram.sv", "references/s32/rtl/mem/sdram.sv"))
-        neg("upstream-sprite", "C9", qip_sub("D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv", "references/s32/rtl/video/s32_sprite.sv"))
-        neg("r3-sprite", "C9", qip_sub("rtl/derived/s32_sprite_d2_au3.sv", "rtl/derived/s32_sprite_d2.sv"))
-        neg("fit-top", "C9", qip_sub(U + "d2_core_top_rel.sv", "D2-pocket-top/rtl/d2_core_top.sv"))
-        neg("au3-top", "C9", qip_sub(U + "d2_core_top_rel.sv", "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"))
-        neg("univ-top", "C9", qip_sub(U + "d2_core_top_rel.sv", U + "d2_core_top_univ.sv"))
+        neg("upstream-sprite", "C9", qip_sub("U1-universal/rtl/derived/s32_sprite_u1.sv", "references/s32/rtl/video/s32_sprite.sv"))
+        neg("r3-sprite", "C9", qip_sub("U1-universal/rtl/derived/s32_sprite_u1.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv"))
+        neg("ungated-sprite", "C9", qip_sub("U1-universal/rtl/derived/s32_sprite_u1.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv"))   # A3-SR
+        neg("sram-arb-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_sram_arb.sv" not in l) + "\n"))
+        neg("eng-if-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_spr_eng_if.sv" not in l) + "\n"))
+        neg("gun-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_gun.sv" not in l) + "\n"))
+        RT = U + REL_TOPS[REL_PROFILE]   # PROF: the profile's top
+        neg("fit-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/d2_core_top.sv"))
+        neg("au3-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"))
+        neg("univ-top", "C9", qip_sub(RT, U + "d2_core_top_univ.sv"))
+        if REL_PROFILE != "univ":   # PROF: the universal release top (or another profile's) instead of / beside this profile's, and the run.json record
+            neg("prof-rel-top", "C9", qip_sub(RT, U + REL_TOPS["univ"]))
+            neg("prof-other-top", "C9", qip_sub(RT, U + REL_TOPS["std" if REL_PROFILE == "a3" else "a3"]))
+            neg("prof-run-json-profile-dropped", "C11", edit("run.json", lambda t: re.sub(r'\s*"rel_profile": "[a-z0-9]+",?', "", t, count=1)))
+            neg("prof-run-json-profile-univ", "C11", edit("run.json", lambda t: t.replace(f'"rel_profile": "{REL_PROFILE}"', '"rel_profile": "univ"', 1)))
         neg("wq4-queue", "C9", qip_sub("rtl/derived/d2_load_wq3.sv", "rtl/derived/d2_load_wq4.sv"))
         neg("rom-psram-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "d2_rom_psram" not in l) + "\n"))
         neg("wave-psram-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "d2_wave_psram" not in l) + "\n"))
@@ -911,7 +1010,12 @@ def main():
     ap.add_argument("--seed", type=int, help="the request seed (checked against ci_request.py's allowed set and run.json)")
     ap.add_argument("--microcode-pin", type=Path, help="expected microcode hashes from this pin (tools/microcode_pin.py) instead of BASELINE_S2.md section 9")
     ap.add_argument("--config", choices=("fit", "sp", "spid", "univ", "au", "au3", "rel"), default="fit", help="the configuration the project must be (default fit)")
+    ap.add_argument("--rel-profile", choices=tuple(REL_TOPS), default="univ", help="--config rel only (PROF): the build profile the project must be (default univ = the universal release top)")
     a = ap.parse_args()
+    if a.rel_profile != "univ" and a.config != "rel":
+        ap.error("--rel-profile is for --config rel only")
+    global REL_PROFILE
+    REL_PROFILE = a.rel_profile
     if a.selftest:
         return selftest(a.project, a.template, a.neg_tag, a.seed, a.microcode_pin, a.config)
     n = report(run_checks(a.project, a.template, a.seed, a.microcode_pin, a.config))

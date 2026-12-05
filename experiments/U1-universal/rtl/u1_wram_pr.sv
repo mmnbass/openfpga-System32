@@ -40,7 +40,8 @@ module u1_wram_pr #(
     output wire  [1:0] x_be,
     output wire        x_we, x_rd,
     input  wire [15:0] x_q,
-    input  wire        x_rdy
+    input  wire        x_rdy,
+    input  wire        x_wbusy        // A3-SR: the port still holds an accepted write (u1_sram_work_if); tie 0 with d2_sram_port
 );
     localparam [2:0] S_IDLE = 3'd0, S_WR = 3'd1, S_WWAIT = 3'd2, S_RD = 3'd3, S_RWAIT = 3'd4, S_ACK = 3'd5, S_GAP = 3'd6;
     reg  [2:0] st = S_IDLE;
@@ -54,12 +55,12 @@ always @(posedge clk) begin
     if (cpu_act) quiet <= 3'd0; else if (quiet != 3'd7) quiet <= quiet + 3'd1;
     if (rst) st <= S_IDLE;
     else case (st)
-        S_IDLE: if (pr_req && !cpu_act && quiet >= QUIET) begin
+        S_IDLE: if (pr_req && !cpu_act && quiet >= QUIET && !x_wbusy) begin
             a_r <= pr_addr; d_r <= pr_wdata; b_r <= pr_be;
             st <= pr_we ? S_WR : S_RD;
         end
         S_WR:    begin cnt <= WR_LEN; st <= S_WWAIT; end
-        S_WWAIT: if (cnt == 3'd0) st <= S_ACK; else cnt <= cnt - 3'd1;
+        S_WWAIT: if (cnt == 3'd0) begin if (!x_wbusy) st <= S_ACK; end else cnt <= cnt - 3'd1;   // A3-SR: complete on the real write
         S_RD:    if (x_rdy) begin pr_q <= x_q; cnt <= 3'd1; st <= S_RWAIT; end
         S_RWAIT: if (cnt == 3'd0) st <= S_ACK; else cnt <= cnt - 3'd1;
         S_ACK:   begin pr_ack <= 1'b1; st <= S_GAP; end

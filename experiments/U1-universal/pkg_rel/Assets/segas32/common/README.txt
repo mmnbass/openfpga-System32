@@ -1,4 +1,4 @@
-Sega System 32 for Analogue Pocket (mmnbass.System32), v0.2.0: put your own ROM files here. No ROM files are supplied with this core.
+Sega System 32 for Analogue Pocket (mmnbass.System32), v0.3.0: put your own ROM files here. No ROM files are supplied with this core.
 Each set has its own files, named by its Game file in Assets/segas32/mmnbass.System32/. Every set below is verified on hardware
 unless marked.
   Golden Axe: The Revenge of Death Adder (World, Rev B) (MAME set ga2), Game file "Golden Axe - The Revenge of Death Adder (World, Rev B).json":
@@ -41,25 +41,52 @@ unless marked.
     sonicp_tiles.bin       4,194,304 bytes   tile ROM image
     sonicp_sprites.bin     8,388,608 bytes   sprite ROM image
     sonicp_sound.bin       4,194,304 bytes   sound ROM image
-  The regional sets of a game share its tile, sprite and sound images (same ROM parts); each set still has its own four files,
-  its own configuration file and its own save.
+  Alien3: The Gun (World) (MAME set alien3), Game file "Alien3 - The Gun (World).json":
+    alien3_main.bin        2,097,152 bytes   program ROM image
+    alien3_tiles.bin       4,194,304 bytes   tile ROM image
+    alien3_sprites.bin    16,777,216 bytes   sprite ROM image
+    alien3_sound.bin       4,194,304 bytes   sound ROM image
+  Alien3: The Gun (US, Rev A) (MAME set alien3u), Game file "Alien3 - The Gun (US, Rev A).json":
+    alien3u_main.bin       2,097,152 bytes   program ROM image
+    alien3u_tiles.bin      4,194,304 bytes   tile ROM image
+    alien3u_sprites.bin   16,777,216 bytes   sprite ROM image
+    alien3u_sound.bin      4,194,304 bytes   sound ROM image
+  Alien3: The Gun (Japan) (MAME set alien3j), Game file "Alien3 - The Gun (Japan).json":
+    alien3j_main.bin       2,097,152 bytes   program ROM image
+    alien3j_tiles.bin      4,194,304 bytes   tile ROM image
+    alien3j_sprites.bin   16,777,216 bytes   sprite ROM image
+    alien3j_sound.bin      4,194,304 bytes   sound ROM image
+  The regional sets of a game share its tile and sprite images, and its sound image except Alien3 Japan (its own sound program);
+  each set still has its own four files, its own configuration file and its own save.
   Optional: spidman_eeprom.bin / spidmanu_eeprom.bin / spidmanj_eeprom.bin (128 bytes), Spider-Man's factory-default EEPROM for
   that set, used only when it has no save yet. Without it the game writes its own regional defaults on first start.
+  Alien3: The Gun: alien3_eeprom.bin / alien3u_eeprom.bin / alien3j_eeprom.bin (128 bytes), the set's factory EEPROM (the dump
+  in MAME's set: guns calibrated, factory settings). build_roms.py writes it next to the images from your own set. It is used
+  only when the set has no save yet, so your settings and calibration are never replaced. Without it a new installation starts
+  like a board with an erased EEPROM: the game's own blank calibration leaves the sights unusable until GUN ADJUSTMENT is done
+  in the operator menu (each player moves the sight to all four edges, then TEST, then EXIT from the menu).
 Make the images from your own legally obtained MAME ROM sets with the System 32 ROM plugin (pupdate / Pocket Sync) or build_roms.py
 (https://github.com/mmnbass/openfpga-System32):
   python3 build_roms.py --out <SD card>/Assets/segas32/common <your set zips>
 It finds every ROM part by its CRC32 (merged, split or non-merged sets; a split regional set also needs its parent zip), stops with a
-clear message naming any missing or wrong part, and checks every finished image against the SHA-256 of the image tested on hardware.
+clear message naming any missing or wrong part, and checks every finished image against the SHA-256 of the image tested
+on hardware (Alien3's factory EEPROM file too).
 Included (no ROM data): <set>_u1cfg.bin for every set above, the 64-byte per-game configuration files.
 
 Players and controls: with the Analogue Dock, controllers 1-4 = players 1-4; handheld = player 1 only. The number of players and
 the coin slots are the game's own operator settings (see "Players and coin slots" below).
 Select = coin, Start = start / join, D-pad = move, A = attack, B = jump, X or Y = magic (Golden Axe). SegaSonic: the D-pad rolls the
-trackball, A is the button.
+trackball, A is the button. Alien3: The Gun: each player aims a gun sight with the D-pad (a docked analog controller's left stick
+also aims); A or Start = trigger (hold it to keep firing, as on the arcade gun), B = the gun's second button, Select = coin. The sights' alignment is the game's own GUN ADJUSTMENT
+in its operator menu.
+A USB mouse on the Dock aims for player 1 (the Pocket reports a docked mouse in the fourth controller slot): moving it moves player
+1's sight, left button = trigger, right button = the gun's second button; player 1's controller keeps working with it.
+Mouse speed (core menu): Slow, Normal (default; about the feel of the MiSTer core), Fast or Very fast; the choice is kept for the
+next launch. Calibration (GUN ADJUSTMENT) does not change the mouse speed.
 
 Saves: written by the Pocket on exit, one per Game file, named after it ("Golden Axe - The Revenge of Death Adder (US, Rev A).sav"),
-1,164 bytes: the game's settings (EEPROM) and the high-score table (Spider-Man; SegaSonic rev. C: TOP 15 ranking; Golden Axe and
-the SegaSonic prototype keep none). Older 128-byte saves still load. A save belongs to ONE set: do not copy or rename a save
+1,164 bytes: the game's settings (EEPROM) and the high-score table (Spider-Man; SegaSonic rev. C and Alien3: TOP 15 ranking;
+Golden Axe and the SegaSonic prototype keep none). Older 128-byte saves still load. A save belongs to ONE set: do not copy or rename a save
 from one regional set to another (the settings differ between regions; with the World settings the US Spider-Man accepts no
 coins). A set with no save starts from its own defaults.
 

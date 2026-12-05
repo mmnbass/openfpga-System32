@@ -75,7 +75,7 @@ can be traced to a file of the evidence directory, whose own SHA256SUMS is verif
       exactly the project that was generated, simulated and checked locally at the same commit), and fails (writes nothing) unless:
         S1 the repository is clean (run.json repo.dirty / dirty_tracked / untracked empty) and repo.commit == microcode.ref_commit == HEAD;
         S2 run.json config == --config ("sp"; "spid" = SpidPlay1, experiments/SM1-spidman; "univ" = U1b, experiments/U1-universal;
-           "au" or "au3"; "rel" = release/s32-v1, experiments/U1-universal rel_derive.py) and the project's seed == --seed (default 1; 1, 2 or 3);
+           "au" or "au3"; "rel" = release/s32-v1, experiments/U1-universal rel_derive.py) and the project's seed == --seed (default 1; 1-6, ci_request.SEEDS decides per job);
         S3 the microcode values are exactly the pin's (images, builder, builder_args, pin path / sha256, V25 microcode.bin);
         S4 FROZEN vs the timing-closed base (byte for byte; the QSF modulo its single SEED line for seeds 2/3; the safeguard that no constraint, PLL, I/O, toolchain or fitter setting
            changed with the new source set): QSF sha256, SDC sha256, the five source_sha256 lines (PLL file, I/O script, PLL plan,
@@ -835,6 +835,46 @@ def derive_reference(a):
 
 # ---------------------------------------------------------------- self-reference (structurally new configuration)
 SELF_CONFIGS = ("sp", "spid", "univ", "au", "au3", "rel")
+# v0.3.0 (Michael 2026-11-30, A3M2 r2 #1 option A): the rel project's apf/apf_top.v and apf/io_pad_controller.v are Analogue's
+# files + the ADDITIVE overlay experiments/D2-pocket-top/pocket/apf_overlay (verified against the pinned template by apf_overlay.py
+# and d2_project_check C3). A self-reference freezes each of them to the overlay's pinned sha256 INSTEAD of the base's, and only
+# after checking that the base's hash is Analogue's pinned original and that the overlay file on disk has the pinned hash. Every
+# other frozen file is unchanged. The manifest directory is a git object of the reference.
+APF_OVERLAY_DIR = "experiments/D2-pocket-top/pocket/apf_overlay"
+APF_OVERLAY_CONFIGS = ("rel",)
+# The CLOSED exception set (Codex V030 r1 #3), pinned in code like SDC_FRAGMENTS: destination -> (Analogue's original, the overlay).
+# A change of the overlay needs a change HERE (a reviewed code change) and new self-references.
+APF_OVERLAY_FILES = {
+    "apf/apf_top.v": ("6c24aa45a3dab52d8b86944cdd90330aa74cfdcd62e2d43e39d33d4791d173c7",
+                     "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173"),
+    "apf/io_pad_controller.v": ("70cda74af63d3baa53f87473e1d9e2d524ea305b299a3f832d6c1292771a305e",
+                               "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584"),
+}
+
+
+def apf_overlay_exceptions(root, config):
+    """({destination: overlay sha256}, [failures]) for a self-reference of `config`: the manifest must name exactly
+    APF_OVERLAY_FILES with exactly these hashes and canonical file names, and each overlay file on disk must have its hash."""
+    if config not in APF_OVERLAY_CONFIGS:
+        return {}, []
+    fails = []
+    try:
+        man = json.loads((Path(root) / APF_OVERLAY_DIR / "overlay.json").read_text())
+    except (OSError, ValueError) as e:
+        return {}, [f"S4 APF overlay manifest unreadable: {e}"]
+    files = man.get("files", {})
+    if sorted(files) != sorted(APF_OVERLAY_FILES):
+        fails.append(f"S4 APF overlay manifest names {sorted(files)}, not exactly {sorted(APF_OVERLAY_FILES)}")
+    for f, (up, ov) in APF_OVERLAY_FILES.items():
+        m = files.get(f, {})
+        if (m.get("upstream_sha256"), m.get("overlay_sha256")) != (up, ov):
+            fails.append(f"S4 APF overlay manifest hashes for {f} differ from the pinned APF_OVERLAY_FILES")
+        if m.get("overlay") != Path(f).name:
+            fails.append(f"S4 APF overlay manifest file name for {f} is {m.get('overlay')!r}, not {Path(f).name!r}")
+        op = Path(root) / APF_OVERLAY_DIR / Path(f).name
+        if not op.is_file() or sha(op) != ov:
+            fails.append(f"S4 {APF_OVERLAY_DIR}/{Path(f).name} on disk is not the pinned overlay {ov[:12]}")
+    return {f: ov for f, (_up, ov) in APF_OVERLAY_FILES.items()}, fails
 AU_SDC_APPEND = "experiments/D2-pocket-top/pocket/d2_au_constraints.sdc"
 SELF_EXTRA_GIT_AU = (AU_SDC_APPEND, "experiments/D2-pocket-top/pocket/d2_au_io.tcl")   # au: added objects (never frozen)
 AU3_SDC_APPEND = "experiments/D2-pocket-top/pocket/d2_au3_constraints.sdc"
@@ -847,7 +887,7 @@ SELF_EXTRA_GIT = {"sp": ("experiments/SP-sprite-path/rtl",),
                   "univ": _UNIV_GIT,                                                              # + the univ-only SDC fragment (A12, SDC_FRAGMENTS)
                   "au": ("experiments/SP-sprite-path/rtl",) + SELF_EXTRA_GIT_AU,
                   "au3": ("experiments/SP-sprite-path/rtl",) + SELF_EXTRA_GIT_AU3,
-                  "rel": _UNIV_GIT + SELF_EXTRA_GIT_AU3}                                          # rel: univ's objects + au3's
+                  "rel": _UNIV_GIT + SELF_EXTRA_GIT_AU3 + (APF_OVERLAY_DIR,)}                     # rel: univ's objects + au3's + the APF overlay
 SELF_APPENDS = {"au": (("au_sdc_append", "sdc_au_append_sha256", AU_SDC_APPEND),),
                 "au3": (("au_sdc_append", "sdc_au_append_sha256", AU_SDC_APPEND), ("au3_sdc_append", "sdc_au3_append_sha256", AU3_SDC_APPEND)),
                 "rel": (("au_sdc_append", "sdc_au_append_sha256", AU_SDC_APPEND), ("au3_sdc_append", "sdc_au3_append_sha256", AU3_SDC_APPEND))}
@@ -976,9 +1016,16 @@ def self_reference(a):
         froze(f"run_json.{k}", run.get(k, ABSENT), base["run_json"].get(k, ABSENT))
     bpf = base["run_json"]["project_files"]
     keys = sorted({k for k in set(bpf) | set(pf) if FROZEN_PROJECT_FILES_RE.match(k)})
+    ovl, ofails = apf_overlay_exceptions(root, a.config)
+    fails.extend(ofails)
+    for f, (up, _ov) in (APF_OVERLAY_FILES.items() if a.config in APF_OVERLAY_CONFIGS else ()):
+        froze(f"base project_files.{f} is Analogue's pinned original (APF_OVERLAY_FILES)", bpf.get(f, ABSENT), up)
     for k in keys:
         if a.config in SELF_APPENDS and k == "core/core_constraints.sdc":
             continue                                   # au / au3 / rel: checked above as base prefix + appendices
+        if k in ovl:                                   # v0.3.0: the APF overlay file (base hash checked above)
+            froze(f"project_files.{k} (APF overlay)", pf.get(k, ABSENT), ovl[k])
+            continue
         froze(f"project_files.{k}", qsf_seed1 if k == "ga2_d2.qsf" else pf.get(k, ABSENT),
               want_sdc if (frag is not None and k == "core/core_constraints.sdc") else bpf.get(k, ABSENT))
     froze(f"source_files.{PLL_SOURCE}", run.get("source_files", {}).get(PLL_SOURCE, ABSENT), base["run_json"]["source_files"].get(PLL_SOURCE, ABSENT))
@@ -1088,7 +1135,7 @@ def main(argv=None):
     s.add_argument("--root", default=".")
     s.add_argument("--source-sha", required=True)
     s.add_argument("--config", required=True)
-    s.add_argument("--seed", type=int, default=1, choices=(1, 2, 3))
+    s.add_argument("--seed", type=int, default=1, choices=(1, 2, 3, 4, 5, 6))   # 4-6: rel only (ci_request.SEEDS)
     s.add_argument("--rebase-root", nargs=2, metavar=("FROM", "TO"))
     s.add_argument("--out", required=True)
     c = sub.add_parser("config")

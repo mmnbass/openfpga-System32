@@ -9,6 +9,8 @@
   ga2, ga2u, ga2j              Golden Axe: The Revenge of Death Adder (World Rev B, US Rev A, Japan)
   spidman, spidmanu, spidmanj  Spider-Man: The Videogame (World, US Rev A, Japan)
   sonic, sonicp                SegaSonic The Hedgehog (Japan rev. C, Japan prototype)
+  alien3, alien3u, alien3j     Alien3: The Gun (World, US Rev A, Japan); also <set>_eeprom.bin, the set's factory EEPROM (calibrated
+                               guns), used by the core only while the set has no save; optional (without it: an erased-EEPROM start)
 
 Merged, split and non-merged sets all work: every ROM part is found by its CRC32, whatever the file is called, so give the tool every
 zip you have for a game (a SPLIT regional set needs its parent zip as well: ga2.zip, spidman.zip).
@@ -232,6 +234,47 @@ def interleave(width, parts):
     return bytes(out)
 
 
+def _alien3(name, title, sets, ic17, ic8, ic36, main_sha, sound_sha):
+    """Alien3: The Gun (MAME segas32.cpp ROM_START alien3 / alien3u / alien3j): two 256 KiB program EPROMs each loaded twice, the
+    1 MiB data pair byte-interleaved; sound program loaded four times, then three 1 MiB sample ROMs; tiles / sprites as Golden Axe.
+    ic17 / ic8 / ic36 = (crc, MAME name) of the set's own program and sound-program EPROMs; main_sha / sound_sha = the SHA-256 of the
+    set's main / sound image tested on hardware (2026-11-29, Alien3 test build 0.2.0-a3t7); tiles and sprites are the
+    same in all three sets."""
+    shared = {
+        0xA6FADABE: ("mpr-15855.ic18", 0x80000), 0xD1AEC392: ("mpr-15854.ic9", 0x80000),
+        0x2EB64C10: ("mpr-15858.ic35", 0x100000), 0x915C56DF: ("mpr-15857.ic34", 0x100000), 0xA5EF4F1F: ("mpr-15856.ic24", 0x100000),
+        0x9D36B645: ("mpr-15863.ic14", 0x200000), 0x9E277D25: ("mpr-15862.ic5", 0x200000),
+        0x58207157: ("mpr-15864.ic32", 0x200000), 0x9C53732C: ("mpr-15866.ic30", 0x200000),
+        0x62D556E8: ("mpr-15868.ic28", 0x200000), 0xD31C0400: ("mpr-15870.ic26", 0x200000),
+        0xDD64F87B: ("mpr-15865.ic31", 0x200000), 0x8CF9CB11: ("mpr-15867.ic29", 0x200000),
+        0xDD4B137F: ("mpr-15869.ic27", 0x200000), 0x58EB10AE: ("mpr-15871.ic25", 0x200000),
+    }
+    parts = {ic17[0]: (ic17[1], 0x40000), ic8[0]: (ic8[1], 0x40000), ic36[0]: (ic36[1], 0x40000), **shared}
+    GAMES[name] = {"title": title, "sets": sets, "parts": parts, "untested": False, "images": {
+        "main": (_rep(("part", ic17[0]), 2) + _rep(("part", ic8[0]), 2) + [("inter", 16, [(0xA6FADABE, "01"), (0xD1AEC392, "10")])],
+                 0x200000, main_sha),
+        "tiles": ([("inter", 16, [(0x9D36B645, "01"), (0x9E277D25, "10")])], 0x400000,
+                  "3dd8379d78f0e71d6ccc9c8720859a76e1f5121a87b2a836a24dc49cf484fb99"),
+        "sprites": ([("inter", 64, [(0x58207157, "00000021"), (0x9C53732C, "00002100"), (0x62D556E8, "00210000"), (0xD31C0400, "21000000")]),
+                     ("inter", 64, [(0xDD64F87B, "00000021"), (0x8CF9CB11, "00002100"), (0xDD4B137F, "00210000"), (0x58EB10AE, "21000000")])],
+                    0x1000000, "80eca287d0b327f5bcc80aebbfd8baf14c1fe767bf724617295a766e6f47953e"),
+        "sound": (_rep(("part", ic36[0]), 4) + [("part", 0x2EB64C10), ("part", 0x915C56DF), ("part", 0xA5EF4F1F)], 0x400000, sound_sha),
+    }, "eeprom": (0x6E1D9DF3, "93c45_eeprom.ic76", "f00aca084db796c1490d86151ac835bbbc9270eb6102c71af5bbaf50de55f901")}
+    # the factory EEPROM dump in MAME's set (ROM_REGION16_BE "mainpcb:eeprom"; same in all three) and the SHA-256 of the
+    # <set>_eeprom.bin made from it (word order swapped), tested on hardware
+
+
+_alien3("alien3", "Alien3: The Gun (World)", "alien3",
+        (0xAC4591AA, "epr-15943.ic17"), (0xA1E1D0EC, "epr-15942.ic8"), (0x91B55BD0, "epr-15859a.ic36"),
+        "e68fa35023c79654682f58db673d7bd3066d4048221f937abbd44af0d40f549a", "529bfdb413ffd0c8642fd3933956a0b9db059f4c4674d61ddf1a67f074b899f8")
+_alien3("alien3u", "Alien3: The Gun (US, Rev A)", "alien3u (a split set also needs its parent alien3)",
+        (0xBF8C257F, "epr-15941.ic17"), (0x8840B51E, "epr-15940a.ic8"), (0x91B55BD0, "epr-15859a.ic36"),
+        "ba748302dfd40dfb956478e04d8e63aa2fc7563479272b8cfbb742c824da5109", "529bfdb413ffd0c8642fd3933956a0b9db059f4c4674d61ddf1a67f074b899f8")
+_alien3("alien3j", "Alien3: The Gun (Japan)", "alien3j (a split set also needs its parent alien3)",
+        (0xE970603F, "epr-15861.ic17"), (0x9AF0D996, "epr-15860.ic8"), (0x7EEDA800, "epr-15859.ic36"),
+        "7148a2e461ca3d5aee691dcf06c45d0a1c483e6a80200b5e377be331de73d502", "0f343be337a89188c8d8f1f2514beae4072bbc4769af9872aed0fa101099e9b5")
+
+
 def build(game, found):
     g = GAMES[game]
     missing, wrong = [], []
@@ -295,6 +338,27 @@ def main(argv=None):
             if t.read_bytes() != imgs[k]:
                 sys.exit(f"error: {t} did not read back correctly")
         done.append(game)
+        if "eeprom" in g:
+            crc, name, esha = g["eeprom"]
+            t = out / f"{game}_eeprom.bin"
+            if crc not in found:
+                print(f"  note: {game}: the set's factory EEPROM ({name}, CRC32 {crc:08x}) was not found, {t.name} not written: a new"
+                      f" installation then starts like a board with an erased EEPROM (calibrate the guns in the operator menu's GUN ADJUSTMENT)")
+            elif t.exists() and not a.force:
+                print(f"  note: {t.name} already present in {out}: kept (use --force to replace it)")
+            else:
+                raw = found[crc][0]
+                if len(raw) != 128:
+                    sys.exit(f"error: {found[crc][1]}: {len(raw)} bytes, expected 128")
+                img = bytes(x for i in range(0, 128, 2) for x in (raw[i + 1], raw[i]))   # MAME ROM_REGION16_BE -> the core's (MAME nvram) word order
+                if hashlib.sha256(img).hexdigest() != esha:
+                    sys.exit(f"error: {t.name}: does not match the tested factory EEPROM image (sha256 {hashlib.sha256(img).hexdigest()})")
+                tmp = t.with_name(t.name + ".tmp")
+                tmp.write_bytes(img)
+                os.replace(tmp, t)
+                if t.read_bytes() != img:
+                    sys.exit(f"error: {t} did not read back correctly")
+                print(f"  {t.name} ({len(img)} bytes): the set's factory EEPROM, used only while the set has no save")
         if g.get("untested"):
             print(f"  note: {game} is built from the MAME set definition; its main image has no hardware-tested SHA-256 yet "
                   f"(sha256 {hashlib.sha256(imgs['main']).hexdigest()})")

@@ -9,7 +9,11 @@ expected slot checksums (sums, already committed in the GA2Play8 / SpidPlay1 top
   u1_cfg.py decode <file.bin>                     the reference decode (the same checks as u1_board_cfg, in Python)
   u1_cfg.py check-games                           every games/*.json: descriptor == its MRA's rom index 0 bytes 0-15;
                                                   the file decodes ok; every negative control decodes to its expected reason
-  u1_cfg.py vectors <out.hex>                     unit-test vectors for tb/tb_u1_board_cfg.sv (all games x all kinds)
+  u1_cfg.py vectors <out.hex> [--scope S]         unit-test vectors for tb/tb_u1_board_cfg.sv (all games x all kinds); PROF: with a build
+                                                  profile's scope S (a3 | std), expected values for that scope and its extra kinds (PROF_NEG)
+  u1_cfg.py check-scope <S>                       PROF: the profile scope S against its explicit expectations (SCOPE_EXPECT: which games'
+                                                  valid files are accepted, the reason of every other one, the extra kinds), and S is a
+                                                  subset of the universal scope over every game x kind
   u1_cfg.py check-files [manifest] [file ...]     U1b configuration-file identity: every games/*.json, made into its 64-byte file, has the
                                                   sha256 the committed manifest (default games/cfg_files.sha256) records for <set>.cfg, the
                                                   manifest names exactly those games, and each given file (e.g. the files the simulations
@@ -23,7 +27,7 @@ each game's file at the bridge (all must be rejected). The package's configurati
 Negative-control kinds (expected reason): short (1, first 32 bytes only), badmagic (2), badversion (2), badsum (3, one descriptor
 byte changed, check word not fixed), prot_other (4: prot_sel = 1, check word fixed), analog_adc (4: analog_profile = 1), gun_aim (4:
 byte 1 bit 2 with the trackball profile), multi32 (4), v25_table (4), sprmask2 (4: sprite field 0x82), profile2 (5: input profile 2),
-reserved (5: word 3 bit 6, reserved whether or not the coin-chute field is used), vidopt2 (5: video-options word 13 bit 1), hs_stray / hs_tag0 / hs_end / hs_marker (5: score-block
+reserved (5: word 3 bit 6, reserved whether or not the coin-chute field is used), vidopt2 (5: video-options word 13 bit 2; bit 1 = external sprite RAM since A3-SR), hs_stray / hs_tag0 / hs_end / hs_marker (5: score-block
 fields, see NEG).
 In scope since SN (2026-11-23): the trackball analog profile (descriptor byte 1 = 0x30) and the SegaSonic protection selector (byte 2 =
 0x07); since DM (2026-11-22): video options word 13 bit 0 (sprite_over_nbg0), written from the game's optional "video_options".
@@ -65,7 +69,7 @@ def make(g):
     b[0:4] = MAGIC; b[4] = VERSION
     b[8:24] = d
     b[24] = g["input_profile"]
-    b[26] = g.get("video_options", 0)
+    b[26] = g.get("video_options", 0) | (2 if g.get("sprite_ram") == "external" else 0)   # A3-SR: word 13 bit 1
     h = g.get("hiscore")
     if h:   # HS: score-block persistence (rtl/u1_hiscore.sv); addresses are byte offsets into the 64 KB work RAM
         off, n = int(h["wram_offset"], 16), h["bytes"]
@@ -107,7 +111,11 @@ NEG = {   # kind -> (transform, expected reason)
     # MP: coin-chute word 3 with the enable bit and a reserved bit (13:12 or 7:6) set
     "chute_res_hi": (lambda b: fix_check(b[:6] + bytes([b[6], 0x80 | 0x10]) + b[8:]), 5),
     "chute_res_lo": (lambda b: fix_check(b[:6] + bytes([0x40, 0x80]) + b[8:]), 5),
-    "vidopt2": (lambda b: fix_check(b[:26] + bytes([b[26] | 2]) + b[27:]), 5),
+    "vidopt2": (lambda b: fix_check(b[:26] + bytes([b[26] | 4]) + b[27:]), 5),   # A3-SR: bit 1 is now defined; bit 2 is reserved
+    "sprext": (lambda b: fix_check(b[:26] + bytes([b[26] | 2]) + b[27:]), 0),    # A3-SR: external sprite RAM: valid, spr_ext = 1
+    "adc_nogun": (lambda b: fix_check(b[:8] + bytes([b[8] | 0x08, 0x00]) + b[10:]), 4),   # A3: has_adc without the gun pair
+    "gun_noadc": (lambda b: fix_check(b[:8] + bytes([b[8] & ~0x08 & 0xFF, 0x0C]) + b[10:]), 4),   # A3: the gun pair without has_adc
+    "gun_ok": (lambda b: fix_check(b[:8] + bytes([b[8] | 0x08, 0x0C]) + b[10:]), 0),     # A3: the Alien3 combination: valid
     # CB: cabinet word 12 with the enable bit and a reserved bit (14 or 2) set
     "cab_res_hi": (lambda b: fix_check(b[:24] + bytes([b[24], b[25] | 0x80 | 0x40]) + b[26:]), 5),
     "cab_res_lo": (lambda b: fix_check(b[:24] + bytes([b[24] | 0x04, b[25] | 0x80]) + b[26:]), 5),
@@ -123,27 +131,64 @@ NEG = {   # kind -> (transform, expected reason)
 }
 
 
-def decode(b):
-    """Reference model of u1_board_cfg (same checks, same order). Returns (reason, fields)."""
+# PROF (prof/a3-spec): the compiled scope of a build profile = u1_board_cfg's parameters SCOPE_ONLY / SCOPE_GUN / SCOPE_SEXT.
+# univ = the defaults (the universal core, unchanged); a3 = the Alien3 light-gun profile (only the descriptor 08 0C 00 83);
+# std = the mirror profile (the universal scope without the gun board and without the external sprite RAM).
+SCOPES = {"univ": dict(only=0, gun=1, sext=1), "a3": dict(only=0x83000C08, gun=1, sext=1), "std": dict(only=0, gun=0, sext=0)}
+# extra negative kinds, used only for a profile scope (the universal vector set and its count are unchanged): descriptor variations
+# that the universal scope accepts for an Alien3 file's other fields
+PROF_NEG = {
+    "bank81": lambda b: fix_check(b[:11] + bytes([0x81]) + b[12:]),          # sprite-bank field 0x81
+    "bank80": lambda b: fix_check(b[:11] + bytes([0x80]) + b[12:]),          # sprite-bank field 0x80
+    "plus_v25": lambda b: fix_check(b[:8] + bytes([b[8] | 0x02]) + b[9:]),   # + has_v25
+    "plus_ppi": lambda b: fix_check(b[:8] + bytes([b[8] | 0x20]) + b[9:]),   # + has_ppi
+    "plus_prot": lambda b: fix_check(b[:10] + bytes([0x07]) + b[11:]),       # + the SegaSonic protection selector
+    "gun_strip": lambda b: fix_check(b[:8] + bytes([b[8] & ~0x08 & 0xFF, 0x00]) + b[10:]),   # without the gun board (has_adc, gun pair)
+}
+A3_SETS = ("alien3", "alien3j", "alien3u")
+# explicit expectations per profile scope: (game, kind) -> reason; every game's "valid" file is listed
+SCOPE_EXPECT = {
+    "a3": {**{(g, "valid"): 0 for g in A3_SETS},
+           **{(g, "valid"): 4 for g in ("ga2", "ga2j", "ga2u", "spidman", "spidmanj", "spidmanu", "sonic", "sonicp")},
+           **{(g, k): 4 for g in A3_SETS for k in PROF_NEG},
+           **{(g, "sprext"): 0 for g in A3_SETS},          # Alien3's own external sprite RAM bit (no-op on its file): accepted
+           **{(g, "gun_ok"): 4 for g in ("ga2", "ga2j", "ga2u", "spidman", "spidmanj", "spidmanu", "sonic", "sonicp")}},   # another board + the gun board
+    "std": {**{(g, "valid"): 4 for g in A3_SETS},
+            **{(g, "valid"): 0 for g in ("ga2", "ga2j", "ga2u", "spidman", "spidmanj", "spidmanu", "sonic", "sonicp")},
+            **{(g, "gun_strip"): 5 for g in A3_SETS},       # Alien3 without its gun board: still asks for the external sprite RAM
+            **{(g, k): 4 for g in ("ga2", "ga2j", "ga2u", "spidman", "spidmanj", "spidmanu", "sonic", "sonicp") for k in ("gun_ok",)},
+            **{(g, "sprext"): 5 for g in ("ga2", "ga2j", "ga2u", "spidman", "spidmanj", "spidmanu", "sonic", "sonicp")}},
+}
+
+
+def decode(b, scope="univ"):
+    """Reference model of u1_board_cfg (same checks, same order). Returns (reason, fields). PROF: scope = a key of SCOPES."""
+    S = SCOPES[scope]
     n = len(b) // 2
     w = words(b[:64]) + [0] * max(0, 32 - n)
     complete = len(b) == 64
     csum = sum(words(b[:64])) & 0xFFFF
     d = b[8:24] if len(b) >= 24 else bytes(16)
     magic_ok = w[0] == 0x3353 and w[1] == 0x4332 and w[2] == VERSION
-    scope_ok = (d[0] & ~0x22) & 0xFF == 0 and d[1] in (0, 0x30) and d[2] in (0, 7) and d[3] in (0x80, 0x81, 0x83) and all(x == 0 for x in d[4:16])
+    gun_ok = (d[1] == 0x0C) if d[0] & 0x08 else (d[1] != 0x0C)   # A3: has_adc only with the gun pair, and the gun pair only with has_adc
+    scope_ok = (d[0] & ~0x2A) & 0xFF == 0 and d[1] in (0, 0x30, 0x0C) and gun_ok and d[2] in (0, 7) and d[3] in (0x80, 0x81, 0x83) and all(x == 0 for x in d[4:16])
+    scope_ok = scope_ok and (not S["only"] or int.from_bytes(d[0:4], "little") == S["only"]) and (S["gun"] or not d[0] & 0x08)   # PROF
     if w[14] & 0x8000:
         hs_ok = (w[15] >> 9) == 0 and (w[29] >> 10) == 0 and w[30] != 0 and (w[14] & 0x7fff) + (w[15] & 0x1ff) < 0x8000 and (w[29] >> 1) <= (w[15] & 0x1ff)
     else:
         hs_ok = w[14] == w[15] == 0 and w[28] == w[29] == w[30] == 0
     ch_ok = ((w[3] >> 12) & 3) == 0 and ((w[3] >> 6) & 3) == 0 if w[3] & 0x8000 else w[3] == 0   # MP
     cb_ok = ((w[12] & 0x400e) == 0 and bool(w[3] & 0x8000) and ((w[12] >> 4) & 15) != 15) if w[12] & 0x8000 else (w[12] >> 1) == 0   # CB: word 12 {en, 0, word, low bit, 000, profile}; needs the chute field; low bit <= 14 (Codex CB r1)
-    rest_ok = cb_ok and ch_ok and (w[13] >> 1) == 0 and hs_ok
+    rest_ok = cb_ok and ch_ok and (w[13] >> 2) == 0 and (S["sext"] or not w[13] & 2) and hs_ok   # A3-SR: word 13 bit 1 = external sprite RAM
     reason = 1 if not complete else 2 if not magic_ok else 3 if csum != 0 else 4 if not scope_ok else 5 if not rest_ok else 0
     ok = reason == 0
+    if S["only"]:   # PROF: a single-board profile decodes its own descriptor's bits (equal to the file's whenever ok)
+        d = S["only"].to_bytes(4, "little") + bytes(12)
     f = dict(has_v25=int(ok and bool(d[0] & 2)), has_ppi=int(ok and bool(d[0] & 0x20)), spr_valid=int(ok and bool(d[3] & 0x80)),
              spr_mask=d[3] & 3 if ok else 0, profile=w[12] & 3 if ok else 0,
-             spr_over_nbg0=int(ok and bool(w[13] & 1)), trackball=int(ok and d[1] == 0x30), prot_sonic=int(ok and d[2] == 7))
+             spr_over_nbg0=int(ok and bool(w[13] & 1)), spr_ext=int(ok and bool(w[13] & 2)), has_adc=int(ok and bool(d[0] & 8)), gun_aim=int(ok and bool(d[1] & 4)), coin_swap=int(ok and bool(d[1] & 8)), trackball=int(ok and d[1] == 0x30), prot_sonic=int(ok and d[2] == 7))
+    if not S["gun"]: f.update(has_adc=0, gun_aim=0, coin_swap=0)   # PROF
+    if not S["sext"]: f.update(spr_ext=0)
     hs = ok and bool(w[14] & 0x8000)
     f.update(hs_en=int(hs), hs_base=w[14] & 0x7fff if hs else 0, hs_lenm1=w[15] & 0x1ff if hs else 0, hs_m0=w[28] & 0xff if hs else 0,
              hs_m1=w[28] >> 8 if hs else 0, hs_m1_off=w[29] & 0x3ff if hs else 0, hs_tag=w[30] if hs else 0)
@@ -195,6 +240,25 @@ def main(a):
             print(f"  truncations 0-63 bytes at the bridge (zero padding): " + "; ".join(f"reason {r}: {v[0]}-{v[-1]} bytes" for r, v in sorted(tr.items()))
                   + f" {'OK (all rejected)' if ok else 'FAIL (a truncated file is accepted)'}")
         print("CHECK-GAMES", "PASS" if bad == 0 else f"FAIL ({bad})"); return 1 if bad else 0
+    if a[0] == "check-scope":   # PROF
+        sc = a[1]; exp = SCOPE_EXPECT[sc]; bad = 0; seen = set(); n = sub = 0
+        for p in games():
+            g = json.loads(p.read_text()); b = make(g)
+            kinds = [("valid", b)] + [(k, fn(b)) for k, (fn, _) in NEG.items()] + [(k, fn(b)) for k, fn in PROF_NEG.items()]
+            for k, blob in kinds:
+                ru, fu = decode(blob); rs, fs = decode(blob, sc); n += 1
+                if rs == 0 and ru != 0:   # the profile scope must never accept what the universal scope refuses
+                    bad += 1; print(f"  {p.stem}:{k} accepted by {sc} (universal reason {ru}) FAIL")
+                elif rs == 0:
+                    sub += 1
+                    if fs != fu: bad += 1; print(f"  {p.stem}:{k} decoded fields differ from the universal decode FAIL")
+                if (p.stem, k) in exp:
+                    seen.add((p.stem, k)); ok = rs == exp[(p.stem, k)]; bad += not ok
+                    print(f"  {p.stem}:{k:<10} scope {sc} reason={rs} expected {exp[(p.stem, k)]} (universal {ru}) {'OK' if ok else 'FAIL'}")
+        for miss in sorted(set(exp) - seen):
+            bad += 1; print(f"  expectation {miss} matched no game / kind FAIL")
+        print(f"CHECK-SCOPE {sc}: {len(seen)} explicit expectations, {n} game x kind files, {sub} accepted (each also accepted, with identical fields, by the universal scope)",
+              "PASS" if bad == 0 else f"FAIL ({bad})"); return 1 if bad else 0
     if a[0] == "check-files":
         import hashlib
         man = Path(a[1]) if len(a) > 1 else GAMES / "cfg_files.sha256"
@@ -215,20 +279,24 @@ def main(a):
             print(f"{fp}: {'== made ' + key if ok else 'FAIL (no game of that name, or the bytes differ)'}")
         print("CHECK-FILES", "PASS" if bad == 0 else f"FAIL ({bad})"); return 1 if bad else 0
     if a[0] == "vectors":
-        # $readmemh byte stream for tb/tb_u1_board_cfg.sv, 113 bytes per case (CB: + cabinet en|bit<<4, word): nbytes, 64 file bytes (zero-padded), reason, has_v25,
+        # $readmemh byte stream for tb/tb_u1_board_cfg.sv, 114 bytes per case (A3-SR: + spr_ext) (CB: + cabinet en|bit<<4, word): nbytes, 64 file bytes (zero-padded), reason, has_v25,
         # has_ppi, spr_valid, spr_mask, profile, 24 expected-sum bytes (as stored in the file), spr_over_nbg0, trackball, prot_sonic, 2 pad, 11 HS bytes (en, base, lenm1, m0, m1, m1_off, tag; 16-bit fields little-endian); case names -> <out>.names
         bs, names = [], []
+        sc = a[a.index("--scope") + 1] if "--scope" in a else "univ"   # PROF: a profile scope adds its extra kinds (univ: the set is unchanged)
         for p in games():
             g = json.loads(p.read_text()); b = make(g)
-            for kind, blob in [("valid", b)] + [(k, fn(b)) for k, (fn, _) in NEG.items()] + [("oversize", b + bytes(16))]:
-                r, f = decode(blob)
+            for kind, blob in [("valid", b)] + [(k, fn(b)) for k, (fn, _) in NEG.items()] + [("oversize", b + bytes(16))] + (
+                    [(k, fn(b)) for k, fn in PROF_NEG.items()] if sc != "univ" else []):
+                r, f = decode(blob, sc)
                 rec = [len(blob)] + list(blob[:64].ljust(64, b"\0")) + [r, f["has_v25"], f["has_ppi"], f["spr_valid"], f["spr_mask"], f["profile"]]
                 rec += list(blob[32:56].ljust(24, b"\0")) + [f["spr_over_nbg0"], f["trackball"], f["prot_sonic"],
                         f["chute_en"] | f["chute_pol"] << 1 | f["chute_bit"] << 4, f["chute_word"]]   # MP: the two former pad bytes
                 rec += [f["hs_en"], f["hs_base"] & 255, f["hs_base"] >> 8, f["hs_lenm1"] & 255, f["hs_lenm1"] >> 8, f["hs_m0"], f["hs_m1"],
                         f["hs_m1_off"] & 255, f["hs_m1_off"] >> 8, f["hs_tag"] & 255, f["hs_tag"] >> 8]
                 rec += [f["cab_en"] | f["cab_bit"] << 4, f["cab_word"]]   # CB: bytes 111-112
-                assert len(rec) == 113; bs += rec; names.append(f"{p.stem}:{kind}")
+                rec += [f["spr_ext"]]                                     # A3-SR: byte 113
+                rec += [f["has_adc"] | f["gun_aim"] << 1 | f["coin_swap"] << 2]   # A3: byte 114
+                assert len(rec) == 115; bs += rec; names.append(f"{p.stem}:{kind}")
         Path(a[1]).write_text("\n".join(f"{x:02x}" for x in bs) + "\n"); Path(a[1] + ".names").write_text("\n".join(names) + "\n")
         print(f"{len(names)} vectors -> {a[1]}"); return 0
     print(__doc__); return 2
