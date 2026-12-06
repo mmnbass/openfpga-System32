@@ -112,7 +112,29 @@ class Refused(Exception):
 
 
 def scan_bytes(label, data, report):
-    if data[:4] == b"PK\x03\x04":
+    # an input NAMED as an archive must open as that archive (Codex V030-O2-IMPL r2 #6): a zero-length or non-zip .zip, or a
+    # .tar.gz / .tgz / .tar whose tar layer does not open, is refused instead of falling through to the raw scanner
+    nm = label.rsplit("!", 1)[-1].lower()
+    want = ("zip" if nm.endswith((".zip", ".jar")) else "tgz" if nm.endswith((".tar.gz", ".tgz")) else "tar" if nm.endswith(".tar")
+            else "gz" if nm.endswith(".gz") else None)
+    if want == "zip" and data[:4] not in (b"PK\x03\x04", b"PK\x05\x06"):
+        raise Refused(f"not a zip archive {label}")
+    if want in ("tgz", "gz") and data[:2] != b"\x1f\x8b":
+        raise Refused(f"not a gzip stream {label}")
+    if want == "tar":
+        try:
+            t = tarfile.open(fileobj=io.BytesIO(data), mode="r:")
+        except (tarfile.TarError, OSError, EOFError) as e:
+            raise Refused(f"corrupt tar {label}: {type(e).__name__}")
+        try:
+            with t:
+                for m in t.getmembers():
+                    if m.isfile():
+                        scan_bytes(f"{label}!{m.name}", t.extractfile(m).read(), report)
+        except (tarfile.TarError, OSError, EOFError) as e:
+            raise Refused(f"corrupt tar {label}: {type(e).__name__}")
+        return
+    if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 for n in z.namelist():
@@ -127,8 +149,10 @@ def scan_bytes(label, data, report):
         except (OSError, EOFError, zlib.error) as e:
             raise Refused(f"corrupt gzip {label}: {type(e).__name__}")
         try:
-            t = tarfile.open(fileobj=io.BytesIO(raw))
-        except tarfile.ReadError:
+            t = tarfile.open(fileobj=io.BytesIO(raw), mode="r:")
+        except (tarfile.TarError, OSError, EOFError) as e:
+            if want == "tgz":
+                raise Refused(f"corrupt tar {label}: {type(e).__name__}")
             scan_bytes(f"{label}!gunzip", raw, report); return
         try:
             with t:
