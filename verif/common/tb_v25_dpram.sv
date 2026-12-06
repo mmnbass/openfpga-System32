@@ -1,5 +1,7 @@
 `timescale 1ns/1ps
 
+// MODIFIED downstream (openfpga-System32, O5, 2026-12-05): the overlay checks expect the HLE placeholders instead of handshake-text characters. Original file: upstream meathax/s32 commit accd644d139eb74110668b004abe2b48d8e4b07c, git blob bba766f5c74c2f92c0c39bc29a6981fd2c7dafff. See references-patches/s32/README.md in the core repository.
+
 // Focused V25 HLE mailbox test: block-RAM timing plus synthetic response
 // overlays used by Golden Axe: The Revenge of Death Adder.
 module tb_v25_dpram;
@@ -44,14 +46,14 @@ module tb_v25_dpram;
         @(posedge clk); #1;
         check_byte(rdata, 8'ha5, "mailbox output hold");
 
-        // Word index 0x89 is character offset 9 in the wakeup window:
-        // 'G' for GA2 and 'A' for Arabian Fight.
+        // Word index 0x89 is character offset 9 in the wakeup window: the HLE placeholder
+        // (downstream O5) 8'h20 for GA2 and 8'h2E for Arabian Fight.
         cs = 1'b1; addr = 11'h089; table_sel = 1'b0;
         @(posedge clk); #1;
-        check_byte(rdata, "G", "GA2 wakeup overlay");
+        check_byte(rdata, 8'h20, "GA2 wakeup overlay");
         table_sel = 1'b1;
         @(posedge clk); #1;
-        check_byte(rdata, "A", "Arabian Fight wakeup overlay");
+        check_byte(rdata, 8'h2E, "Arabian Fight wakeup overlay");
 
         // GA2's sprite-expansion response table remains in the low window.
         table_sel = 1'b0; addr = 11'h000;

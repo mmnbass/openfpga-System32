@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
 `default_nettype none
 
+// MODIFIED downstream (openfpga-System32, O5, 2026-12-05): the expected handshake bytes are checked by CRC-32 instead of a literal table. Original file: upstream meathax/s32 commit accd644d139eb74110668b004abe2b48d8e4b07c, git blob 3bd6ee4c7ddf4a854f5e3ab78b2c44177f074fe0. See references-patches/s32/README.md in the core repository.
+
 // Real-firmware smoke test for s32_v25_cpu.  This test loads the raw 64 KiB
 // Golden Axe MCU image and performs MAME's destination-to-source address
 // descramble, releases the CPU, and observes the mailbox exclusively through the
@@ -90,27 +92,16 @@ begin
 end
 endfunction
 
-function automatic [7:0] wake_byte(input integer i);
+// downstream O5: the expected 48 bytes are checked by their CRC-32 (reflected, poly EDB88320, init / xorout FFFFFFFF),
+// so the bench no longer carries them; every single-byte difference changes the CRC.
+localparam [31:0] WAKE_CRC32 = 32'hABE6610C;
+function automatic [31:0] crc32_byte(input [31:0] c, input [7:0] b);
+    integer k;
+    reg [31:0] r;
 begin
-    case (i)
-         0: wake_byte="w";  1: wake_byte="a";  2: wake_byte="k";
-         3: wake_byte="e";  4: wake_byte=" ";  5: wake_byte="u";
-         6: wake_byte="p";  7: wake_byte="!";  8: wake_byte=" ";
-         9: wake_byte="G"; 10: wake_byte="O"; 11: wake_byte="L";
-        12: wake_byte="D"; 13: wake_byte="E"; 14: wake_byte="N";
-        15: wake_byte=" "; 16: wake_byte="A"; 17: wake_byte="X";
-        18: wake_byte="E"; 19: wake_byte=" "; 20: wake_byte="T";
-        21: wake_byte="h"; 22: wake_byte="e"; 23: wake_byte=" ";
-        24: wake_byte="R"; 25: wake_byte="e"; 26: wake_byte="v";
-        27: wake_byte="e"; 28: wake_byte="n"; 29: wake_byte="g";
-        30: wake_byte="e"; 31: wake_byte=" "; 32: wake_byte="o";
-        33: wake_byte="f"; 34: wake_byte=" "; 35: wake_byte="D";
-        36: wake_byte="e"; 37: wake_byte="a"; 38: wake_byte="t";
-        39: wake_byte="h"; 40: wake_byte="-"; 41: wake_byte="A";
-        42: wake_byte="d"; 43: wake_byte="d"; 44: wake_byte="e";
-        45: wake_byte="r"; 46: wake_byte="!"; 47: wake_byte=" ";
-        default: wake_byte=8'h20;
-    endcase
+    r = c ^ {24'd0, b};
+    for (k = 0; k < 8; k = k + 1) r = r[0] ? ((r >> 1) ^ 32'hEDB88320) : (r >> 1);
+    crc32_byte = r;
 end
 endfunction
 
@@ -146,13 +137,15 @@ endtask
 task automatic check_wakeup(output integer count);
     integer i;
     reg [7:0] value;
+    reg [31:0] crc;
 begin
-    count = 0;
+    crc = 32'hFFFFFFFF;
     for (i = 0; i < 48; i = i + 1) begin
         // One mailbox byte occupies each V60 low-byte word lane.
         v60_read_byte(16'h0100 + (i * 2), value);
-        if (value === wake_byte(i)) count = count + 1;
+        crc = crc32_byte(crc, value);
     end
+    count = ((crc ^ 32'hFFFFFFFF) === WAKE_CRC32) ? 48 : 0;   // downstream O5: all 48 or none
 end
 endtask
 

@@ -1,8 +1,9 @@
 //============================================================================
+//  MODIFIED downstream (openfpga-System32, O5, 2026-12-05): the header comment no longer quotes the handshake text and the two HLE byte checks expect the placeholder 8'h20. Original file: upstream meathax/s32 commit accd644d139eb74110668b004abe2b48d8e4b07c, git blob e3760a4333cf313941aa0157b1988551e0d1234d. See references-patches/s32/README.md in the core repository.
 //  Tier 8: ga2 (Golden Axe: Revenge of Death Adder) boot-path test.
 //  Drives s32_core through the hardware sequence ga2's boot exercises:
 //   1. V25 protection wakeup: byte reads at 0xA00000+ must return
-//      "wake up! GOLDEN AXE..." from the HLE (board.has_v25, ga2 table)
+//      the HLE's handshake bytes (downstream O5: the placeholder 8'h20) (board.has_v25, ga2 table)
 //   2. tile name write to VRAM + palette write (bank 0)
 //   3. sprite list: JUMP command then a draw entry, engine walks it
 //   4. intc: vblank vector delivered, handler runs, writes magic, HALT
@@ -140,9 +141,9 @@ initial begin
     pc_a = 0;
     movw_imm_reg(32'h0020_F000, 5'd31);           // SP
     // 1) V25 wakeup window is the byte range 0xA00100-0xA0015F (proven from
-    // the real ga2 boot code; see docs/audit.md R3): first byte = 'w' (0x77)
+    // the real ga2 boot code; see docs/audit.md R3): first byte (downstream O5: HLE placeholder 8'h20)
     movb_abs_reg(32'h00A0_0100, 5'd6);
-    // byte offset 0x22 within the string window -> word idx 17 = 'X'
+    // byte offset 0x22 within the string window -> word idx 17 (downstream O5: HLE placeholder 8'h20)
     movb_abs_reg(32'h00A0_0122, 5'd7);
     // store to wram for checking
     movw_reg_abs(5'd6, 32'h0020_0010);
@@ -229,8 +230,8 @@ initial begin
         core.work_ram.sim_peek(16'h0009) & 16'h00ff,
         core.vram.video_ram.sim_peek(16'h0020), core.pal0.sim_peek(14'h0001),
         core.work_ram.sim_peek(16'h0080), spr_px_writes, core.v60.halted);
-    if ((core.work_ram.sim_peek(16'h0008) & 16'h00ff) == "w" &&
-        (core.work_ram.sim_peek(16'h0009) & 16'h00ff) == "X" &&
+    if ((core.work_ram.sim_peek(16'h0008) & 16'h00ff) == 8'h20 &&
+        (core.work_ram.sim_peek(16'h0009) & 16'h00ff) == 8'h20 &&
         core.vram.video_ram.sim_peek(16'h0020) == 16'hBEE5 &&
         core.pal0.sim_peek(14'h0001) == 16'h7C1F &&
         core.work_ram.sim_peek(16'h0080) == 16'hCAFE &&

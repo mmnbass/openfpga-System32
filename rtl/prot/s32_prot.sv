@@ -2,6 +2,7 @@
 //============================================================================
 //  System 32 protection hardware retained by the production profile.
 //============================================================================
+//  MODIFIED downstream (openfpga-System32, O5, 2026-12-05): the V25 HLE fallback's handshake-text functions wake_ga2 / wake_arf return neutral placeholders (8'h20 / 8'h2E) and the comment quoting the texts is neutral; every other line is upstream's. Original file: upstream meathax/s32 commit accd644d139eb74110668b004abe2b48d8e4b07c, git blob 97a1d19135e8cef552de56200e25892c4f0136b4. See references-patches/s32/README.md in the core repository.
 
 import s32_pkg::*;
 
@@ -541,41 +542,16 @@ s32_byte_spram #(.ADDR_WIDTH(11), .NUM_WORDS(2048), .POWER_UP_UNINITIALIZED("FAL
 );
 
 // HLE: wakeup string + echo protocol (MAME simulation fallback)
-//   ga2:  "wake up! GOLDEN AXE The Revenge of Death-Adder! "
-//   arf:  "wake up! ARF!                                   "
+//   ga2:  the game's 48-byte handshake text (not reproduced; downstream O5 placeholder 8'h20)
+//   arf:  the game's handshake text (not reproduced; downstream O5 placeholder 8'h2E)
 // The V25 firmware fills DPRAM offset 0 with the string, then serves
 // command/response tables. v1 provides the string + the ga2 sprite
 // expansion results table (prot[16] from MAME).
 function automatic [7:0] wake_ga2(input [5:0] i);
-    case (i)
-        6'd0:  wake_ga2 = "w"; 6'd1:  wake_ga2 = "a"; 6'd2:  wake_ga2 = "k";
-        6'd3:  wake_ga2 = "e"; 6'd4:  wake_ga2 = " "; 6'd5:  wake_ga2 = "u";
-        6'd6:  wake_ga2 = "p"; 6'd7:  wake_ga2 = "!"; 6'd8:  wake_ga2 = " ";
-        6'd9:  wake_ga2 = "G"; 6'd10: wake_ga2 = "O"; 6'd11: wake_ga2 = "L";
-        6'd12: wake_ga2 = "D"; 6'd13: wake_ga2 = "E"; 6'd14: wake_ga2 = "N";
-        6'd15: wake_ga2 = " "; 6'd16: wake_ga2 = "A"; 6'd17: wake_ga2 = "X";
-        6'd18: wake_ga2 = "E"; 6'd19: wake_ga2 = " "; 6'd20: wake_ga2 = "T";
-        6'd21: wake_ga2 = "h"; 6'd22: wake_ga2 = "e"; 6'd23: wake_ga2 = " ";
-        6'd24: wake_ga2 = "R"; 6'd25: wake_ga2 = "e"; 6'd26: wake_ga2 = "v";
-        6'd27: wake_ga2 = "e"; 6'd28: wake_ga2 = "n"; 6'd29: wake_ga2 = "g";
-        6'd30: wake_ga2 = "e"; 6'd31: wake_ga2 = " "; 6'd32: wake_ga2 = "o";
-        6'd33: wake_ga2 = "f"; 6'd34: wake_ga2 = " "; 6'd35: wake_ga2 = "D";
-        6'd36: wake_ga2 = "e"; 6'd37: wake_ga2 = "a"; 6'd38: wake_ga2 = "t";
-        6'd39: wake_ga2 = "h"; 6'd40: wake_ga2 = "-"; 6'd41: wake_ga2 = "A";
-        6'd42: wake_ga2 = "d"; 6'd43: wake_ga2 = "d"; 6'd44: wake_ga2 = "e";
-        6'd45: wake_ga2 = "r"; 6'd46: wake_ga2 = "!"; 6'd47: wake_ga2 = " ";
-        default: wake_ga2 = " ";
-    endcase
+    wake_ga2 = 8'h20;   // downstream O5: placeholder (the HLE is not instantiated with S32_V25_HW)
 endfunction
 function automatic [7:0] wake_arf(input [5:0] i);
-    case (i)
-        6'd0: wake_arf = "w"; 6'd1: wake_arf = "a"; 6'd2: wake_arf = "k";
-        6'd3: wake_arf = "e"; 6'd4: wake_arf = " "; 6'd5: wake_arf = "u";
-        6'd6: wake_arf = "p"; 6'd7: wake_arf = "!"; 6'd8: wake_arf = " ";
-        6'd9: wake_arf = "A"; 6'd10: wake_arf = "R"; 6'd11: wake_arf = "F";
-        6'd12: wake_arf = "!";
-        default: wake_arf = " ";
-    endcase
+    wake_arf = 8'h2E;   // downstream O5: placeholder (distinct from GA2's)
 endfunction
 
 // ga2 sprite-expansion result table (MAME prot[16])
