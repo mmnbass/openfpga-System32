@@ -1,5 +1,7 @@
 # Sega System 32 for Analogue Pocket
 
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20this%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mmnbass)
+
 An openFPGA core for the Analogue Pocket that runs the following Sega System 32 arcade games:
 
 | Game | Versions (MAME set) |
@@ -259,6 +261,10 @@ difference. Use the committed files to reproduce the release.
 The tree keeps the research layout (`experiments/...`) of the project it comes from. It contains the files the release build, its
 checks and its packaging use. Where the build pins a whole directory (for example `experiments/M1-functional`, the CPU microcode
 builder), that directory is included complete, research logs included, so it can be compared with the fitted tree.
+
+## Support
+
+This core is free and open source, and always will be. If you enjoy it and would like to support its development, you can do so on [Ko-fi](https://ko-fi.com/mmnbass). Donations are entirely optional; bug reports and hardware test results are just as welcome.
 
 ## Credits and licence
 
