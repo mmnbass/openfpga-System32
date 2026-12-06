@@ -59,7 +59,7 @@ RTL = U1 / "rtl" / "derived" / "d2_core_top_rel.sv"
 if os.environ.get("PKG_RTL"):   # PROF (prof/a3-spec): the profile top the package's bitstream is fitted from (package_a3.sh: the a3 top)
     RTL = Path(os.environ["PKG_RTL"]) if os.path.isabs(os.environ["PKG_RTL"]) else ROOT / os.environ["PKG_RTL"]
 RTL_STD = U1 / "rtl" / "derived" / "d2_core_top_std.sv"
-RELEASE_FITS = {"std": "44e0fe990c9aa4b649b8cf9d15a44c856a08d24a3faa19517e3391dc608e8695",   # v0.3.0: fit run 47396284376 seed 2 (bitstream.rbf_r)
+RELEASE_FITS = {"std": "205335e0cfa2c86729ff4e76ce19a142bd354b57a94c83bc3aec93197ab2b2f7",   # v0.3.0: fit run 47597179467 seed 1 (bitstream.rbf_r)
                 "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r)
 RELEASE_FITS_REQUIRED = "--release-fits" in sys.argv   # DUAL: the std bitstream's profile top
 def _tpl_mapping():   # DUAL from the committed templates (never from the package under test, never from the environment; Codex V030-PUB r1 #7)

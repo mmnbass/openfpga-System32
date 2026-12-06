@@ -47,7 +47,7 @@
    "repo_commit": "18f3e3787c99641ce8710890ad0073197647244d"
   }
  },
- "qsf_sha256": "f2311a5079f1736ee4c0b9c8d67a521b6548ef15c7dc2e0e48e47a30af7df291",
+ "qsf_sha256": "289832bdeb42892d6e05b1890ebd486ad0dd16e927e7c4e96878aea471990731",
  "quartus_version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
  "result": {
   "fit_summary": [
@@ -954,9 +954,9 @@
    "core/core_constraints.sdc": "a02c35bacd9ca9a109297433c451f34462ed5d886f893f2f15362cdb7ee63474",
    "core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
    "d2_core.qip": "adfb11bdd20382ce83af684724173168a7f245653609e7d359d820c808a945dc",
-   "files_synth_resolved.f": "e479ff247fc464961d5342522cfaa9f208b500c49e04d09b4af9921dd2fd70ef",
+   "files_synth_resolved.f": "3c172aac6e03f3e7c6ebc1ca530643c6c1fd4c447c5eaac4bc64df2968edd784",
    "ga2_d2.qpf": "de0eb30f9037b03a90174ffccc06290421dea4f9fa659a0c299a0a64cb01586a",
-   "ga2_d2.qsf": "f2311a5079f1736ee4c0b9c8d67a521b6548ef15c7dc2e0e48e47a30af7df291",
+   "ga2_d2.qsf": "289832bdeb42892d6e05b1890ebd486ad0dd16e927e7c4e96878aea471990731",
    "microcode.bin": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
    "v2_cstore.hex": "bf54b4f0d32b8621f14899c72254e612c464c06d2897e31893ffd04aa22373a2",
    "v2_dispatch.hex": "94e6518e0705700624e645b3b7d79a54217e962be9e4e230a1594d7ce04e5968",
@@ -980,15 +980,15 @@
    "../../references/s32/rtl/cpu/v25/s80x86/generated",
    "../V2-datapath-floor/rtl"
   ],
-  "seed": 2,
+  "seed": 1,
   "source_files": {
-   "build/D2REL/seed2/apf/apf_top.v": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
-   "build/D2REL/seed2/apf/common.v": "c1615e2c6c12b111537f6ca11e826e5061eb91f405e349bdc649a17b48e24d4e",
-   "build/D2REL/seed2/apf/io_bridge_peripheral.v": "fb9c13e0311ac6b01019898d0ca7786f370228380356fe618fc2b473f2add17d",
-   "build/D2REL/seed2/apf/io_pad_controller.v": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584",
-   "build/D2REL/seed2/apf/mf_datatable.v": "e2cc2e33ccc22b9a8be3c426141848e0ea7800abb45ce55530eebe17dd23ffd7",
-   "build/D2REL/seed2/apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
-   "build/D2REL/seed2/core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
+   "build/D2REL/seed1/apf/apf_top.v": "cb3065f2984fccd263691e0f651cde95b30b94c018676aa1be010cf3ad4a3173",
+   "build/D2REL/seed1/apf/common.v": "c1615e2c6c12b111537f6ca11e826e5061eb91f405e349bdc649a17b48e24d4e",
+   "build/D2REL/seed1/apf/io_bridge_peripheral.v": "fb9c13e0311ac6b01019898d0ca7786f370228380356fe618fc2b473f2add17d",
+   "build/D2REL/seed1/apf/io_pad_controller.v": "da87d32baaa7b583b8d354d6732088023d91f39e0ce9dd07c1d815144a535584",
+   "build/D2REL/seed1/apf/mf_datatable.v": "e2cc2e33ccc22b9a8be3c426141848e0ea7800abb45ce55530eebe17dd23ffd7",
+   "build/D2REL/seed1/apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
+   "build/D2REL/seed1/core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
    "experiments/D2-pocket-top/rtl/d2_ack_stub.sv": "2f7af7a4cfd5d81db6d5ed0d7da2948b6a76dbd8faa1292ea508fb21a7d6c7c3",
    "experiments/D2-pocket-top/rtl/d2_freeze_readout.sv": "181ece6ec97966d31480712d295e7469901bb50c5d7c46031f2e456ad2c22a87",
    "experiments/D2-pocket-top/rtl/d2_rom_psram.sv": "cee48726ee875a178caa8ada86bac71c3edf06e4ca1e4a16608ab57b989c0456",
@@ -1257,7 +1257,7 @@
   "config": "rel",
   "kind": "self",
   "repo_commit": "9cd0d158c72b4c2df58d272ebedf361c0de95328",
-  "seed": 2
+  "seed": 1
  },
  "source_sha256_lines": [
   "307ae526ac707305564236d5106667f789dc4ea4ddd7dd7b33fbb3d824c84d5f  experiments/D2-pocket-top/rtl/mf_pll_ga2.v",
