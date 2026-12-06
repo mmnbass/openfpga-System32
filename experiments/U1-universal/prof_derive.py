@@ -112,6 +112,17 @@ PLL_KEEP = (
     "    (* noprune *) reg v25_keep_r = 1'b0;\n"
     "always @(posedge clk_ram) v25_keep_r <= v25_keep_s[1];\n")
 
+# PROF std, O2-min (v0.3.0, Michael 2026-12-05, docs/v0.3.0-o2-feasibility.md sections 2 and 8): Golden Axe's V25 handshake text is
+# captured at load time from the user's own main ROM image (slot 1, both regional windows) by u1_v25_text and served to the core's
+# stub; validity (current-load words, declared size, a known configuration checksum) gives a defined 00 otherwise.
+SUMS_END = "    sums2_ok <= verify_done && v_sum2 == u1_exp_sum2 && v_fl2 == u1_exp_fl2;   // SP: sprite ROM image\nend\n"
+V25_CAP = (
+    "// PROF std O2-min: the V25 handshake text from the user's main ROM image (u1_v25_text; prof_derive.py)\n"
+    "    wire [11:1] v25_ta; wire [7:0] v25_tb; wire v25_tok;\n"
+    "u1_v25_text v25_text (.clk_74a(clk_74a), .req_74(dataslot_requestwrite && dataslot_requestwrite_id == 16'd1), .size_74(size1_74),\n"
+    "    .clk(clk_sys), .locked(locked_s), .l_en(l1_en), .l_addr(l1_addr), .l_data(l1_data), .exp_sum0(u1_exp_sum0),\n"
+    "    .ra(v25_ta), .text_b(v25_tb), .text_ok(v25_tok));\n")
+
 REPS = {
     "a3": [
         (CFG, f"u1_board_cfg #(.SCOPE_ONLY({A3_SCOPE})) cfg (   // PROF a3: only Alien3's board descriptor 08 0C 00 83 is in scope\n"),
@@ -130,6 +141,9 @@ REPS = {
     ],
     "std": [
         (CFG, "u1_board_cfg #(.SCOPE_GUN(1'b0), .SCOPE_SEXT(1'b0)) cfg (   // PROF std: no gun board, no external sprite RAM\n"),
+        ("    .v25_text_a(), .v25_text_b(8'h00), .v25_text_ok(1'b0),   // O2-min: no capture in this top (prof_derive.py std connects it)\n",
+         "    .v25_text_a(v25_ta), .v25_text_b(v25_tb), .v25_text_ok(v25_tok),   // PROF std O2-min: the capture (u1_v25_text)\n"),
+        (SUMS_END, SUMS_END + V25_CAP),
         ("    run_board.has_adc           = u1_adc;    // A3\n", "    run_board.has_adc           = 1'b0;      // PROF std: no A/D board\n"),
         ("    run_board.gun_aim           = u1_gunm;\n", "    run_board.gun_aim           = 1'b0;      // PROF std\n"),
         ("    run_board.coin_swap         = u1_cswp;\n", "    run_board.coin_swap         = 1'b0;      // PROF std\n"),

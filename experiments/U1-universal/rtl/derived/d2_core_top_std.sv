@@ -808,6 +808,11 @@ always @(posedge clk_ram) begin
     sums1_ok <= verify_done && v_sum1 == u1_exp_sum1 && v_fl1 == u1_exp_fl1;
     sums2_ok <= verify_done && v_sum2 == u1_exp_sum2 && v_fl2 == u1_exp_fl2;   // SP: sprite ROM image
 end
+// PROF std O2-min: the V25 handshake text from the user's main ROM image (u1_v25_text; prof_derive.py)
+    wire [11:1] v25_ta; wire [7:0] v25_tb; wire v25_tok;
+u1_v25_text v25_text (.clk_74a(clk_74a), .req_74(dataslot_requestwrite && dataslot_requestwrite_id == 16'd1), .size_74(size1_74),
+    .clk(clk_sys), .locked(locked_s), .l_en(l1_en), .l_addr(l1_addr), .l_data(l1_data), .exp_sum0(u1_exp_sum0),
+    .ra(v25_ta), .text_b(v25_tb), .text_ok(v25_tok));
 
 // CPU reset: held until the read-back is done, the host has released reset_n and the PLL is locked; video reset follows
 // VIDEO_AFTER_RST clk_sys later (as S2).
@@ -1001,6 +1006,7 @@ s32_core core (
     .rst(rst_r), .video_rst(vrst_r),
     .board(run_board),   // U1
     .cfg_sprite_over_nbg0(u1_son),   // DM
+    .v25_text_a(v25_ta), .v25_text_b(v25_tb), .v25_text_ok(v25_tok),   // PROF std O2-min: the capture (u1_v25_text)
     .ce_cpu(ce_cpu), .ce_z80(ce_z80), .ce_fm(ce_fm), .ce_pcm(ce_pcm),   // AU: upstream s32_audio_ce
     .pause(pause_r),   // RC1: upstream's pause input (V60 exec cadence, V25 domain)
     .fast_v60(1'b1),

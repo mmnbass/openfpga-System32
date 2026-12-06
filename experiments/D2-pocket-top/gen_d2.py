@@ -38,7 +38,8 @@ M1TB = ROOT / "experiments/M1-functional/tb"
 sys.path.insert(0, str(ROOT / "experiments/E1-baseline")); sys.path.insert(0, str(WC))
 import gen_project as e1  # noqa: E402
 import lint  # noqa: E402
-from gen_wc_v2 import check_pin_tolerant  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+from pin_check import check_pin_tolerant  # noqa: E402  (tools/pin_check.py, v0.3.0 O2-min)
 
 REPLACED = {"rtl/cpu/v60/s32_v60.sv"}
 MISTER_ONLY = {"rtl/mem/s32_fb_if.sv", "rtl/mem/s32_rom_loader.sv"}
@@ -146,6 +147,7 @@ def main():
         synth[synth.index(topf):synth.index(topf)] = [ROOT / "experiments/SM1-spidman/rtl/sm_eep_bridge_rd.sv", U1 / "rtl/u1_board_cfg.sv",
                                                       U1 / "rtl/u1_wram_pr.sv", U1 / "rtl/u1_hiscore.sv", U1 / "rtl/u1_spr_eng_if.sv",
                                                       U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
+                                                      [U1 / "rtl/u1_v25_text.sv"] if a.config == "rel" else []) + (   # O2-min: the std top's handshake-text capture (compiled, unused, in a3)
                                                       [U1 / "rtl/u1_video.sv", U1 / "rtl/u1_save_rd.sv"] if a.config == "rel" else [])   # SN: the work RAM's protection port; SN2: rel's video bridge
     # au: sync_fifo.sv names every dcfifo port; tb/sim_models/dcfifo_au_sim.sv = the P1 model + those ports (logic unchanged)
     dcf_sim = HERE / "tb/sim_models/dcfifo_au_sim.sv" if au_like else P1 / "rtl/sim/dcfifo_sim.sv"

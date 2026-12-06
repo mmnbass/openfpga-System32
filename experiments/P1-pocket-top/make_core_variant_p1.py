@@ -16,7 +16,14 @@ ROOT = HERE.parents[1]
 V = HERE / "rtl/sim_variants/s32_core_p1.sv"
 WCV = ROOT / "experiments/WC-sim/rtl/sim_variants/s32_core_v25stub.sv"
 src = (ROOT / "references/s32/rtl/s32_core.sv").read_text()
-head = subprocess.run(["git", "-C", str(ROOT / "references/s32"), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+# the upstream commit the copied s32_core.sv comes from: HEAD, or, when HEAD is the v0.3.0 O5 downstream commit (it changes no file
+# used here; docs/v0.3.0-o2-feasibility.md section 7), its parent, so derived files keep naming upstream's commit. The parent is read
+# from the commit object itself, which a shallow (depth-1) CI checkout also has.
+_obj = subprocess.run(["git", "-C", str(ROOT / "references/s32"), "cat-file", "-p", "HEAD"], capture_output=True, text=True, check=True).stdout
+_msg = _obj.split("\n\n", 1)[1]
+_parents = [l.split()[1] for l in _obj.split("\n\n", 1)[0].splitlines() if l.startswith("parent ")]
+head = _parents[0] if _msg.startswith("O5 (downstream") and len(_parents) == 1 else \
+    subprocess.run(["git", "-C", str(ROOT / "references/s32"), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
 # (1) verbatim from experiments/WC-sim/make_core_variant.py
 V25 = [

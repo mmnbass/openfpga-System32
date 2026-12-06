@@ -852,6 +852,50 @@ APF_OVERLAY_FILES = {
 }
 
 
+# v0.3.0 O5 (Michael 2026-12-05, docs/v0.3.0-o2-feasibility.md section 7; references-patches/s32/README.md): the CLOSED upstream-pin
+# exception, pinned in code like APF_OVERLAY_FILES. For these configs S4 accepts, in place of the base's upstream pin accd644, exactly
+# the documented downstream commit below, and only if it is a single child of accd644 that changes exactly the pinned paths from
+# their accd644 blobs to their patched blobs. Any other upstream pin, lock file or patch content still fails S4.
+UPSTREAM_O5_CONFIGS = ("rel",)
+UPSTREAM_O5 = {
+    "base_commit": "accd644d139eb74110668b004abe2b48d8e4b07c", "base_lock_blob": "3cc03455be3c0e16de65508f71fee00b67961a4f",
+    "commit": "b90ce892041a0ae80855476bf38a024de6ebc64d", "lock_blob": "f57cbadbe81fc1a96630ec7aac6c79b4a34ade2c",
+    "paths": {   # path -> (accd644 blob, patched blob)
+        "rtl/prot/s32_prot.sv": ("97a1d19135e8cef552de56200e25892c4f0136b4", "34b66bdcc3811d662e1408dfe54496b6f3dcd9d5"),
+        "verif/common/tb_v25_firmware.sv": ("3bd6ee4c7ddf4a854f5e3ab78b2c44177f074fe0", "a8d8d3bb2bafcef765cbbc87f8e66e43e6ce7e3f"),
+        "verif/common/tb_core_ga2path.sv": ("e3760a4333cf313941aa0157b1988551e0d1234d", "70c46b7bd11e22e74d6042bb50742d1baafd990d"),
+        "verif/common/tb_v25_dpram.sv": ("bba766f5c74c2f92c0c39bc29a6981fd2c7dafff", "2f84470e306805304cd69ece052a602b88c89a8d"),
+        "verif/mame/ga2_v25_ref.txt": ("8051f4007f204952ccfb6a9e083b2c68b1067dd0", "a1258a132ef795559a0b74317e895dce4da071df"),
+    },
+}
+
+
+def upstream_o5_wants(root, config, base):
+    """({S4 label: wanted value} replacing the base's upstream-pin values, [failures]); empty for other configs. The O5 commit
+    must be a single child of the base pin that changes exactly UPSTREAM_O5['paths'] as pinned."""
+    if config not in UPSTREAM_O5_CONFIGS:
+        return {}, []
+    o, fails = UPSTREAM_O5, []
+    s32 = Path(root) / "references/s32"
+    if base["run_json"].get("upstream_s32", {}).get("commit") != o["base_commit"] or base["git_objects"].get("UPSTREAM.lock") != o["base_lock_blob"]:
+        fails.append("S4 O5: the timing-closed base does not pin the documented upstream base commit / lock blob")
+    try:
+        parents = git(s32, "rev-list", "--parents", "-n", "1", o["commit"]).split()[1:]
+        changed = sorted(git(s32, "diff", "--name-only", o["base_commit"], o["commit"]).split())
+        blobs = {pth: (git(s32, "rev-parse", f"{o['base_commit']}:{pth}"), git(s32, "rev-parse", f"{o['commit']}:{pth}")) for pth in o["paths"]}
+    except (Exception, SystemExit) as e:      # noqa: BLE001 (git() exits on failure: fail closed)
+        return {}, fails + [f"S4 O5: upstream commit check failed: {e}"]
+    if parents != [o["base_commit"]]:
+        fails.append(f"S4 O5: {o['commit'][:12]} is not a single child of {o['base_commit'][:12]} (parents {parents})")
+    if changed != sorted(o["paths"]):
+        fails.append(f"S4 O5: {o['commit'][:12]} changes {changed}, not exactly the pinned paths")
+    for pth, want in o["paths"].items():
+        if blobs[pth] != want:
+            fails.append(f"S4 O5: {pth} blobs {blobs[pth]} != pinned {want}")
+    up = dict(base["run_json"]["upstream_s32"]); up["commit"] = o["commit"]; up["pin"] = o["commit"]
+    return {"run_json.upstream_s32": up, "git_objects.UPSTREAM.lock": o["lock_blob"], "git_objects.references/s32": o["commit"]}, fails
+
+
 def apf_overlay_exceptions(root, config):
     """({destination: overlay sha256}, [failures]) for a self-reference of `config`: the manifest must name exactly
     APF_OVERLAY_FILES with exactly these hashes and canonical file names, and each overlay file on disk must have its hash."""
@@ -1012,8 +1056,10 @@ def self_reference(a):
         froze(f"run_json.{SDC_FRAGMENT_RUN_KEY}", run.get(SDC_FRAGMENT_RUN_KEY, ABSENT), ABSENT)
         froze("sdc_sha256", sha(project / "core" / "core_constraints.sdc"), want_sdc)
     froze("source_sha256_lines", src_lines, base["source_sha256_lines"])
+    o5, o5fails = upstream_o5_wants(root, a.config, base)     # v0.3.0 O5: the closed, pinned upstream-pin exception
+    fails.extend(o5fails)
     for k in FROZEN_RUN_KEYS:
-        froze(f"run_json.{k}", run.get(k, ABSENT), base["run_json"].get(k, ABSENT))
+        froze(f"run_json.{k}", run.get(k, ABSENT), o5.get(f"run_json.{k}", base["run_json"].get(k, ABSENT)))
     bpf = base["run_json"]["project_files"]
     keys = sorted({k for k in set(bpf) | set(pf) if FROZEN_PROJECT_FILES_RE.match(k)})
     ovl, ofails = apf_overlay_exceptions(root, a.config)
@@ -1033,7 +1079,7 @@ def self_reference(a):
     for k in GIT_OBJECTS + list(SELF_EXTRA_GIT[a.config]):
         go[k] = git(root, "rev-parse", f"HEAD:{k}")
         if k in base["git_objects"] and k not in UNIVERSE_GIT:
-            froze(f"git_objects.{k}", go[k], base["git_objects"][k])
+            froze(f"git_objects.{k}", go[k], o5.get(f"git_objects.{k}", base["git_objects"][k]))
     # the new reference
     cmp_doc = json.loads(json.dumps(run))
     for path in EXCLUDED_RUN_JSON:

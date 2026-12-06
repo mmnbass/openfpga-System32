@@ -13,35 +13,40 @@ the two released v0.3.0 bitstreams, using that build's own configuration referen
 Run it after the build steps in README.md for that profile (gen_d2.py --config rel --rel-profile <profile>, then
 prepare_quartus_d2.py --seed 2 with experiments/D2-pocket-top/reference/microcode_pin_rel_public.json). It runs
 tools/d2rbf_identity.py config against the profile's reference (the fitted build's reference, unchanged) and requires:
-  - C2 / C3 / C4 identical: the 5 recorded source hashes, the .qsf / .sdc, all 188 source files and 22 project files
+  - C2 / C3 / C4 identical: the 5 recorded source hashes, the .qsf / .sdc, all 189 source files and 22 project files
     (path-embedding files compared after rebasing this checkout's root onto the CI root), including the three V2 microcode images;
-  - every other difference to be one of the four documented public-repository differences, each checked here:
+  - every other difference to be one of the five documented public-repository differences, each checked here:
       1. C1 microcode.pin_sha256 / microcode.verified_against: the public pin microcode_pin_rel_public.json is used instead of the
          fitted pin. Checked: both pins are equal in every field except `source` (same builder sha256, arguments, command and the
          three image hashes).
       2. C5 experiments/M1-functional tree: the public tree differs from the fitted one (21f9109b) only in research files that the
          build does not read. Checked: against fitted_m1_functional_tree.txt, only the listed sanitized files differ; the builder
          m1_m11_microcode.py and mc_pack.py are byte-identical.
-      3. references/s32 is the history-free snapshot of upstream accd644 (commit 2b9c265d, branch upstream/s32-accd644), not accd644
-         itself: accd644's tree (1f410d4a) with exactly one file removed, the diagnostic screenshot verif/modelsim_romboot/dump80.png
-         (no build, simulation or check reads it). Accepted only when ALL of these hold: the submodule's HEAD is the snapshot
-         commit, its tree is exactly SNAPSHOT_TREE (d06cd528; every other upstream file byte-identical), its work tree is clean (untracked files included), the
-         superproject's gitlink is the snapshot commit, and UPSTREAM.lock has the single row s32 / references/s32 / this
-         repository / the snapshot commit. Then exactly these differences are accepted, nothing else:
-           - C5 git object references/s32 (the gitlink): reference accd644, here the snapshot commit;
+      3. references/s32 is not the upstream commit the release was built from (b90ce892 = accd644 plus the documented O5 change,
+         references-patches/s32/README.md) but its public snapshot: commit e967d72d, the single child of the history-free snapshot
+         2b9c265d (accd644's tree minus the diagnostic screenshot verif/modelsim_romboot/dump80.png, which no build, simulation or
+         check reads) with the same O5 change. Accepted only when ALL of these hold: the submodule's HEAD is e967d72d and its only
+         parent is 2b9c265d, its tree is exactly SNAPSHOT_TREE (d567ec30 = b90ce892's tree minus dump80.png; every other upstream
+         file byte-identical), its work tree is clean (untracked files included), the superproject's gitlink is e967d72d, and
+         UPSTREAM.lock has the single row s32 / references/s32 / this repository / e967d72d. Then exactly these differences are
+         accepted, nothing else:
+           - C5 git object references/s32 (the gitlink): reference b90ce892, here the snapshot commit;
            - C5 git object UPSTREAM.lock: the commit, URL and comments;
-           - C1 run.json upstream_s32.commit and upstream_s32.pin: reference accd644, here the snapshot commit;
+           - C1 run.json upstream_s32.commit and upstream_s32.pin: reference b90ce892, here the snapshot commit;
            - C1 run.json gen_dir_files.sources.json: after the same path rebase the identity tool uses, the file must contain the
-             snapshot commit exactly once, as its "upstream_s32" line; with that one line set back to accd644 its sha256 must equal
+             snapshot commit exactly once, as its "upstream_s32" line; with that one line set back to b90ce892 its sha256 must equal
              the reference's. Any other change to sources.json is refused.
+      4. C5 experiments/WC-sim/rtl tree: the public tree is the fitted tree without wc_v25_stub.sv, a research simulation stub that
+         quotes the V25 handshake text (O5) and that the release build does not read. Checked: against
+         fitted_wc_sim_rtl_tree.txt, exactly that one file differs (absent here), and the tree is WC_RTL_PUBLIC.
 It also requires:
   - a fresh report from this run (in a private directory per invocation; an identity tool that does not complete is a failure) with the
     C2, C3 (qsf, sdc) and C4 (QIP coverage, 188 + 22 files re-hashed) results;
   - the files on disk under every path whose git object the reference pins (C5) to be exactly HEAD's: each file is hashed as a git
     blob and compared with HEAD's tree, independent of the index and its flags (assume-unchanged / skip-worktree); an added or
     deleted file counts too (only Python bytecode caches are allowed), so an `include`d header is covered;
-  - exactly the eight expected FAIL lines, with their values pinned here (the public pin's sha256 and path, the M1-functional tree
-    object and the sanitized log's blob, the UPSTREAM.lock blob, the snapshot commit, the rebased sources.json digest): any other
+  - exactly the nine expected FAIL lines, with their values pinned here (the public pin's sha256 and path, the M1-functional tree
+    object and the sanitized log's blob, the UPSTREAM.lock blob, the snapshot commit, the WC-sim/rtl tree, the rebased sources.json digest): any other
     FAIL line, or a missing expected one, is a difference.
 Prints RELEASE INPUTS IDENTICAL (exit 0) or the unexplained differences (exit 1)."""
 import argparse, json, re, subprocess, sys
@@ -54,13 +59,17 @@ PROFILES = {"std": ("d2_rel_std_seed2_config_reference.json", "47396284376"),   
 SANITIZED = {"results/r4b_identity_2026-11-04.json"}
 SANITIZED_BLOB = "9926f4b65f28e4787828eeaa5067a39fcdc15509"          # its published blob (a local home path replaced by <repo>)
 M1_TREE_PUBLIC = "704ceb5a1cf3e853b6c8d8888d1117628dc6e21c"          # experiments/M1-functional in this repository = the fitted tree 21f9109b with that one blob
-UPSTREAM_LOCK_BLOB = "855759f08e64efe14f8eb5c6a657921219314004"      # UPSTREAM.lock: the single snapshot row
+UPSTREAM_LOCK_BLOB = "9fb14261c1c1ae604d0eb3fd6039b062b0463bf2"      # UPSTREAM.lock: the single snapshot row (O5 child e967d72d)
 PUBLIC_PIN_SHA = "825cc3c0a10f8a5c804fbf51f0ba148c7d66c094bc9324e4cc204960cd05f418"  # microcode_pin_rel_public.json     # relative to experiments/M1-functional   # a research log: a local home path replaced by <repo>
-ACCD644 = "accd644d139eb74110668b004abe2b48d8e4b07c"          # the upstream commit the release was built from
-ACCD644_TREE = "1f410d4ad0418c15c450e127df60e06bcb25ae1e"     # its git tree: the content hash of every upstream file and mode
+ACCD644 = "accd644d139eb74110668b004abe2b48d8e4b07c"          # the upstream commit (meathax/s32)
+FIT_UPSTREAM = "b90ce892041a0ae80855476bf38a024de6ebc64d"     # the upstream commit the release was built from: accd644 + the O5 change
+FIT_UPSTREAM_TREE = "7a7d94e7d0453c4d529568d0ab9ffffa5c711e1b"  # its git tree: the content hash of every upstream file and mode
 EXCLUDED = {"verif/modelsim_romboot/dump80.png": "e9ad5b1edff04fc523b7e647f2215e2025d209dc"}   # the one file not published (a game screenshot)
-SNAPSHOT_TREE = "d06cd5281ce6fc956c000136f209df99e3123348"    # = ACCD644_TREE minus EXCLUDED
-SNAPSHOT = "2b9c265d6278440fcbefe107773d1dd62b257791"         # the history-free snapshot commit of SNAPSHOT_TREE (upstream/s32-accd644)
+SNAPSHOT_BASE = "2b9c265d6278440fcbefe107773d1dd62b257791"    # the history-free snapshot of accd644 minus EXCLUDED (v0.1.0 / v0.2.0 source)
+SNAPSHOT_TREE = "d567ec30adab329240fae176859d6b801b8d3225"    # = FIT_UPSTREAM_TREE minus EXCLUDED
+SNAPSHOT = "e967d72d408d3ac4ec1b1343ed6bd116337bc671"         # SNAPSHOT_BASE's single child with the O5 change (references-patches/s32/README.md)
+WC_RTL_REMOVED = {"wc_v25_stub.sv"}                           # experiments/WC-sim/rtl: the research simulation stub that quotes the V25 text,
+WC_RTL_PUBLIC = "2ecbccb9a73ca40882099a95cd10a7fef309cda8"    # not published (O5); the public tree = the fitted tree minus it
 PUBLIC_URL = "https://github.com/mmnbass/openfpga-System32.git"
 
 
@@ -74,7 +83,9 @@ def snapshot_problems():
     run = lambda *a: subprocess.run([*sub, *a], capture_output=True, text=True).stdout.strip()
     p = []
     if run("rev-parse", "HEAD") != SNAPSHOT: p.append("references/s32 HEAD is not the snapshot commit")
-    if run("rev-parse", "HEAD^{tree}") != SNAPSHOT_TREE: p.append("references/s32 tree is not the snapshot tree (accd644's minus EXCLUDED)")
+    if run("rev-parse", "HEAD^{tree}") != SNAPSHOT_TREE: p.append("references/s32 tree is not the snapshot tree (the fitted upstream's minus EXCLUDED)")
+    if run("rev-parse", "HEAD^") != SNAPSHOT_BASE or run("rev-list", "--parents", "-n", "1", "HEAD").split()[1:] != [SNAPSHOT_BASE]:
+        p.append("references/s32 HEAD is not the single child of the accd644 snapshot")
     if run("status", "--porcelain", "--untracked-files=all"): p.append("references/s32 work tree is not clean")
     if git("ls-tree", "HEAD", "references/s32").split()[2:3] != [SNAPSHOT]: p.append("the gitlink is not the snapshot commit")
     rows = [l.split() for l in (ROOT / "UPSTREAM.lock").read_text().splitlines() if l.strip() and not l.startswith("#")]
@@ -106,8 +117,8 @@ def main():
         print(r.stdout + r.stderr); print(f"identity tool did not complete (exit {r.returncode}, no fresh report)"); print("RELEASE INPUTS DIFFER"); return 1
     text = out_txt.read_text()
     for need in ("C2 source_sha256.txt: 5 lines identical", f"C3 qsf sha256 {ref['qsf_sha256'][:16]}... identical",
-                 f"C3 sdc sha256 {ref['sdc_sha256'][:16]}... identical", "C4 the QIP lists 181 files, each one hashed in the reference",
-                 "C4 188 source files and 22 project files re-hashed from disk: identical"):
+                 f"C3 sdc sha256 {ref['sdc_sha256'][:16]}... identical", "C4 the QIP lists 182 files, each one hashed in the reference",
+                 "C4 189 source files and 22 project files re-hashed from disk: identical"):
         if need not in text: bad.append(f"missing: {need}")
 
     # Every git object the reference pins is compared by its HEAD object (C5); require the files on disk to be exactly HEAD's,
@@ -143,12 +154,17 @@ def main():
     diff = {p for p in set(fitted) | set(now) if fitted.get(p) != now.get(p)}          # mode, type and blob
     if diff != SANITIZED: bad.append(f"experiments/M1-functional differs from the fitted tree in {sorted(diff)}, expected exactly {sorted(SANITIZED)}")
     if now.get(next(iter(SANITIZED)), "").split()[-1:] != [SANITIZED_BLOB]: bad.append("the sanitized M1 research log is not the published one")
+    wfit = {l.split("\t")[1]: l.split("\t")[0] for l in (REF / "fitted_wc_sim_rtl_tree.txt").read_text().splitlines() if l.strip()}
+    wnow = {l.split("\t")[1]: l.split("\t")[0] for l in git("ls-tree", "-r", "HEAD:experiments/WC-sim/rtl").splitlines() if l.strip()}
+    if {p for p in set(wfit) | set(wnow) if wfit.get(p) != wnow.get(p)} != WC_RTL_REMOVED or set(wnow) & WC_RTL_REMOVED:
+        bad.append(f"experiments/WC-sim/rtl differs from the fitted tree other than by the removal of {sorted(WC_RTL_REMOVED)}")
+    if git("rev-parse", "HEAD:experiments/WC-sim/rtl").strip() != WC_RTL_PUBLIC: bad.append("experiments/WC-sim/rtl is not the published tree")
     ref_sources = ref["run_json"]["gen_dir_files"]["sources.json"]
     proj = Path(a.project) if Path(a.project).is_absolute() else ROOT / a.project
     b = (proj.parent / "gen" / "sources.json").read_bytes().replace(str(ROOT).encode(), a.ci_root.encode())   # where d2rbf_identity.py reads it
     line = f'"upstream_s32": "{SNAPSHOT}"'.encode()
     if b.count(SNAPSHOT.encode()) != 1 or b.count(line) != 1 or \
-       hashlib.sha256(b.replace(line, f'"upstream_s32": "{ACCD644}"'.encode())).hexdigest() != ref_sources:
+       hashlib.sha256(b.replace(line, f'"upstream_s32": "{FIT_UPSTREAM}"'.encode())).hexdigest() != ref_sources:
         bad.append("sources.json differs beyond the upstream_s32 commit line")
     go = ref["git_objects"]
     expected = sorted([
@@ -156,11 +172,12 @@ def main():
         f"FAIL: C1 run.json differs at microcode.pin_sha256: reference '{ref['microcode_pin']['sha256']}', got '{PUBLIC_PIN_SHA}'",
         "FAIL: C1 run.json differs at microcode.verified_against: reference 'experiments/D2-pocket-top/reference/microcode_pin_rel.json', "
         "got 'experiments/D2-pocket-top/reference/microcode_pin_rel_public.json'",
-        f"FAIL: C1 run.json differs at upstream_s32.commit: reference '{ACCD644}', got '{SNAPSHOT}'",
-        f"FAIL: C1 run.json differs at upstream_s32.pin: reference '{ACCD644}', got '{SNAPSHOT}'",
+        f"FAIL: C1 run.json differs at upstream_s32.commit: reference '{FIT_UPSTREAM}', got '{SNAPSHOT}'",
+        f"FAIL: C1 run.json differs at upstream_s32.pin: reference '{FIT_UPSTREAM}', got '{SNAPSHOT}'",
         f"FAIL: C5 git object UPSTREAM.lock: HEAD has {UPSTREAM_LOCK_BLOB}, reference {go['UPSTREAM.lock']}",
         f"FAIL: C5 git object experiments/M1-functional: HEAD has {M1_TREE_PUBLIC}, reference {go['experiments/M1-functional']}",
-        f"FAIL: C5 git object references/s32: HEAD has {SNAPSHOT}, reference {ACCD644}"])
+        f"FAIL: C5 git object experiments/WC-sim/rtl: HEAD has {WC_RTL_PUBLIC}, reference {go['experiments/WC-sim/rtl']}",
+        f"FAIL: C5 git object references/s32: HEAD has {SNAPSHOT}, reference {FIT_UPSTREAM}"])
     for f in fails:
         if f not in expected: bad.append(f)
     for f in expected:
@@ -168,10 +185,10 @@ def main():
     print("\n".join(l for l in text.splitlines() if re.match(r"\s*(C2|C3|C4)", l)))
     if bad:
         print("UNEXPLAINED DIFFERENCES:\n  " + "\n  ".join(bad)); print("RELEASE INPUTS DIFFER"); return 1
-    print(f"upstream: references/s32 = snapshot {SNAPSHOT[:8]}, tree {SNAPSHOT_TREE[:8]} == accd644's {ACCD644_TREE[:8]} minus {sorted(EXCLUDED)} "
-          "(every other upstream file byte-identical)")
+    print(f"upstream: references/s32 = snapshot {SNAPSHOT[:8]} (child of {SNAPSHOT_BASE[:8]}), tree {SNAPSHOT_TREE[:8]} == the fitted upstream "
+          f"{FIT_UPSTREAM[:8]}'s {FIT_UPSTREAM_TREE[:8]} (accd644 + O5) minus {sorted(EXCLUDED)} (every other upstream file byte-identical)")
     print(f"documented public-repository differences: exactly the {len(expected)} expected (public pin identity, experiments/M1-functional research file(s) {sorted(SANITIZED)}, "
-          "upstream snapshot commit in the gitlink, UPSTREAM.lock, run.json upstream_s32 and sources.json)")
+          f"experiments/WC-sim/rtl without {sorted(WC_RTL_REMOVED)}, upstream snapshot commit in the gitlink, UPSTREAM.lock, run.json upstream_s32 and sources.json)")
     print(f"profile {a.profile}: CI run {PROFILES[a.profile][1]}, seed 2, reference {REFFILE.name}")
     print("RELEASE INPUTS IDENTICAL"); return 0
 

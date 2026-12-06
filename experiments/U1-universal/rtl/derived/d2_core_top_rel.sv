@@ -998,6 +998,7 @@ s32_core core (
     .rst(rst_r), .video_rst(vrst_r),
     .board(run_board),   // U1
     .cfg_sprite_over_nbg0(u1_son),   // DM
+    .v25_text_a(), .v25_text_b(8'h00), .v25_text_ok(1'b0),   // O2-min: no capture in this top (prof_derive.py std connects it)
     .ce_cpu(ce_cpu), .ce_z80(ce_z80), .ce_fm(ce_fm), .ce_pcm(ce_pcm),   // AU: upstream s32_audio_ce
     .pause(pause_r),   // RC1: upstream's pause input (V60 exec cadence, V25 domain)
     .fast_v60(1'b1),

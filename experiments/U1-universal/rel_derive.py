@@ -209,6 +209,15 @@ DM = [
     ("    .board(run_board),   // U1\n", "    .board(run_board),   // U1\n    .cfg_sprite_over_nbg0(u1_son),   // DM\n", 1),
 ]
 
+# O2-min (v0.3.0, Michael 2026-12-05, docs/v0.3.0-o2-feasibility.md): the core's new V25 handshake-text ports, tied off here (no
+# capture: the stub answers 00 for the text); prof_derive.py's std profile connects them to u1_v25_text. The a3 profile keeps
+# these constants (it has no V25).
+O2 = [
+    ("    .cfg_sprite_over_nbg0(u1_son),   // DM\n",
+     "    .cfg_sprite_over_nbg0(u1_son),   // DM\n"
+     "    .v25_text_a(), .v25_text_b(8'h00), .v25_text_ok(1'b0),   // O2-min: no capture in this top (prof_derive.py std connects it)\n", 1),
+]
+
 # SN (SegaSonic, Michael 2026-11-23): the descriptor's trackball profile and SegaSonic protection selector, through u1_cfg_reg (same
 # single clk_sys stage and edge as every other consumed output) into the run-time descriptor; the trackball's digital directions from
 # the pads' d-pads (upstream's MiSTer top: {down, up, left, right} into s32_trackball_adapter's dir inputs), players 1 and 2. While
@@ -729,6 +738,7 @@ def gen(skip_c=False, dm=True, sn=True):   # dm=False: the negative-control muta
     t = apply(t, R_INST)                                  # after U: it re-targets univ_derive's configuration-instance text
     if dm:
         t = apply(t, DM)
+        t = apply(t, O2)
     if dm and sn:
         t = apply(t, SN)
         t = apply(t, HS)

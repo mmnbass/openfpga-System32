@@ -4,6 +4,8 @@
 # (HTTP 404, noticed 2026-11-05). The pinned commit is a history-free snapshot on branch
 # upstream/s32-accd644 of this repository: its tree is the tree of upstream commit
 # accd644d139eb74110668b004abe2b48d8e4b07c (git tree 1f410d4ad0418c15c450e127df60e06bcb25ae1e) with exactly
-# one file removed, the diagnostic image verif/modelsim_romboot/dump80.png (snapshot tree d06cd5281ce6fc956c000136f209df99e3123348).
+# one file removed, the diagnostic image verif/modelsim_romboot/dump80.png (snapshot tree d06cd5281ce6fc956c000136f209df99e3123348), commit 2b9c265d.
+# v0.3.0 (O5): the pinned commit is its single child e967d72d (tree d567ec30adab329240fae176859d6b801b8d3225),
+# which changes five files so the source no longer quotes the V25 handshake texts; references-patches/s32/README.md.
 # name   path             url                                commit
-s32      references/s32   https://github.com/mmnbass/openfpga-System32.git     2b9c265d6278440fcbefe107773d1dd62b257791
+s32      references/s32   https://github.com/mmnbass/openfpga-System32.git     e967d72d408d3ac4ec1b1343ed6bd116337bc671

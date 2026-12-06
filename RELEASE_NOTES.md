@@ -81,7 +81,7 @@ rename the two saves).
   GUN ADJUSTMENT in the game's operator menu.
 * Three- and four-player configurations have been validated in simulation but have not yet been tested
   on physical hardware. Community testing is welcome.
-* No ROM or BIOS images are included. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: the 66-byte reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`), ROM checksums used to verify your files and, in the unmodified upstream snapshot, short test vectors and traces. None of them is a ROM image.
+* No ROM or BIOS images are included. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: 18 numeric bytes of the reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`; the reply's text is read from your own main ROM image at run time), ROM checksums used to verify your files and, in the upstream snapshot, short test vectors and traces. None of them is a ROM image.
 * Spider-Man may reassign existing credits when changing cabinet size in individual coin mode. This is consistent with the
   original arcade software.
 

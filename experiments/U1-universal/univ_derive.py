@@ -283,6 +283,20 @@ def apply(t, reps, what):
 # A3-IMP r1 #5: the shared core's A3-SR inputs get explicit idle values in the univ top (no external sprite RAM there; the rel top,
 # derived separately by rel_derive.py, connects them to the arbiter).
 A3_IDLE = "    .spr_ext(1'b0), .wram_ext_wbusy(1'b0), .sx_c_done(1'b0), .sx_e_done(1'b0), .sx_rdata(16'h0000),   // A3-SR: idle (univ)\n"
+# v0.3.0 O2-min (Michael 2026-12-05, docs/v0.3.0-o2-feasibility.md): the stub's 48 handshake-text words come from the top's
+# capture of the user's main ROM image (u1_v25_text in the std profile top). The core exports the CPU word address and takes the
+# selected text byte and its validity; a top that ties text_ok to 0 reads 00 there (the a3 profile has no V25 at all).
+CORE_REPS += [
+    ("wc_v25_stub v25_stub (.clk(clk_sys), .sel(v25_stub_sel), .we(1'b0), .addr(A[11:1]), .rdata(v25_stub_q));\n",
+     "wc_v25_stub v25_stub (.clk(clk_sys), .sel(v25_stub_sel), .we(1'b0), .addr(A[11:1]), .text_b(v25_text_b), .text_ok(v25_text_ok),\n"
+     "                      .rdata(v25_stub_q));   // O2-min: text from the top's capture\n"
+     "assign v25_text_a = A[11:1];   // O2-min: the word address the top's capture decodes (combinational, as the stub's case ROM was)\n", 1),
+    ("    input             cfg_sprite_over_nbg0,   // DM: Pocket configuration video option\n",
+     "    input             cfg_sprite_over_nbg0,   // DM: Pocket configuration video option\n"
+     "    output     [11:1] v25_text_a,     // O2-min: V25 DPRAM word address (to the top's u1_v25_text)\n"
+     "    input       [7:0] v25_text_b,     // O2-min: handshake-text byte for that address\n"
+     "    input             v25_text_ok,    // O2-min: the capture is valid (0: the stub answers 00)\n", 1),
+]
 TOP_A3 = [("    .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),\n", "    .wram_ext_q(wx_q), .wram_ext_rdy(wx_rdy),\n" + A3_IDLE, 1)]
 
 

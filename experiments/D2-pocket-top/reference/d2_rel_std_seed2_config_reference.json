@@ -8,9 +8,9 @@
   "sha256": "b89291d6840715e1f83b944d655291774893d8f6c9babcf739c78437e7f947e5"
  },
  "git_objects": {
-  "UPSTREAM.lock": "3cc03455be3c0e16de65508f71fee00b67961a4f",
-  "experiments/D2-pocket-top/gen_d2.py": "b53641e3092fa93af5ca907672c8565ffe6e6bc1",
-  "experiments/D2-pocket-top/make_d2_derived.py": "70f4788b3e8fef1340eea28552bf50a0a931feda",
+  "UPSTREAM.lock": "f57cbadbe81fc1a96630ec7aac6c79b4a34ade2c",
+  "experiments/D2-pocket-top/gen_d2.py": "b3c016eb3fe605d438fa3296d2e982bb0d6eef36",
+  "experiments/D2-pocket-top/make_d2_derived.py": "76d1ce950b56cf817f9086816bb1d4d30108721b",
   "experiments/D2-pocket-top/pll_plan.py": "3c0b3e7538190a31d3747ca3d368bbecbbd1ac8d",
   "experiments/D2-pocket-top/pocket/apf_overlay": "50cd12dee7470511f3ccd6fe658b87de70c237a8",
   "experiments/D2-pocket-top/pocket/d2_au3_constraints.sdc": "5198bd6fc34063f30a07d08db9a16b2bd7e8dd6b",
@@ -21,7 +21,7 @@
   "experiments/D2-pocket-top/pocket/d2_pocket_io.py": "ba7fd650b121fdae920c3b0af86368caed378009",
   "experiments/D2-pocket-top/pocket/d2_timing.tcl": "f1a8f40edb76db40d4e0cfc03775681fee93b756",
   "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": "c25292b28074336d2c770d2cae709d6337d7260f",
-  "experiments/D2-pocket-top/rtl": "3ed0531b8ac20ffc447d6551066d3e5bd4f1fe9d",
+  "experiments/D2-pocket-top/rtl": "6d184dea229856279ede667ff0b7cb90828e7925",
   "experiments/F2-fullchip/rtl": "eb0923e6d7ccfc5a221da62b165a6a4e33613fa2",
   "experiments/M1-functional": "21f9109bd5e33351be1c0c579b000acdc211e397",
   "experiments/P1-pocket-top/BASELINE_S2.md": "dd6e32ca285851b934bda6f38c8f5388a18fd97e",
@@ -30,12 +30,12 @@
   "experiments/SP-sprite-path/rtl": "d1119cf19de850dc32727ab3c769782270fee35c",
   "experiments/U1-universal/games": "3c904dab960060fbfaccdea8bd6260445f3c14f7",
   "experiments/U1-universal/pocket/u1_fit_hold.sdc": "62cbeb95b5faa14fae241ee32527a251f34b2a5c",
-  "experiments/U1-universal/rtl": "65c2558b0f42ca23c0916ebca62c37d4e7928dcc",
+  "experiments/U1-universal/rtl": "5b3a2739292b1cad3321e67fa534788428f03f36",
   "experiments/V2-datapath-floor/ci_quartus.sh": "7e3bbe891801505e83544d83e71cbb0b5544816a",
   "experiments/V2-datapath-floor/rtl": "93826276fd6850f43fb07932abe98d3dd80e0f68",
   "experiments/V2-datapath-floor/toolchain.json": "4a49d3d1e33821277334acfb82f09686cb780c64",
   "experiments/WC-sim/rtl": "f193239f74fee40ad422f4b866e4ab7b15156832",
-  "references/s32": "accd644d139eb74110668b004abe2b48d8e4b07c",
+  "references/s32": "b90ce892041a0ae80855476bf38a024de6ebc64d",
   "tools/d2_gate.py": "b18a0c23ca2636e466256cb0053d95dcbfa4f8f5",
   "tools/pll_gate.py": "13660b92961ea34cf3610d595892124737c57dfa"
  },
@@ -896,10 +896,10 @@
   "config": "rel",
   "experiment": "D2",
   "gen_dir_files": {
-   "d2_core.qip": "bd7bc27a1e05e3335350e1f9110e9c1aa322da4b87ba8fbf862c32eb113d07dc",
-   "files_synth.f": "08c32145d0c4b9c64935a30ed314f52f7e54cd06c15ca0dec42915f6d7da8784",
+   "d2_core.qip": "b79995fef0e5e38cbae772b03b6b58f5424db11e958166651cc3d6522788d40b",
+   "files_synth.f": "f5b179bd056ef6ad3683348088e768a5c21d4423d0c7041b7a54f59dba263542",
    "files_synth_vhdl.f": "93f5fdcbef3cb88e744a2ed1e5ea44c028cfbb12fceeb3390b19bc7bd5183728",
-   "sources.json": "b9f4ae70eb99a9ea47f45cbbb5793837ab36665f465a810d4f6e03cfc93c5322"
+   "sources.json": "4cf778a7d609a0a8b1cf8c22240d03d426f0df0dea060dab1746e0de1d8da9f5"
   },
   "io_script_sha256": "98fa20a335b108e1857633df3575f86518b4cd560032f8dd53a3f607be16e344",
   "macros": [
@@ -953,8 +953,8 @@
    "apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
    "core/core_constraints.sdc": "a02c35bacd9ca9a109297433c451f34462ed5d886f893f2f15362cdb7ee63474",
    "core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
-   "d2_core.qip": "70ea8cab8759ed2951eb9e5a08d47381f38fafd79be5927c2d8bff81ce8aec19",
-   "files_synth_resolved.f": "8f905e672210c6b450912e8235ccabd9343487706f9898f9009d7577f27c8f79",
+   "d2_core.qip": "adfb11bdd20382ce83af684724173168a7f245653609e7d359d820c808a945dc",
+   "files_synth_resolved.f": "e479ff247fc464961d5342522cfaa9f208b500c49e04d09b4af9921dd2fd70ef",
    "ga2_d2.qpf": "de0eb30f9037b03a90174ffccc06290421dea4f9fa659a0c299a0a64cb01586a",
    "ga2_d2.qsf": "f2311a5079f1736ee4c0b9c8d67a521b6548ef15c7dc2e0e48e47a30af7df291",
    "microcode.bin": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
@@ -1000,7 +1000,7 @@
    "experiments/D2-pocket-top/rtl/derived/d2_v60_hw.sv": "0476df8febd15144633e7b69c44db4758f204d8ff2d7c89bd70dadb757993d28",
    "experiments/D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv": "2f21b5945d6f2576d180d928dea6a4119be61b946ad3e5dde3d72e128a8fe261",
    "experiments/D2-pocket-top/rtl/derived/v2_core.sv": "57935a76167cfe34de1d85bce298bfb3f827554faab62801383fe006d3c40064",
-   "experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv": "2ff186ecad4a22db8c69ac002f515e6d7da0464faa57b08a0a808dd42da0fe5a",
+   "experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv": "1922c49e0932ece481fdd2357b9710e0252905cb8dabba61a198cf9981d47ff1",
    "experiments/D2-pocket-top/rtl/mf_pll_ga2.v": "307ae526ac707305564236d5106667f789dc4ea4ddd7dd7b33fbb3d824c84d5f",
    "experiments/D2-pocket-top/rtl/third_party/sound_i2s.sv": "0fa70b694bd45ffaf60be5a70bc60dd8ec4faa1857d7dcd98d4b715e46ffc9f5",
    "experiments/D2-pocket-top/rtl/third_party/sync_fifo.sv": "bc2aabb03140da9f4383819b72cfc6c0be9dfa96fa5e27dd2a3cc68b1010431e",
@@ -1010,8 +1010,8 @@
    "experiments/SP-sprite-path/rtl/derived/sp_sdram.sv": "c2d96fde94463a5061588f621997b16d9481060aacf97831d81fec7ad0dd1468",
    "experiments/SP-sprite-path/rtl/sp_fb_sdram.sv": "a23920192d0f10234adc28eb2feca0f8989a2b34aab0d810b1d98b0a3ed973fb",
    "experiments/SP-sprite-path/rtl/sp_spriteram_win.sv": "2f5e2ab973c293d4a9fb8b655062c8c066ccd25a61e76622c2981b890db724e4",
-   "experiments/U1-universal/rtl/derived/d2_core_top_std.sv": "edccde02c67beefc9bda7fdbcf0349f29364247cc603d66067169953e0015066",
-   "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv": "50fa2ae33d129dc48a15db5e1f8c87a14008867886de247560d8fed6d508f1f4",
+   "experiments/U1-universal/rtl/derived/d2_core_top_std.sv": "ee80d95d15ea9a674385715cd1d5d9a55de5aefbb7c91ae0b09ad8266ea76bfb",
+   "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv": "a4a229195144fed0b30cfcec9d8dffcabb4dde4c365d10212160b1c6a6744daa",
    "experiments/U1-universal/rtl/derived/s32_sprite_u1.sv": "96e2281290b6b6499ff52f1b7eec5060c3ac3f3b5fa9cefcbccd31bf309b766d",
    "experiments/U1-universal/rtl/u1_board_cfg.sv": "8e4ec01e0fd363fbeb49ab2bdf07c3fad0b8b4510f87bea66098d417ec3649d8",
    "experiments/U1-universal/rtl/u1_gun.sv": "2ca130175e3577143d3fb35dd5db84526219e1a59b69f4e388ac75c81b91d06d",
@@ -1019,6 +1019,7 @@
    "experiments/U1-universal/rtl/u1_save_rd.sv": "f1d944f6e5984975adca1cc4cfa2fc7a0a1a3438432f83b7cd5e2f8bc111b965",
    "experiments/U1-universal/rtl/u1_spr_eng_if.sv": "735e994d3e7ca5b2aaa6d1e962909d2aadad8654e09dcfd7c1beff7b679666bb",
    "experiments/U1-universal/rtl/u1_sram_arb.sv": "d710ef59477b129675ff588db8329c5c82fa7afed2b119d4e9817cabe0eda1e5",
+   "experiments/U1-universal/rtl/u1_v25_text.sv": "9e76a4497f4d8e3c5c1270eff89487126d81fc0c1587a56713e5d1fde8613a55",
    "experiments/U1-universal/rtl/u1_video.sv": "87f00d8f180be1232a027dab6334960c2c7e5b93af2c4fd42f3c391e41aa29fb",
    "experiments/U1-universal/rtl/u1_wram_pr.sv": "b156feef13054378e516290a208720d9f1f81841cdb8701601ccad4dedcae24a",
    "experiments/V2-datapath-floor/rtl/v2_agu.sv": "25ade3f68b8e425dc81ff5f51c2cee9a01ca1c1ce5865076b0ec98a13105e694",
@@ -1158,7 +1159,7 @@
    "references/s32/rtl/io/s32_jpark_gun_gain.sv": "3bb980c12e30484bb352948bc24e424558967952e366152ee05f99a4d853d262",
    "references/s32/rtl/io/s32_lightgun.sv": "676752eca04dc977534f82fd89fb04f655352b7e436503f83dd434be42a3a127",
    "references/s32/rtl/mem/s32_sdram_write_mux2.sv": "d35af234e611a03066439832866820694509383c8b612a1fed481b0cb081f8fb",
-   "references/s32/rtl/prot/s32_prot.sv": "ee878b2c20b2e0bc35f82f821c81c2c4955fc81d9fc51437c8060bb71966882b",
+   "references/s32/rtl/prot/s32_prot.sv": "20be3b0580ca03b3cdeca6c9c1fa9416767c8ebf7100e51de4ae8f5e363a0de8",
    "references/s32/rtl/s32_pkg.sv": "40f22fd3644afa41e66be3ea6a1b8ddca409c8a69ecd08676dd92f74acfd6122",
    "references/s32/rtl/video/s32_big_dpram.sv": "e04e45693f8e91b932674dc7e94b9c9857194d37922d375f5c9e3968d00ed220",
    "references/s32/rtl/video/s32_lightgun_overlay.sv": "094da77175d3147cfb18d4c01ba2df01354456059af572f76c12052aa8d7692d",
@@ -1183,8 +1184,8 @@
    "tracked_clean": true
   },
   "upstream_s32": {
-   "commit": "accd644d139eb74110668b004abe2b48d8e4b07c",
-   "pin": "accd644d139eb74110668b004abe2b48d8e4b07c",
+   "commit": "b90ce892041a0ae80855476bf38a024de6ebc64d",
+   "pin": "b90ce892041a0ae80855476bf38a024de6ebc64d",
    "tracked_clean": true
   }
  },
@@ -1250,12 +1251,12 @@
    "git_objects.tools/d2_gate.py",
    "git_objects.tools/pll_gate.py"
   ],
-  "repo_commit": "43ab353c6ea3bab3ebb80d93d4ab5f31c52355d0"
+  "repo_commit": "9cd0d158c72b4c2df58d272ebedf361c0de95328"
  },
  "source_run": {
   "config": "rel",
   "kind": "self",
-  "repo_commit": "43ab353c6ea3bab3ebb80d93d4ab5f31c52355d0",
+  "repo_commit": "9cd0d158c72b4c2df58d272ebedf361c0de95328",
   "seed": 2
  },
  "source_sha256_lines": [

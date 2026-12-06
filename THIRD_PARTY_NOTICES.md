@@ -7,19 +7,21 @@ No ROM or BIOS images are included. Users make the ROM images from their own MAM
 `tools/build_roms.py`. That tool contains only layouts, CRC32 values and SHA-256 hashes, no ROM data.
 
 Game-derived values (not ROM images): `experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`, compiled into `bitstream.rbf_r`, holds
-the 66 bytes that Golden Axe's sound / protection microcontroller leaves in the shared RAM (a 16-byte stage-start table, the 48-byte
-handshake text and 2 bytes), taken from a MAME dump; the core answers the main CPU with them in place of that microcontroller. Its
-simulation original is `experiments/WC-sim/rtl/wc_v25_stub.sv`. The ROM checksums in the build tools and configuration files only verify the user's own files. The upstream
-snapshot keeps three small test items of its own (SegaSonic stage order, a Golden Axe V25 trace, a 4-byte MRA patch); none is
-compiled.
+18 numeric bytes that Golden Axe's sound / protection microcontroller leaves in the shared RAM (a 16-byte stage-start table and 2
+bytes), taken from a MAME dump; the core answers the main CPU with them in place of that microcontroller. The microcontroller's
+48-byte handshake text is not included: from v0.3.0 the core reads it at load time from your own main ROM image
+(`experiments/U1-universal/rtl/u1_v25_text.sv`). The ROM checksums in the build tools and configuration files only verify the user's
+own files. The upstream snapshot keeps three small test items of its own (SegaSonic stage order, a Golden Axe V25 trace with its
+handshake text redacted, a 4-byte MRA patch); none is compiled.
 
-## Upstream System 32 core (`references/s32`, git submodule, unmodified)
+## Upstream System 32 core (`references/s32`, git submodule, modified)
 
 | | |
 | --- | --- |
 | Project | Sega System 32 MiSTer core by **Meathax** (originally `github.com/meathax/s32`; unavailable since about 2026-11-05) |
 | Pinned upstream commit | `accd644d139eb74110668b004abe2b48d8e4b07c` (author meathax, 2026-10-16) |
 | Snapshot | branch `upstream/s32-accd644` of this repository, commit `2b9c265d6278440fcbefe107773d1dd62b257791`: one commit whose tree is the tree of `accd644` (git tree `1f410d4ad0418c15c450e127df60e06bcb25ae1e`) with exactly one file removed: `verif/modelsim_romboot/dump80.png`, a simulation screenshot of game graphics that nothing builds or reads. Every other upstream file, including every copyright and licence notice, is byte-for-byte unchanged and nothing is added (snapshot tree `d06cd5281ce6fc956c000136f209df99e3123348`). It keeps the upstream author and date. The upstream history is not included |
+| Modification (v0.3.0, O5) | commit `e967d72d408d3ac4ec1b1343ed6bd116337bc671` (tree `d567ec30adab329240fae176859d6b801b8d3225`), a child of `2b9c265d` on the same branch: five files change so that the source no longer quotes the V25 handshake texts (the HLE fallback's `wake_ga2` / `wake_arf` tables become placeholders, two benches and one trace follow). Each modified file carries a dated notice naming its `accd644` blob; every other file is unchanged. Record, with each file's original and modified blob: `references-patches/s32/README.md`. `2b9c265d` stays the source of v0.1.0 and v0.2.0 |
 | Licence | GNU GPL v3 (`references/s32/LICENSE`) |
 
 The upstream README's License and Credits sections apply in full. The upstream files this core's build compiles are:

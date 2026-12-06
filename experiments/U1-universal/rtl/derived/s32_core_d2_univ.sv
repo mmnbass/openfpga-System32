@@ -87,6 +87,9 @@ module s32_core #(
 
     input  board_desc_t board,
     input             cfg_sprite_over_nbg0,   // DM: Pocket configuration video option
+    output     [11:1] v25_text_a,     // O2-min: V25 DPRAM word address (to the top's u1_v25_text)
+    input       [7:0] v25_text_b,     // O2-min: handshake-text byte for that address
+    input             v25_text_ok,    // O2-min: the capture is valid (0: the stub answers 00)
     input             hs_req, hs_we,          // HS: score-block engine (u1_hiscore), work-RAM second-port client
     input      [15:0] hs_addr, hs_wdata,
     output     [15:0] hs_q,
@@ -1694,7 +1697,9 @@ end
 // WC-SIM VARIANT: V25 handshake window 0xA00100-0xA0015E answered by the trace-derived stub (wc_v25_stub), reads only
 wire        v25_stub_sel = m_req && !m_we && sel_v25 && cfg_has_v25;   // U1: only on a board with a V25 (else open bus FFFF, as MAME)
 wire [15:0] v25_stub_q;
-wc_v25_stub v25_stub (.clk(clk_sys), .sel(v25_stub_sel), .we(1'b0), .addr(A[11:1]), .rdata(v25_stub_q));
+wc_v25_stub v25_stub (.clk(clk_sys), .sel(v25_stub_sel), .we(1'b0), .addr(A[11:1]), .text_b(v25_text_b), .text_ok(v25_text_ok),
+                      .rdata(v25_stub_q));   // O2-min: text from the top's capture
+assign v25_text_a = A[11:1];   // O2-min: the word address the top's capture decodes (combinational, as the stub's case ROM was)
 // ---------------------------------------------------------------------------
 reg [15:0] rmux;
 assign m_rdata = rmux;
