@@ -29,7 +29,9 @@ You choose the game at launch with its Game file, named by its full title and ve
 
 ## Installing
 
-1. **Copy the core.** Unzip `mmnbass.System32_0.3.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
+1. **Install the core.** **With pupdate or Pocket Sync:** install or update Sega System 32 (`mmnbass.System32`) from the
+   openFPGA Library like any other core, then continue with step 2. **By hand:** unzip `mmnbass.System32_0.3.0.zip`, then copy
+   the folders inside it (`Cores`, `Platforms`, `Assets`)
    onto the root of the SD card, **merging** them with the folders already there. Never replace the existing `Cores`,
    `Platforms` or `Assets` folders: that deletes your other cores and their files. On macOS, hold Option while you drag the
    folders onto the card and choose **Merge** (never **Replace**). On Windows and Linux, the file manager merges folders when
@@ -56,6 +58,10 @@ You choose the game at launch with its Game file, named by its full title and ve
    2. Install the plugin:
       - **pupdate:** open **Plugins**, choose **Install from GitHub...** and enter `mmnbass/pocket-plugin-System32`.
       - **Pocket Sync:** open **Plugins**, choose **Add Plugin** and enter `https://github.com/mmnbass/pocket-plugin-System32`.
+
+      Already have the plugin from v0.2.0? Update it to v0.3.0 instead (it installs from the plugin's latest release): in
+      pupdate, **Plugins** > **Check for plugin updates**; in Pocket Sync, from its **Plugins** page. Images it has already
+      verified are left as they are, so nothing is rebuilt.
    3. Run **Sega System 32 ROMs** (plugin v0.3.0 or newer for Alien3). It writes the ROM images into `Assets/segas32/common/`
       and reports each game as written and verified, already installed and verified, or not built (with the missing parts
       listed). It writes only the ROM images and the Alien3 factory EEPROM files: the configuration files come from the core
@@ -69,19 +75,23 @@ You choose the game at launch with its Game file, named by its full title and ve
       regional set, its parent's zip).
    3. Open a terminal in that folder. On macOS, open Terminal, type `cd ` (with a space), drag the folder onto the window
       and press Return. On Windows, click the File Explorer address bar, type `cmd` and press Enter. On Linux, open a
-      terminal in the folder. Then run, listing the zips you have:
+      terminal in the folder. Then run, listing the zips you have. For example, for Golden Axe (US), Spider-Man (World),
+      SegaSonic (Rev C) and Alien3 (World and US; `alien3u.zip` is a split set, so `alien3.zip` is listed too):
 
       macOS / Linux:
 
       ```
-      python3 build_roms.py --out roms ga2u.zip spidman.zip sonic.zip
+      python3 build_roms.py --out roms ga2u.zip spidman.zip sonic.zip alien3.zip alien3u.zip
       ```
 
       Windows:
 
       ```
-      py build_roms.py --out roms ga2u.zip spidman.zip sonic.zip
+      py build_roms.py --out roms ga2u.zip spidman.zip sonic.zip alien3.zip alien3u.zip
       ```
+
+      For Alien3 only: `python3 build_roms.py --out roms alien3.zip alien3u.zip alien3j.zip` (Windows: `py` instead of
+      `python3`).
 
    4. On the SD card, open **Assets**, then **segas32**, then **common**. Copy the `.bin` files from your `roms` folder (four
       per set, plus `<set>_eeprom.bin` for an Alien3 set) into that **common** folder, alongside `README.txt` and the `_u1cfg.bin` files. Not into `segas32` itself: the
@@ -108,8 +118,8 @@ same core, same Library entry. The eight v0.2.0 Game files are replaced by new o
 their build of the core explicitly); their ROM image names, configuration files and save names are unchanged, so nothing needs
 to be renamed, deleted or rebuilt, and each game's settings and high scores are kept. The new core menu
 items (Mouse speed, Controller 1 + mouse) start at their defaults. To add Alien3, make its images with the ROM plugin v0.3.0 (or
-`build_roms.py` from this release).
-<!-- PENDING(smoke test, D3): one sentence on the hardware upgrade test, added only after the public smoke test passes. -->
+`build_roms.py` from this release). The in-place upgrade from v0.2.0 was tested on hardware; existing operator settings and high
+scores were kept.
 
 ### Upgrading from v0.1.0
 
@@ -142,12 +152,16 @@ folders onto the card the same way (replacing individual files is fine), and:
 | L / R | Service / Test, while **Operator buttons** is on in the core menu |
 
 - With the Dock, controllers 1-4 are players 1-4. Handheld play is player 1 only.
-- **Alien3: The Gun** has two players (controllers 1 and 2). A docked analog controller's left stick also aims. A USB mouse on the
-  Dock aims for player 1: left button = trigger, right button = the gun's second button. Connect the mouse to the Dock's
-  rear-left USB port (the tested configuration). **Mouse speed** in the core menu: Slow,
-  Normal (default), Fast or Very fast, kept for the next launch. **Controller 1 + mouse** in the core menu, for a mouse and a
-  controller on the Dock together: Shares P1 (default: both control player 1) or Plays P2 (controller 1 is player 2), kept for the
-  next launch. The sights' alignment is the game's own GUN ADJUSTMENT in its operator menu.
+- **Alien3: The Gun** has two players (controllers 1 and 2). Handheld, the Pocket's own controls are player 1 and the D-pad aims.
+  - **Controllers:** the D-pad aims; a docked analog controller's left stick also aims.
+  - **USB mouse (Dock):** aims for player 1. Left button = trigger, right button = the gun's second button. Connect it to the
+    Dock's rear-left USB port (the tested configuration).
+  - **Mouse speed** (core menu): Slow, Normal (default), Fast or Very fast, kept for the next launch.
+  - **Controller 1 + mouse** (core menu), for a mouse and a controller on the Dock together: Shares P1 (default: both control
+    player 1) or Plays P2 (controller 1 is player 2, the mouse player 1), kept for the next launch.
+  - **Controllers only, no mouse:** leave Controller 1 + mouse on Shares P1. Plays P2 is meant for a mouse and a controller
+    together; with controllers alone, it can move controller 1 to player 2.
+  - The sights' alignment is the game's own GUN ADJUSTMENT in its operator menu.
 - If a Dock input device stops responding, or the mouse sight stays stuck at an edge of the screen, turn the Dock off and on
   again; the game can keep running. In testing this cleared both: once a mouse sight stuck at the left edge, which quitting and
   relaunching the core had not cleared, and once a controller and mouse that both stopped responding while the Pocket's own
@@ -246,10 +260,11 @@ builder), that directory is included complete, research logs included, so it can
 ## Credits and licence
 
 - **Licence:** GPL-3.0-or-later (`LICENSE`).
-- **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned and
-  unmodified, GPL-3.0). It includes s80x86 (GPL-3.0), JT12 and T80.
+- **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned;
+  unmodified except that the V25 handshake texts are removed, `references-patches/s32/README.md`; GPL-3.0). It includes s80x86 (GPL-3.0), JT12 and T80.
 - **Third-party notices:** `THIRD_PARTY_NOTICES.md`.
-- **Thanks:** Special thanks to Jade for helping test multiplayer!
+- **Thanks:** Special thanks to Jade for helping test multiplayer, and to Ethan for providing the Razer DeathAdder V2 mouse used
+  for testing Alien3!
   Thanks also to the MAME project for reference behavior and ROM set definitions.
 - **Platform artwork:** a photograph of a Sega Astro City cabinet by "The real dog god" (Wikimedia Commons, public domain), with
   lettering added. Source and conversion: `experiments/U1-universal/pkg_rel/artwork/SOURCE.md`.
@@ -265,4 +280,4 @@ their respective rights holders.
 - **Trademarks:** Sega, System 32, Astro City, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a
   trademark of its respective owner. Analogue and Analogue Pocket are trademarks of Analogue Enterprises Limited. All trademarks belong to their respective owners and are used here
   only to identify the hardware and games.
-- **No ROMs:** This repository and its releases do not include game ROM images or BIOS files; you make the ROM images from your own MAME ROM sets. Users are responsible for obtaining and using ROM images in accordance with applicable law. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: the 66-byte reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`), ROM checksums used to verify your files and, in the unmodified upstream snapshot, short test vectors and traces. None of them is a ROM image.
+- **No ROMs:** This repository and its releases do not include game ROM images or BIOS files; you make the ROM images from your own MAME ROM sets. Users are responsible for obtaining and using ROM images in accordance with applicable law. For compatibility and testing, the source and the `bitstream.rbf_r` bitstream keep a few small game-derived values: 18 numeric bytes of the reply of Golden Axe's sound / protection microcontroller that the core supplies in its place (`experiments/D2-pocket-top/rtl/derived/wc_v25_stub_hw.sv`; the reply's text is read from your own main ROM image at run time), ROM checksums used to verify your files and, in the upstream snapshot, short test vectors and traces. None of them is a ROM image.
