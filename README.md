@@ -148,6 +148,9 @@ folders onto the card the same way (replacing individual files is fine), and:
   Normal (default), Fast or Very fast, kept for the next launch. **Controller 1 + mouse** in the core menu, for a mouse and a
   controller on the Dock together: Shares P1 (default: both control player 1) or Plays P2 (controller 1 is player 2), kept for the
   next launch. The sights' alignment is the game's own GUN ADJUSTMENT in its operator menu.
+- If a Dock input device stops responding, or the mouse sight stays stuck at an edge of the screen, turn the Dock off and on
+  again; the game can keep running. Quitting and relaunching the core does not clear it. The Pocket's own controls are not
+  affected.
 - A docked keyboard or mouse is not a player: in Golden Axe (US) and Spider-Man (US) it no longer reaches players 3 and 4 (fixed in v0.3.0).
 - The game pauses while the Pocket menu is open.
 - **Operator menu:** core menu > Operator buttons on, then R (Test) on controller 1 opens the game's own test menu, where cabinet
