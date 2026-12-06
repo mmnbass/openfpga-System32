@@ -3,15 +3,16 @@
 """verify_release_inputs.py: show that a Quartus project prepared from this public repository has exactly the build inputs of one of
 the two released v0.3.0 bitstreams, using that build's own configuration reference:
 
-    std (bitstream.rbf_r: Golden Axe, Spider-Man, SegaSonic): CI run 47597179467, seed 1,
-        experiments/D2-pocket-top/reference/d2_rel_std_seed1_config_reference.json
-    a3  (a3.rbf_r: Alien3: The Gun):                         CI run 47396085876, seed 2,
+    std (bitstream.rbf_r: Golden Axe, Spider-Man, SegaSonic): CI run 47616075468, seed 3,
+        experiments/D2-pocket-top/reference/d2_rel_std_seed3_config_reference.json
+    a3  (a3.rbf_r: Alien3: The Gun):                         CI run 47396085876, seed 2; rebuilt from this source tree by
+        CI run 47616104547, seed 2, which produced a byte-identical a3.rbf_r (the reference below is that rebuild's),
         experiments/D2-pocket-top/reference/d2_rel_a3_seed2_config_reference.json
 
     python3 tools/verify_release_inputs.py --profile std|a3 [--project build/D2REL/seed<N>] [--ci-root /home/runner/work/ga2-pocket-research/ga2-pocket-research]
 
 Run it after the build steps in README.md for that profile (gen_d2.py --config rel --rel-profile <profile>, then
-prepare_quartus_d2.py --seed <N> (std 1, a3 2) with experiments/D2-pocket-top/reference/microcode_pin_rel_public.json). It runs
+prepare_quartus_d2.py --seed <N> (std 3, a3 2) with experiments/D2-pocket-top/reference/microcode_pin_rel_public.json). It runs
 tools/d2rbf_identity.py config against the profile's reference (the fitted build's reference, unchanged) and requires:
   - C2 / C3 / C4 identical: the 5 recorded source hashes, the .qsf / .sdc, all 189 source files and 22 project files
     (path-embedding files compared after rebasing this checkout's root onto the CI root), including the three V2 microcode images;
@@ -54,8 +55,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / "experiments/D2-pocket-top/reference"
-PROFILES = {"std": ("d2_rel_std_seed1_config_reference.json", "47597179467", 1),    # bitstream.rbf_r
-            "a3":  ("d2_rel_a3_seed2_config_reference.json",  "47396085876", 2)}    # a3.rbf_r
+PROFILES = {"std": ("d2_rel_std_seed3_config_reference.json", "47616075468", 3),    # bitstream.rbf_r
+            "a3":  ("d2_rel_a3_seed2_config_reference.json",  "47616104547", 2)}    # a3.rbf_r: the byte-identical rebuild of run 47396085876
 SANITIZED = {"results/r4b_identity_2026-11-04.json"}
 SANITIZED_BLOB = "9926f4b65f28e4787828eeaa5067a39fcdc15509"          # its published blob (a local home path replaced by <repo>)
 M1_TREE_PUBLIC = "704ceb5a1cf3e853b6c8d8888d1117628dc6e21c"          # experiments/M1-functional in this repository = the fitted tree 21f9109b with that one blob

@@ -13,7 +13,11 @@ every stream is hashed and looked up:
   dec      decimal byte tokens 0-255 in order of appearance (not part of a longer word)
   chars    quoted single characters in order of appearance: "w" or 'w'
 Zip, tar and gzip members are scanned recursively. A hit names the file (and member), the decoder and the byte offset in that
-stream; it never prints the matched bytes. Exit 0 = CLEAN, 1 = hits, 2 = usage.
+stream; it never prints the matched bytes. Exit 0 = CLEAN, 1 = hits, 2 = usage or refused input.
+Fail-closed (Codex V030-O2-IMPL #6): a missing path, a directory without files, an unreadable file or archive member, or a corrupt
+zip / gzip / tar refuses the audit (exit 2, "REFUSED"), never CLEAN. Every decoder has a positive control (raw, folded, hex tokens,
+hex runs at both alignments, decimal, quoted characters, nested zip / tar.gz / gzip): tools/handshake_audit_controls.py in the
+private research repository, run by its release compliance gate before this audit is trusted.
 
 Usage: handshake_audit.py <path> [<path> ...]      (directories recursively; .git directories skipped)
        handshake_audit.py --selftest-digests       prints the digest counts (no scanning)
@@ -25,6 +29,7 @@ import re
 import sys
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path
 
 GA2_W16 = frozenset("""
@@ -71,7 +76,7 @@ b2fe2dfa98f22635bf63776190582ac55295a7f811726cf5d7df5885a328af9c
 """.split())
 DIGESTS = {16: GA2_W16 | GA2_W16_FOLD, 13: ARF_W13}
 
-HEX_TOK = re.compile(rb"(?<![0-9A-Za-z_])(?:0x|8'h|\\x)?([0-9A-Fa-f]{2})(?![0-9A-Za-z_])")
+HEX_TOK = re.compile(rb"(?:\\x|(?<![0-9A-Za-z_])(?:0x|8'h)?)([0-9A-Fa-f]{2})(?![0-9A-Za-z_])")   # \x escapes may abut
 HEX_RUN = re.compile(rb"[0-9A-Fa-f]{26,}")
 DEC_TOK = re.compile(rb"(?<![0-9A-Za-z_.])(\d{1,3})(?![0-9A-Za-z_.])")
 CHR_TOK = re.compile(rb"([\"'])([\x20-\x7e])\1")
@@ -102,27 +107,37 @@ def hits_in(data):
     return out
 
 
+class Refused(Exception):
+    pass
+
+
 def scan_bytes(label, data, report):
     if data[:4] == b"PK\x03\x04":
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            for n in z.namelist():
-                if not n.endswith("/"):
-                    scan_bytes(f"{label}!{n}", z.read(n), report)
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for n in z.namelist():
+                    if not n.endswith("/"):
+                        scan_bytes(f"{label}!{n}", z.read(n), report)
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, EOFError, ValueError, zlib.error) as e:
+            raise Refused(f"corrupt zip {label}: {type(e).__name__}")
         return
     if data[:2] == b"\x1f\x8b":
         try:
             raw = gzip.decompress(data)
-        except OSError:
-            raw = None
-        if raw is not None:
-            try:
-                with tarfile.open(fileobj=io.BytesIO(raw)) as t:
-                    for m in t.getmembers():
-                        if m.isfile():
-                            scan_bytes(f"{label}!{m.name}", t.extractfile(m).read(), report)
-                return
-            except tarfile.ReadError:
-                scan_bytes(f"{label}!gunzip", raw, report); return
+        except (OSError, EOFError, zlib.error) as e:
+            raise Refused(f"corrupt gzip {label}: {type(e).__name__}")
+        try:
+            t = tarfile.open(fileobj=io.BytesIO(raw))
+        except tarfile.ReadError:
+            scan_bytes(f"{label}!gunzip", raw, report); return
+        try:
+            with t:
+                for m in t.getmembers():
+                    if m.isfile():
+                        scan_bytes(f"{label}!{m.name}", t.extractfile(m).read(), report)
+        except (tarfile.TarError, OSError, EOFError, zlib.error) as e:
+            raise Refused(f"corrupt tar {label}: {type(e).__name__}")
+        return
     for name, off in hits_in(data):
         report.append(f"HIT {label} [{name} @ {off}]")
 
@@ -134,12 +149,27 @@ def main(args):
     if not args:
         print(__doc__); return 2
     report, n = [], 0
-    for a in args:
-        p = Path(a)
-        files = [p] if p.is_file() else [f for f in sorted(p.rglob("*")) if f.is_file() and ".git" not in f.relative_to(p).parts]
-        for f in files:
-            n += 1
-            scan_bytes(str(f), f.read_bytes(), report)
+    try:
+        for a in args:
+            p = Path(a)
+            if p.is_file():
+                files = [p]
+            elif p.is_dir():
+                files = [f for f in sorted(p.rglob("*")) if f.is_file() and ".git" not in f.relative_to(p).parts]
+                if not files:
+                    raise Refused(f"directory without files: {a}")
+            else:
+                raise Refused(f"missing input: {a}")
+            for f in files:
+                n += 1
+                try:
+                    data = f.read_bytes()
+                except OSError as e:
+                    raise Refused(f"unreadable {f}: {type(e).__name__}")
+                scan_bytes(str(f), data, report)
+    except Refused as e:
+        print(f"handshake audit: REFUSED ({e})")
+        return 2
     for r in report:
         print(r)
     print(f"handshake audit: {n} files, {len(report)} hits: {'CLEAN' if not report else 'FOUND'}")

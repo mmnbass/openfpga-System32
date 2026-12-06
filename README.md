@@ -149,8 +149,9 @@ folders onto the card the same way (replacing individual files is fine), and:
   controller on the Dock together: Shares P1 (default: both control player 1) or Plays P2 (controller 1 is player 2), kept for the
   next launch. The sights' alignment is the game's own GUN ADJUSTMENT in its operator menu.
 - If a Dock input device stops responding, or the mouse sight stays stuck at an edge of the screen, turn the Dock off and on
-  again; the game can keep running. Quitting and relaunching the core does not clear it. The Pocket's own controls are not
-  affected.
+  again; the game can keep running. In testing this cleared both: once a mouse sight stuck at the left edge, which quitting and
+  relaunching the core had not cleared, and once a controller and mouse that both stopped responding while the Pocket's own
+  controls (undocked) still worked.
 - A docked keyboard or mouse is not a player: in Golden Axe (US) and Spider-Man (US) it no longer reaches players 3 and 4 (fixed in v0.3.0).
 - The game pauses while the Pocket menu is open.
 - **Operator menu:** core menu > Operator buttons on, then R (Test) on controller 1 opens the game's own test menu, where cabinet
@@ -171,8 +172,8 @@ game starts:
 
 | Bitstream | Games | Build profile | CI run, seed |
 | --- | --- | --- | --- |
-| `bitstream.rbf_r` | Golden Axe, Spider-Man, SegaSonic the Hedgehog | `std` | 47597179467, seed 1 |
-| `a3.rbf_r` | Alien3: The Gun | `a3` | 47396085876, seed 2 |
+| `bitstream.rbf_r` | Golden Axe, Spider-Man, SegaSonic the Hedgehog | `std` | 47616075468, seed 3 |
+| `a3.rbf_r` | Alien3: The Gun | `a3` | 47396085876, seed 2 (rebuilt byte-identical from this source: 47616104547) |
 
 Both were built by the project's CI with Intel Quartus Prime Lite 25.1std.0 (build 1129) in the `ghcr.io/nikleberg/quartus`
 image and its Cyclone V device image, pinned by digest in `experiments/V2-datapath-floor/toolchain.json` (key `pocket`). A build profile changes only the top-level file
@@ -196,7 +197,7 @@ git clone --recursive https://github.com/mmnbass/openfpga-System32
 cd openfpga-System32
 git clone https://github.com/open-fpga/core-template build/D2REL/template && git -C build/D2REL/template checkout da3a021b1eaf742604d86d8dc9b33a6666263e6a
 T=$PWD/build/D2REL/template/src/fpga
-P=std; S=1   # or P=a3; S=2 (each bitstream's fitted seed); build one profile per checkout (both use build/D2REL)
+P=std; S=3   # or P=a3; S=2 (each bitstream's fitted seed); build one profile per checkout (both use build/D2REL)
 python3 experiments/D2-pocket-top/gen_d2.py build/D2REL/gen --template "$T" --config rel --rel-profile $P
 python3 experiments/D2-pocket-top/pocket/prepare_quartus_d2.py build/D2REL/gen build/D2REL/seed$S --template "$T" --seed $S \
         --microcode-pin experiments/D2-pocket-top/reference/microcode_pin_rel_public.json
@@ -205,7 +206,7 @@ python3 tools/verify_release_inputs.py --profile $P      # prints RELEASE INPUTS
 ```
 
 `tools/verify_release_inputs.py` compares the prepared project with that bitstream's own configuration reference
-(`experiments/D2-pocket-top/reference/d2_rel_std_seed1_config_reference.json` or `d2_rel_a3_seed2_config_reference.json`):
+(`experiments/D2-pocket-top/reference/d2_rel_std_seed3_config_reference.json` or `d2_rel_a3_seed2_config_reference.json`):
 
 - **Identical:** all 189 source files, the 22 project files (including the two APF overlay files) and the three microcode images.
 - **Accepted differences:** only the documented ones, each checked by the script:
@@ -225,7 +226,7 @@ python3 tools/verify_release_inputs.py --profile $P      # prints RELEASE INPUTS
 To package the two fitted bitstreams: `experiments/U1-universal/pkg_rel/package_rel.sh <std ga2_d2.rbf> <outdir> <a3 ga2_d2.rbf>`
 (it validates the package with `experiments/U1-universal/pkg_rel/validate_pkg.py`). The release's own bitstreams carry the CI's
 provenance record (`<rbf>.provenance.json`), which the script checks; for bitstreams you fitted yourself, run it with
-`PKG_LOCAL_FITS=1` (std first, a3 third). The released fits' SHA-256: std `205335e0cfa2c86729ff4e76ce19a142bd354b57a94c83bc3aec93197ab2b2f7`,
+`PKG_LOCAL_FITS=1` (std first, a3 third). The released fits' SHA-256: std `cd6a124d17ca7f4cbbc18697ac39e022d694ab21f8622bdf3186e9b1743a68fb`,
 a3 `27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de`; `validate_pkg.py <stage> --rbf <std> --rbf-a3 <a3> --release-fits`
 requires exactly these.
 

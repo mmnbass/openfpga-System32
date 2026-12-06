@@ -59,8 +59,8 @@ RTL = U1 / "rtl" / "derived" / "d2_core_top_rel.sv"
 if os.environ.get("PKG_RTL"):   # PROF (prof/a3-spec): the profile top the package's bitstream is fitted from (package_a3.sh: the a3 top)
     RTL = Path(os.environ["PKG_RTL"]) if os.path.isabs(os.environ["PKG_RTL"]) else ROOT / os.environ["PKG_RTL"]
 RTL_STD = U1 / "rtl" / "derived" / "d2_core_top_std.sv"
-RELEASE_FITS = {"std": "205335e0cfa2c86729ff4e76ce19a142bd354b57a94c83bc3aec93197ab2b2f7",   # v0.3.0: fit run 47597179467 seed 1 (bitstream.rbf_r)
-                "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r)
+RELEASE_FITS = {"std": "cd6a124d17ca7f4cbbc18697ac39e022d694ab21f8622bdf3186e9b1743a68fb",   # v0.3.0: fit run 47616075468 seed 3 (bitstream.rbf_r)
+                "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r; rebuilt byte-identical by run 47616104547)
 RELEASE_FITS_REQUIRED = "--release-fits" in sys.argv   # DUAL: the std bitstream's profile top
 def _tpl_mapping():   # DUAL from the committed templates (never from the package under test, never from the environment; Codex V030-PUB r1 #7)
     t = Path(os.environ.get("PKG_TEMPLATES", Path(__file__).resolve().parent)) / "Cores" / os.environ.get("PKG_CORE", "mmnbass.System32") / "core.json"
