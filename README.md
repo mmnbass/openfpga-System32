@@ -29,9 +29,12 @@ You choose the game at launch with its Game file, named by its full title and ve
 
 ## Installing
 
-1. **Install the core.** **With pupdate or Pocket Sync:** install or update Sega System 32 (`mmnbass.System32`) from the
-   openFPGA Library like any other core, then continue with step 2. **By hand:** unzip `mmnbass.System32_0.3.0.zip`, then copy
-   the folders inside it (`Cores`, `Platforms`, `Assets`)
+1. **Install the core.**
+  
+   **With pupdate or Pocket Sync:** install or update Sega System 32 (`mmnbass.System32`) from the
+   openFPGA Library like any other core, then continue with step 2.
+
+   **By hand:** unzip `mmnbass.System32_0.3.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
    onto the root of the SD card, **merging** them with the folders already there. Never replace the existing `Cores`,
    `Platforms` or `Assets` folders: that deletes your other cores and their files. On macOS, hold Option while you drag the
    folders onto the card and choose **Merge** (never **Replace**). On Windows and Linux, the file manager merges folders when
@@ -109,7 +112,7 @@ You choose the game at launch with its Game file, named by its full title and ve
    replaced. Without it, a new installation starts like a board with an erased EEPROM: the sights are unusable until you run
    GUN ADJUSTMENT in the game's operator menu.
 
-3. **Play.** On the Pocket, open **Sega System 32** and pick a Game file. To change game, load another Game file from the core menu.
+5. **Play.** On the Pocket, open **Sega System 32** and pick a Game file. To change game, load another Game file from the core menu.
 
 ### Upgrading from v0.2.0
 
