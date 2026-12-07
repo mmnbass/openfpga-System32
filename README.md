@@ -268,7 +268,7 @@ This core is free and open source, and always will be. If you enjoy it and would
 
 ## Credits and license
 
-- **Licence:** GPL-3.0-or-later (`LICENSE`).
+- **License:** GPL-3.0-or-later (`LICENSE`).
 - **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned;
   unmodified except that the V25 handshake texts are removed, `references-patches/s32/README.md`; GPL-3.0). It includes s80x86 (GPL-3.0), JT12 and T80.
 - **Third-party notices:** `THIRD_PARTY_NOTICES.md`.
