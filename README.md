@@ -266,7 +266,7 @@ builder), that directory is included complete, research logs included, so it can
 
 This core is free and open source, and always will be. If you enjoy it and would like to support its development, you can do so on [Ko-fi](https://ko-fi.com/mmnbass). Donations are entirely optional; bug reports and hardware test results are just as welcome.
 
-## Credits and licence
+## Credits and license
 
 - **Licence:** GPL-3.0-or-later (`LICENSE`).
 - **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned;
