@@ -424,7 +424,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                  "t80s_ghdl.v", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv")
         if rel:
             want1 = want1 + ("U1-universal/rtl/u1_board_cfg.sv", "U1-universal/rtl/u1_wram_pr.sv", "U1-universal/rtl/u1_hiscore.sv", "U1-universal/rtl/u1_video.sv", "U1-universal/rtl/u1_save_rd.sv", "SM1-spidman/rtl/sm_eep_bridge_rd.sv", "references/s32/rtl/io/s32_io.sv",   # SN: + u1_wram_pr
-                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G
+                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "U1-universal/rtl/u1_analog.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G; SNA: u1_analog
             want0 = want0 + ("D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv",
                              "U1-universal/rtl/derived/d2_core_top_univ.sv", "SM1-spidman/rtl/derived/d2_core_top_spid.sv",
                              "WC-sim/rtl/sim_variants/s32_io_eep_mame.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv")   # A3-SR: never the ungated engine

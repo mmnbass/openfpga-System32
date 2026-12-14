@@ -59,8 +59,8 @@ RTL = U1 / "rtl" / "derived" / "d2_core_top_rel.sv"
 if os.environ.get("PKG_RTL"):   # PROF (prof/a3-spec): the profile top the package's bitstream is fitted from (package_a3.sh: the a3 top)
     RTL = Path(os.environ["PKG_RTL"]) if os.path.isabs(os.environ["PKG_RTL"]) else ROOT / os.environ["PKG_RTL"]
 RTL_STD = U1 / "rtl" / "derived" / "d2_core_top_std.sv"
-RELEASE_FITS = {"std": "cd6a124d17ca7f4cbbc18697ac39e022d694ab21f8622bdf3186e9b1743a68fb",   # v0.3.0: fit run 47616075468 seed 3 (bitstream.rbf_r)
-                "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r; rebuilt byte-identical by run 47616104547)
+RELEASE_FITS = {"std": "76c5bb73002669e1e6d8cb15588df4fc0df5fa8e48a8b1b540327b0642106fa3",   # v0.3.1: fit run 49198660564 seed 3 (bitstream.rbf_r)
+                "a3": "27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de"}    # unchanged since v0.3.0: fit run 47396085876 seed 2 (a3.rbf_r; rebuilt byte-identical by run 47616104547)
 RELEASE_FITS_REQUIRED = "--release-fits" in sys.argv   # DUAL: the std bitstream's profile top
 def _tpl_mapping():   # DUAL from the committed templates (never from the package under test, never from the environment; Codex V030-PUB r1 #7)
     t = Path(os.environ.get("PKG_TEMPLATES", Path(__file__).resolve().parent)) / "Cores" / os.environ.get("PKG_CORE", "mmnbass.System32") / "core.json"
@@ -78,7 +78,7 @@ if os.environ.get("PKG_BITSTREAMS") and not os.environ.get("PKG_RTL"):
     RTL = U1 / "rtl" / "derived" / "d2_core_top_a3.sv"   # DUAL: the shared interact menu follows the a3 top (R9)
 VIDEO_RTL = ROOT / "experiments" / "P1-pocket-top" / "rtl" / "ga2_video.sv"
 CORE_DIR, PLATFORM = os.environ.get("PKG_CORE", "mmnbass.System32"), os.environ.get("PKG_PLATFORM", "segas32")   # SN: overridable (package_sn.sh)
-VERSION = os.environ.get("PKG_VERSION", "0.3.0")   # v0.3.0 (Alien3; v0.2.0 2026-11-24, v0.1.0 = the first public release); SN / A3: overridable
+VERSION = os.environ.get("PKG_VERSION", "0.3.1")   # v0.3.1 (SegaSonic sticks + mouse); v0.3.0 (Alien3; v0.2.0 2026-11-24, v0.1.0 = the first public release); SN / A3: overridable
 GAME_TITLES = ("Golden Axe: The Revenge of Death Adder", "Spider-Man: The Videogame", "SegaSonic The Hedgehog")
 INST = f"Assets/{PLATFORM}/{CORE_DIR}"
 COMMON = f"Assets/{PLATFORM}/common"

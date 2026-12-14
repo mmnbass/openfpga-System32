@@ -14,7 +14,7 @@ An openFPGA core for the Analogue Pocket that runs the following Sega System 32 
 You choose the game at launch with its Game file, named by its full title and version, for example
 `Golden Axe - The Revenge of Death Adder (US, Rev A).json`.
 
-**Current release: v0.3.0.**
+**Current release: v0.3.1.**
 
 ## Status
 
@@ -22,7 +22,10 @@ You choose the game at launch with its Game file, named by its full title and ve
   with the Dock). Two-player play is verified on hardware for Golden Axe, Spider-Man and SegaSonic the Hedgehog (Rev C).
 - **Alien3: The Gun (new in v0.3.0):** all three regional versions have been tested on Analogue Pocket hardware. The core supports
   D-pad, analog controller and Dock USB mouse aiming, including two-player configurations.
-- **Three or four players:** validated in simulation, not yet on hardware. Community testing is welcome.
+- **SegaSonic the Hedgehog on the Dock (new in v0.3.1):** analog sticks and a USB mouse or trackball control the trackball, tested on
+  Analogue Pocket hardware with DualSense controllers and a USB mouse, including three-player play.
+- **Three or four players:** three-player SegaSonic the Hedgehog has been played on hardware (v0.3.1); other three- and
+  four-player set-ups are validated in simulation, not yet on hardware. Community testing is welcome.
 - **Operator settings:** each game's own operator (test) menu is reachable from the core menu, so cabinet size and coin chutes
   (common or individual) can be set as on the original board; the core follows them. Every set starts with its own factory settings.
 - **High scores:** kept between sessions in Spider-Man, SegaSonic the Hedgehog (Rev C) and Alien3: The Gun (its TOP 15 ranking).
@@ -36,7 +39,7 @@ You choose the game at launch with its Game file, named by its full title and ve
    **With pupdate or Pocket Sync:** install or update Sega System 32 (`mmnbass.System32`) from the
    openFPGA Library like any other core, then continue with step 2.
 
-   **By hand:** unzip `mmnbass.System32_0.3.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
+   **By hand:** unzip `mmnbass.System32_0.3.1.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
    onto the root of the SD card, **merging** them with the folders already there. Never replace the existing `Cores`,
    `Platforms` or `Assets` folders: that deletes your other cores and their files. On macOS, hold Option while you drag the
    folders onto the card and choose **Merge** (never **Replace**). On Windows and Linux, the file manager merges folders when
@@ -116,6 +119,12 @@ You choose the game at launch with its Game file, named by its full title and ve
 
 5. **Play.** On the Pocket, open **Sega System 32** and pick a Game file. To change game, load another Game file from the core menu.
 
+### Upgrading from v0.3.0
+
+Merge the new zip's folders onto the card the same way (replacing individual files is fine). v0.3.1 replaces v0.3.0 in place: same
+core, same Library entry, same Game files, ROM images and saves. Your settings, high scores and core menu settings are kept, and
+the ROM plugin needs no update. Tested on hardware: an in-place upgrade from v0.3.0 kept the saves and settings.
+
 ### Upgrading from v0.2.0
 
 Merge the new zip's folders onto the card the same way (replacing individual files is fine). v0.3.0 replaces v0.2.0 in place:
@@ -157,6 +166,16 @@ folders onto the card the same way (replacing individual files is fine), and:
 | L / R | Service / Test, while **Operator buttons** is on in the core menu |
 
 - With the Dock, controllers 1-4 are players 1-4. Handheld play is player 1 only.
+- **SegaSonic the Hedgehog** on the Dock (new in v0.3.1):
+  - **Analog stick:** a controller's left stick rolls its own player's trackball (controllers 1-3 are players 1-3). A small push
+    rolls slowly and a full push fast, in any direction; the D-pad takes over while it is pressed.
+  - **USB mouse or trackball (Dock):** rolls player 1's trackball, so the game can be played with the mouse alone. Left button =
+    the game's button, right button = start / join (player 1), middle button = insert coin (player 1).
+  - **Mouse speed** (core menu): Slow, Normal (default: one to one), Fast or Very fast. It is one setting shared with Alien3.
+    Change it while the mouse is stationary: a change while the mouse is moving may briefly interrupt movement.
+  - **Set-up:** connect the controllers and the mouse you want before launching the core; the Dock decides which controller is
+    which player. After changing them, return to the Pocket menu and launch the core again. The mouse was tested in the Dock's
+    rear-left USB port.
 - **Alien3: The Gun** has two players (controllers 1 and 2). Handheld, the Pocket's own controls are player 1 and the D-pad aims.
   - **Controllers:** the D-pad aims; a docked analog controller's left stick also aims.
   - **USB mouse (Dock):** aims for player 1. Left button = trigger, right button = the gun's second button. Connect it to the
@@ -186,13 +205,13 @@ folders onto the card the same way (replacing individual files is fine), and:
 
 ## Building from source
 
-The core has two FPGA bitstreams, built from the same source tree; each Game file selects its own, and the Pocket loads it when the
-game starts:
+The core has two FPGA bitstreams; each Game file selects its own, and the Pocket loads it when the game starts. In v0.3.1 only
+`bitstream.rbf_r` changed: `a3.rbf_r` is v0.3.0's, byte for byte, and its corresponding source is the v0.3.0 tree (tag `v0.3.0`):
 
 | Bitstream | Games | Build profile | CI run, seed |
 | --- | --- | --- | --- |
-| `bitstream.rbf_r` | Golden Axe, Spider-Man, SegaSonic the Hedgehog | `std` | 47616075468, seed 3 |
-| `a3.rbf_r` | Alien3: The Gun | `a3` | 47396085876, seed 2 (rebuilt byte-identical from this source: 47616104547) |
+| `bitstream.rbf_r` | Golden Axe, Spider-Man, SegaSonic the Hedgehog | `std` | 49198660564, seed 3 (this tree) |
+| `a3.rbf_r` | Alien3: The Gun | `a3` | 47396085876, seed 2, unchanged since v0.3.0 (build and verify it from tag `v0.3.0`) |
 
 Both were built by the project's CI with Intel Quartus Prime Lite 25.1std.0 (build 1129) in the `ghcr.io/nikleberg/quartus`
 image and its Cyclone V device image, pinned by digest in `experiments/V2-datapath-floor/toolchain.json` (key `pocket`). A build profile changes only the top-level file
@@ -216,7 +235,7 @@ git clone --recursive https://github.com/mmnbass/openfpga-System32
 cd openfpga-System32
 git clone https://github.com/open-fpga/core-template build/D2REL/template && git -C build/D2REL/template checkout da3a021b1eaf742604d86d8dc9b33a6666263e6a
 T=$PWD/build/D2REL/template/src/fpga
-P=std; S=3   # or P=a3; S=2 (each bitstream's fitted seed); build one profile per checkout (both use build/D2REL)
+P=std; S=3   # a3.rbf_r: check out tag v0.3.0 and follow that README with P=a3; S=2
 python3 experiments/D2-pocket-top/gen_d2.py build/D2REL/gen --template "$T" --config rel --rel-profile $P
 python3 experiments/D2-pocket-top/pocket/prepare_quartus_d2.py build/D2REL/gen build/D2REL/seed$S --template "$T" --seed $S \
         --microcode-pin experiments/D2-pocket-top/reference/microcode_pin_rel_public.json
@@ -225,14 +244,16 @@ python3 tools/verify_release_inputs.py --profile $P      # prints RELEASE INPUTS
 ```
 
 `tools/verify_release_inputs.py` compares the prepared project with that bitstream's own configuration reference
-(`experiments/D2-pocket-top/reference/d2_rel_std_seed3_config_reference.json` or `d2_rel_a3_seed2_config_reference.json`):
+(`experiments/D2-pocket-top/reference/d2_rel_std_seed3_config_reference.json`):
 
-- **Identical:** all 189 source files, the 22 project files (including the two APF overlay files) and the three microcode images.
+- **Identical:** all 190 source files, the 22 project files (including the two APF overlay files) and the three microcode images.
 - **Accepted differences:** only the documented ones, each checked by the script:
   - the public pin's name and hash (two checks);
   - one research log under `experiments/M1-functional/results/` with a local path removed;
   - `experiments/WC-sim/rtl` lacks one research simulation stub (`wc_v25_stub.sv`) that the release build does not read; the
     script checks the rest of that tree against `experiments/D2-pocket-top/reference/fitted_wc_sim_rtl_tree.txt`;
+  - `experiments/U1-universal/rtl` lacks one private input readout module, used only in separate diagnostic builds and never
+    compiled into a release; the script checks that this tree plus that one file's recorded blob is exactly the fitted tree;
   - `references/s32` is commit `e967d72d`, the single child of the history-free snapshot `2b9c265d` of upstream `accd644`. It
     carries the same v0.3.0 change as the upstream commit the release was built from (`accd644` with the V25 handshake texts
     removed from five files, `references-patches/s32/README.md`), without one diagnostic screenshot
@@ -245,8 +266,8 @@ python3 tools/verify_release_inputs.py --profile $P      # prints RELEASE INPUTS
 To package the two fitted bitstreams: `experiments/U1-universal/pkg_rel/package_rel.sh <std ga2_d2.rbf> <outdir> <a3 ga2_d2.rbf>`
 (it validates the package with `experiments/U1-universal/pkg_rel/validate_pkg.py`). The release's own bitstreams carry the CI's
 provenance record (`<rbf>.provenance.json`), which the script checks; for bitstreams you fitted yourself, run it with
-`PKG_LOCAL_FITS=1` (std first, a3 third). The released fits' SHA-256: std `cd6a124d17ca7f4cbbc18697ac39e022d694ab21f8622bdf3186e9b1743a68fb`,
-a3 `27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de`; `validate_pkg.py <stage> --rbf <std> --rbf-a3 <a3> --release-fits`
+`PKG_LOCAL_FITS=1` (std first, a3 third). The released fits' SHA-256: std `76c5bb73002669e1e6d8cb15588df4fc0df5fa8e48a8b1b540327b0642106fa3` (v0.3.1),
+a3 `27f2eebcb0eaae85fb200735edd5184686694a3f2684754d872b6658e3edf5de` (v0.3.0, unchanged); `validate_pkg.py <stage> --rbf <std> --rbf-a3 <a3> --release-fits`
 requires exactly these.
 
 Several RTL files under `rtl/derived/` (and `experiments/P1-pocket-top/rtl/sim_variants/s32_core_p1.sv`) are generated from
@@ -272,7 +293,8 @@ This core is free and open source, and always will be. If you enjoy it and would
 - **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned;
   unmodified except that the V25 handshake texts are removed, `references-patches/s32/README.md`; GPL-3.0). It includes s80x86 (GPL-3.0), JT12 and T80.
 - **Third-party notices:** `THIRD_PARTY_NOTICES.md`.
-- **Thanks:** Special thanks to Jade for helping test multiplayer, and to Ethan for providing the Razer DeathAdder V2 mouse used
+- **Thanks:** Special thanks to Jade for helping test multiplayer, to Ana and Dave for helping test three-player SegaSonic the
+  Hedgehog on hardware, and to Ethan for providing the Razer DeathAdder V2 mouse used
   for testing Alien3!
   Thanks also to the MAME project for reference behavior and ROM set definitions.
 - **Platform artwork:** a photograph of a Sega Astro City cabinet by "The real dog god" (Wikimedia Commons, public domain), with

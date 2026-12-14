@@ -9,7 +9,7 @@
  },
  "git_objects": {
   "UPSTREAM.lock": "f57cbadbe81fc1a96630ec7aac6c79b4a34ade2c",
-  "experiments/D2-pocket-top/gen_d2.py": "b3c016eb3fe605d438fa3296d2e982bb0d6eef36",
+  "experiments/D2-pocket-top/gen_d2.py": "ecd6c8ecb1c27b876441e2edf5ec3836e6b4d83e",
   "experiments/D2-pocket-top/make_d2_derived.py": "76d1ce950b56cf817f9086816bb1d4d30108721b",
   "experiments/D2-pocket-top/pll_plan.py": "3c0b3e7538190a31d3747ca3d368bbecbbd1ac8d",
   "experiments/D2-pocket-top/pocket/apf_overlay": "50cd12dee7470511f3ccd6fe658b87de70c237a8",
@@ -30,7 +30,7 @@
   "experiments/SP-sprite-path/rtl": "d1119cf19de850dc32727ab3c769782270fee35c",
   "experiments/U1-universal/games": "3c904dab960060fbfaccdea8bd6260445f3c14f7",
   "experiments/U1-universal/pocket/u1_fit_hold.sdc": "62cbeb95b5faa14fae241ee32527a251f34b2a5c",
-  "experiments/U1-universal/rtl": "ee6427b28ccf7d7c488ed67681fc74f5990c30aa",
+  "experiments/U1-universal/rtl": "532504829ece9bed75afc92d43cad4a26fefd6e0",
   "experiments/V2-datapath-floor/ci_quartus.sh": "7e3bbe891801505e83544d83e71cbb0b5544816a",
   "experiments/V2-datapath-floor/rtl": "93826276fd6850f43fb07932abe98d3dd80e0f68",
   "experiments/V2-datapath-floor/toolchain.json": "4a49d3d1e33821277334acfb82f09686cb780c64",
@@ -896,10 +896,10 @@
   "config": "rel",
   "experiment": "D2",
   "gen_dir_files": {
-   "d2_core.qip": "b79995fef0e5e38cbae772b03b6b58f5424db11e958166651cc3d6522788d40b",
-   "files_synth.f": "f5b179bd056ef6ad3683348088e768a5c21d4423d0c7041b7a54f59dba263542",
+   "d2_core.qip": "4fab2e61aacb84d23e956ec80312eb0c0f2c25d52b782d7d85adbb7edad436ed",
+   "files_synth.f": "a0987664b27c28e182034a2a408474e66867afe5c58d368118c42affb35ffe46",
    "files_synth_vhdl.f": "93f5fdcbef3cb88e744a2ed1e5ea44c028cfbb12fceeb3390b19bc7bd5183728",
-   "sources.json": "4cf778a7d609a0a8b1cf8c22240d03d426f0df0dea060dab1746e0de1d8da9f5"
+   "sources.json": "a45b504a1ac69aa7b9aea111e6fa90a6e01cacca5dacdf85b7810dad0209f364"
   },
   "io_script_sha256": "98fa20a335b108e1857633df3575f86518b4cd560032f8dd53a3f607be16e344",
   "macros": [
@@ -953,8 +953,8 @@
    "apf/mf_ddio_bidir_12.v": "31c8b62114d7bc916104a6199d919d9e2235a164aba518360b339867a08426aa",
    "core/core_constraints.sdc": "a02c35bacd9ca9a109297433c451f34462ed5d886f893f2f15362cdb7ee63474",
    "core_bridge_cmd.v": "e6e0185218b3a63799db0f80085b0f4570c003c5f2197e8c9b8a1b1350f733fe",
-   "d2_core.qip": "adfb11bdd20382ce83af684724173168a7f245653609e7d359d820c808a945dc",
-   "files_synth_resolved.f": "5a4e9a8cb6d2ac15122c8dc2721cfd13d12a896311aeb3483c58186b7539dbe6",
+   "d2_core.qip": "ee8be83fb37b01b5158f92d05be754a3f747989776b5fdf4db2e5bb985b01f2e",
+   "files_synth_resolved.f": "f1788784c78d46d53d80b70b87c2413beec515bbc3bf0efe3bde04d1678009af",
    "ga2_d2.qpf": "de0eb30f9037b03a90174ffccc06290421dea4f9fa659a0c299a0a64cb01586a",
    "ga2_d2.qsf": "fb41242d45e668ad7896676fc6651e8745138304717b1fabbb90cebcfa3ad94d",
    "microcode.bin": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
@@ -1010,11 +1010,12 @@
    "experiments/SP-sprite-path/rtl/derived/sp_sdram.sv": "c2d96fde94463a5061588f621997b16d9481060aacf97831d81fec7ad0dd1468",
    "experiments/SP-sprite-path/rtl/sp_fb_sdram.sv": "a23920192d0f10234adc28eb2feca0f8989a2b34aab0d810b1d98b0a3ed973fb",
    "experiments/SP-sprite-path/rtl/sp_spriteram_win.sv": "2f5e2ab973c293d4a9fb8b655062c8c066ccd25a61e76622c2981b890db724e4",
-   "experiments/U1-universal/rtl/derived/d2_core_top_std.sv": "ee80d95d15ea9a674385715cd1d5d9a55de5aefbb7c91ae0b09ad8266ea76bfb",
+   "experiments/U1-universal/rtl/derived/d2_core_top_std.sv": "c17e08ea189192abe4c3dab3a9de1d6fc0c854bb4d6051c7122bdc72c5087dd4",
    "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv": "a4a229195144fed0b30cfcec9d8dffcabb4dde4c365d10212160b1c6a6744daa",
    "experiments/U1-universal/rtl/derived/s32_sprite_u1.sv": "96e2281290b6b6499ff52f1b7eec5060c3ac3f3b5fa9cefcbccd31bf309b766d",
+   "experiments/U1-universal/rtl/u1_analog.sv": "7637b5dc642a703380b8fb2b0610c9bbd5e54745a20dab6548b95c39f1404fd6",
    "experiments/U1-universal/rtl/u1_board_cfg.sv": "8e4ec01e0fd363fbeb49ab2bdf07c3fad0b8b4510f87bea66098d417ec3649d8",
-   "experiments/U1-universal/rtl/u1_gun.sv": "2ca130175e3577143d3fb35dd5db84526219e1a59b69f4e388ac75c81b91d06d",
+   "experiments/U1-universal/rtl/u1_gun.sv": "d7476606e4585878f4819481843acd6d423f45fdddba16a6a57e2d03bf57a618",
    "experiments/U1-universal/rtl/u1_hiscore.sv": "89f78e702f4bcf2e7cb9240a8408e7df2e2e73ebc188a5bfce7947c21a6800bb",
    "experiments/U1-universal/rtl/u1_save_rd.sv": "f1d944f6e5984975adca1cc4cfa2fc7a0a1a3438432f83b7cd5e2f8bc111b965",
    "experiments/U1-universal/rtl/u1_spr_eng_if.sv": "735e994d3e7ca5b2aaa6d1e962909d2aadad8654e09dcfd7c1beff7b679666bb",
@@ -1251,12 +1252,12 @@
    "git_objects.tools/d2_gate.py",
    "git_objects.tools/pll_gate.py"
   ],
-  "repo_commit": "9ea3b2eb133616caa6358f3fac41a68dfcb85fee"
+  "repo_commit": "405eb4abb22b835db29c7b90ee5b5fbc78c1333b"
  },
  "source_run": {
   "config": "rel",
   "kind": "self",
-  "repo_commit": "9ea3b2eb133616caa6358f3fac41a68dfcb85fee",
+  "repo_commit": "405eb4abb22b835db29c7b90ee5b5fbc78c1333b",
   "seed": 3
  },
  "source_sha256_lines": [

@@ -146,7 +146,7 @@ def main():
     if u1_like:   # U1: Spider-Man's Save-slot read-back and the configuration register file, before the top
         synth[synth.index(topf):synth.index(topf)] = [ROOT / "experiments/SM1-spidman/rtl/sm_eep_bridge_rd.sv", U1 / "rtl/u1_board_cfg.sv",
                                                       U1 / "rtl/u1_wram_pr.sv", U1 / "rtl/u1_hiscore.sv", U1 / "rtl/u1_spr_eng_if.sv",
-                                                      U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
+                                                      U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv", U1 / "rtl/u1_analog.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
                                                       [U1 / "rtl/u1_v25_text.sv"] if a.config == "rel" else []) + (   # O2-min: the std top's handshake-text capture (compiled, unused, in a3)
                                                       [U1 / "rtl/u1_video.sv", U1 / "rtl/u1_save_rd.sv"] if a.config == "rel" else [])   # SN: the work RAM's protection port; SN2: rel's video bridge
     # au: sync_fifo.sv names every dcfifo port; tb/sim_models/dcfifo_au_sim.sv = the P1 model + those ports (logic unchanged)

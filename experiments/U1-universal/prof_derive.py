@@ -123,6 +123,19 @@ V25_CAP = (
     "    .clk(clk_sys), .locked(locked_s), .l_en(l1_en), .l_addr(l1_addr), .l_data(l1_data), .exp_sum0(u1_exp_sum0),\n"
     "    .ra(v25_ta), .text_b(v25_tb), .text_ok(v25_tok));\n")
 
+# PROF std SNA (input/sn-analog, 2026-12-06; docs/sn-analog-input.md): SegaSonic's trackball from Dock analog sticks (slots 1-3 ->
+# players 1-3) and the Dock mouse (player 1), through upstream's s32_trackball_adapter inputs that the release tied to 0. u1_trkin
+# (rtl/u1_analog.sv) passes the stick deflections and u1_gun's mouse reports (u1_gun's decoder alone, ten = the trackball profile;
+# every gun output still needs en = 0 here). Not trackball (Golden Axe, Spider-Man): ten = en = 0, every new value 0, the ports as before.
+SNA_DECL = ("    localparam bit SN_MOUSE = 1'b1;   // PROF std SNA: the Dock mouse as player 1's trackball (0: analog sticks only)\n"
+            "    wire        sn_mtk, sn_mstb; wire signed [8:0] sn_mux, sn_muy, sn_mdx, sn_mdy; wire [2:0] sn_mbq; wire sn_mco;   // PROF std SNA\n"
+            "    wire  [7:0] sn_sx1, sn_sy1, sn_sx2, sn_sy2, sn_sx3, sn_sy3;   // PROF std SNA\n")
+SNA_INST = ("u1_trkin #(.MOUSE(SN_MOUSE)) trkin (.clk(clk_sys), .en(u1_trk), .hold(pause_r),   // PROF std SNA: stick / mouse -> trackball adapter\n"
+            "    .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .ty3(cont3_key[31:28]),\n"
+            "    .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]), .joy3(cont3_joy[15:0]),\n"
+            "    .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mspd(ms_s[3:2]),   // SNA3: menu Mouse speed (mouse only)\n"
+            "    .sx1(sn_sx1), .sy1(sn_sy1), .sx2(sn_sx2), .sy2(sn_sy2), .sx3(sn_sx3), .sy3(sn_sy3),\n"
+            "    .mdx(sn_mdx), .mdy(sn_mdy), .mstb(sn_mstb));\n")
 REPS = {
     "a3": [
         (CFG, f"u1_board_cfg #(.SCOPE_ONLY({A3_SCOPE})) cfg (   // PROF a3: only Alien3's board descriptor 08 0C 00 83 is in scope\n"),
@@ -148,13 +161,40 @@ REPS = {
         ("    run_board.gun_aim           = u1_gunm;\n", "    run_board.gun_aim           = 1'b0;      // PROF std\n"),
         ("    run_board.coin_swap         = u1_cswp;\n", "    run_board.coin_swap         = 1'b0;      // PROF std\n"),
         ("u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3\n",
-         "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled\n"),
+         SNA_DECL + "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled\n"),
+        ("    .ten(1'b0), .mtk(), .mux(), .muy(), .mbq(), .mco());   // SNA: the trackball mouse off (prof_derive.py std connects it)\n",
+         "    .ten(u1_trk && SN_MOUSE), .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mbq(sn_mbq), .mco(sn_mco));   // PROF std SNA: the trackball profile's Dock mouse\n" + SNA_INST),
         ("    .in_p1a(u1_gunm ? gn_p1a : g_p1a), .in_p2a(u1_gunm ? gn_p2a : g_p2a), .in_portc(8'hff),",
-         "    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),"),
+         "    .in_p1a(g_p1a & ~{7'd0, sn_mbq[0]}), .in_p2a(g_p2a), .in_portc(8'hff),"),   # SNA: + the trackball mouse's left button (P1 button)
+        ("    .track_p1_x(8'd0), .track_p1_y(8'd0), .track_p2_x(8'd0), .track_p2_y(8'd0),\n    .track_p3_x(8'd0), .track_p3_y(8'd0),\n",
+         "    .track_p1_x(sn_sx1), .track_p1_y(sn_sy1), .track_p2_x(sn_sx2), .track_p2_y(sn_sy2),   // PROF std SNA: analog sticks (u1_trkin)\n"
+         "    .track_p3_x(sn_sx3), .track_p3_y(sn_sy3),\n"),
+        ("    .track_mouse_dx(9'sd0), .track_mouse_dy(9'sd0), .track_mouse_strobe(1'b0),\n",
+         "    .track_mouse_dx(sn_mdx), .track_mouse_dy(sn_mdy), .track_mouse_strobe(sn_mstb),   // PROF std SNA: the Dock mouse (u1_trkin)\n"),
         ("    .in_svc12(u1_gunm ? gn_svc12 : g_svc12), .in_svc34(8'hff),   // A3\n",
-         "    .in_svc12(g_svc12), .in_svc34(8'hff),   // PROF std: always u1_controls\n"),
+         "    .in_svc12(g_svc12 & ~{1'b0, sn_mco & ~u1_cshared, 1'b0, sn_mbq[1], 1'b0, sn_mco & u1_cshared, 2'b00}), .in_svc34(8'hff),   // PROF std: u1_controls; SNA2: + the mouse's middle click as player 1's coin (SegaSonic: b6 INDIVIDUAL, b2 COMMON, as controller 1 Select); SNA4: + the right button as player 1's START1 (b4, as controller 1 Start)\n"),
     ],
 }
+# DG (PRIVATE INPUT READOUT, docs/platform-assumption-gate.md R5; input/sn-analog 2026-12-06). INDIAG is True only on the private
+# diagnostic branch diag/sn-anread, never on a release or candidate branch. u1_in_diag (rtl/u1_in_diag.sv, the generalised a3_mx_diag)
+# draws one hex line over the picture (DE lines 2-10): the four slot types, the RAW left sticks of slots 1-3, the RAW keys of slots
+# 1-3 and the slot-4 report counter, straight from the APF ports. Observation only: the video path gains one overlay after the
+# (disabled) freeze readout; nothing the game, the controls or the trackball compute changes. Always drawn, so it also proves the
+# diagnostic bitstream is the one loaded. The file list gains rtl/u1_in_diag.sv on that branch only.
+INDIAG = False
+DG_STD = [
+    ("    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb;",
+     "    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb, ro_rgb;   // DIAG: + ro_rgb (freeze readout -> u1_in_diag)\n   "),
+    (".rgb_out(video_rgb), .in_ro(ro_px)", ".rgb_out(ro_rgb), .in_ro(ro_px)"),
+    ("assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n",
+     "assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n"
+     "// DIAG (diag/sn-anread): the private input readout, always drawn\n"
+     "u1_in_diag #(.ROW0(2)) indiag (\n"
+     "    .clk_vid(clk_vid), .on_en(1'b1), .t1(cont1_key[31:28]), .t2(cont2_key[31:28]), .t3(cont3_key[31:28]), .t4(cont4_key[31:28]),\n"
+     "    .j1(cont1_joy[15:0]), .j2(cont2_joy[15:0]), .j3(cont3_joy[15:0]), .k1(cont1_key[15:0]), .k2(cont2_key[15:0]),\n"
+     "    .k3(cont3_key[15:0]), .c4(cont4_key[7:0]),\n"
+     "    .rgb_in(ro_rgb), .de(vid_de), .skip(vid_skip), .vs(vid_vs), .rgb_out(video_rgb), .in_dg());\n"),
+]
 OUT = {p: HERE / f"rtl/derived/d2_core_top_{p}.sv" for p in REPS}
 TITLE = {"a3": "ALIEN3 LIGHT-GUN BUILD PROFILE (a3)", "std": "STANDARD-BOARD BUILD PROFILE (std; derivation and lint only, NOT qualified)"}
 NF = len(F_REPS)
@@ -185,9 +225,15 @@ def gen(prof, skip=None, gskip=None):
             t = t.replace(a, b)
     if prof == "a3":
         t += gun_a3(gskip)
+    if prof == "std" and INDIAG:   # DG: private input readout (diag/sn-anread only)
+        for a, b in DG_STD:
+            assert t.count(a) == 1, f"DG: {a.strip()[:70]!r} found {t.count(a)}x"
+            t = t.replace(a, b)
     hdr = (f"// *** {TITLE[prof]}, prof/a3-spec. Generated by experiments/U1-universal/prof_derive.py from\n"
            "// experiments/U1-universal/rtl/derived/d2_core_top_rel.sv (the universal release top, unchanged); edit the generator, never\n"
            "// this file. The shared RTL is not forked: only this top and u1_board_cfg's scope parameters differ.\n")
+    if prof == "std" and INDIAG:
+        hdr = "// *** PRIVATE DIAGNOSTIC BUILD (diag/sn-anread: u1_in_diag input readout, never released) ***\n" + hdr
     return hdr + t
 
 
