@@ -26,10 +26,13 @@ You choose the game at launch with its Game file, named by its full title and ve
 
 - **Golden Axe, Spider-Man and SegaSonic (all eight sets):** build through the ROM plugin and play on hardware (Analogue Pocket
   with the Dock). Two-player play is verified on hardware for Golden Axe, Spider-Man and SegaSonic the Hedgehog (Rev C).
+  
 - **Alien3: The Gun (new in v0.3.0):** all three regional versions have been tested on Analogue Pocket hardware. The core supports
   D-pad, analog controller and Dock USB mouse aiming, including two-player configurations.
+  
 - **SegaSonic the Hedgehog on the Dock (new in v0.3.1):** analog sticks and a USB mouse or trackball control the trackball, tested on
   Analogue Pocket hardware with DualSense controllers and a USB mouse, including three-player play.
+  
 - **Super Visual Football / Soccer, The J.League 1994, Dark Edge, Burning Rival and Dragon Ball Z: V.R. V.S. (new in v0.4.0, ten
   sets):** tested on Analogue Pocket hardware with the Dock, in two test builds. The second carries the released `fx.rbf_r`; the
   first differed only in how L / R reach the operator menu. Every set reached gameplay and took a coin from each controller.
@@ -37,15 +40,19 @@ You choose the game at launch with its Game file, named by its full title and ve
   The J.League 1994 (one version each); the operator menu and coin chute settings in Dark Edge, Burning Rival, Dragon Ball Z and the
   soccer games; operator settings kept across a power cycle in Dark Edge (World), Burning Rival (World), Dragon Ball Z and one soccer
   game. Golden Axe and Alien3 were re-checked with the released build.
+  
 - **Three or four players:** three-player SegaSonic the Hedgehog has been played on hardware (v0.3.1); other three- and
   four-player set-ups are validated in simulation, not yet on hardware. Community testing is welcome.
+  
 - **Operator settings:** each game's own operator (test) menu is reachable from the core menu, so cabinet size and coin chutes
   (common or individual) can be set as on the original board; the core follows them. Every set starts with its own factory settings.
+  
 - **High scores:** kept between sessions in Spider-Man, SegaSonic the Hedgehog (Rev C) and Alien3: The Gun (its TOP 15 ranking),
   verified on hardware. Dark Edge and Burning Rival keep their ranking in the save through the same mechanism; that is verified
   in simulation (save and restore), not yet observed on hardware. Golden Axe and the SegaSonic prototype keep no high-score table
   of their own; none has been found in the soccer games or Dragon Ball Z.
-- **Other System 32 games:** not currently supported, but under investigation.
+  
+- **Other System 32 games:** Not currently supported, but under active investigation.
 
 ## Installing
 
@@ -345,4 +352,4 @@ their respective rights holders.
 - **Trademarks:** Sega, System 32, Astro City, Golden Axe and SegaSonic are trademarks of Sega Corporation. Spider-Man is a trademark of Marvel. Alien3 is a
   trademark of its respective owner. Analogue and Analogue Pocket are trademarks of Analogue Enterprises Limited. All trademarks belong to their respective owners and are used here
   only to identify the hardware and games.
-- **No ROMs:** No game ROM or BIOS images are included. The implementation contains limited game-derived constants for compatibility and protection emulation. You make the ROM images from your own MAME ROM sets. Users are responsible for obtaining and using ROM images in accordance with applicable law.
+- **No ROMs:** No game ROM or BIOS images are included. Users are responsible for obtaining and using ROM images in accordance with applicable law.
