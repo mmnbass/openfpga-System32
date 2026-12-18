@@ -993,23 +993,13 @@ u1_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .key3(c
     .profile(u1_profile), .hold(pause_r), .trackball(u1_trk), .trk1(g_trk1), .trk2(g_trk2),   // SN
     .trk3(g_trk3), .op_en(op_en_s), .cshared(u1_cshared), .cab(u1_cab),   // MP; CB
     .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing
-    localparam bit SN_MOUSE = 1'b1;   // PROF std SNA: the Dock mouse as player 1's trackball (0: analog sticks only)
-    wire        sn_mtk, sn_mstb; wire signed [8:0] sn_mux, sn_muy, sn_mdx, sn_mdy; wire [2:0] sn_mbq; wire sn_mco;   // PROF std SNA
-    wire  [7:0] sn_sx1, sn_sy1, sn_sx2, sn_sy2, sn_sx3, sn_sy3;   // PROF std SNA
 u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled
     .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),
     .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)
     .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)
     .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing
     .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),
-    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12),
-    .ten(u1_trk && SN_MOUSE), .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mbq(sn_mbq), .mco(sn_mco));   // PROF std SNA: the trackball profile's Dock mouse
-u1_trkin #(.MOUSE(SN_MOUSE)) trkin (.clk(clk_sys), .en(u1_trk), .hold(pause_r),   // PROF std SNA: stick / mouse -> trackball adapter
-    .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .ty3(cont3_key[31:28]),
-    .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]), .joy3(cont3_joy[15:0]),
-    .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mspd(ms_s[3:2]),   // SNA3: menu Mouse speed (mouse only)
-    .sx1(sn_sx1), .sy1(sn_sy1), .sx2(sn_sx2), .sy2(sn_sy2), .sx3(sn_sx3), .sy3(sn_sy3),
-    .mdx(sn_mdx), .mdy(sn_mdy), .mstb(sn_mstb));
+    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));
 
 s32_core core (
     .clk_sys(clk_sys), .clk_ram(clk_ram), .clk_v25(clk_v25),
@@ -1047,15 +1037,15 @@ s32_core core (
     .eep_ld_wr(eep_ld_wr), .eep_ld_addr(eep_ld_addr), .eep_ld_data(eep_ld_data),   // SM1.2: Save / default slots (EEPROM persistence)
     .eep_rd_data(eep_rd_data), .eep_rd_addr(eu_addr),
     .eep_upload(1'b0), .eep_modified(eep_modified_unused),
-    .in_p1a(g_p1a & ~{7'd0, sn_mbq[0]}), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns
-    .in_svc12(g_svc12 & ~{1'b0, sn_mco & ~u1_cshared, 1'b0, sn_mbq[1], 1'b0, sn_mco & u1_cshared, 2'b00}), .in_svc34(8'hff),   // PROF std: u1_controls; SNA2: + the mouse's middle click as player 1's coin (SegaSonic: b6 INDIVIDUAL, b2 COMMON, as controller 1 Select); SNA4: + the right button as player 1's START1 (b4, as controller 1 Start)
+    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns
+    .in_svc12(g_svc12), .in_svc34(8'hff),   // PROF std: always u1_controls
     .in_p1b(8'hff), .in_p2b(8'hff),
     .in_portc_b(8'hff), .in_svc12_b(8'hff), .in_svc34_b(8'hff),
     .adc_ch(adc_ch),
-    .track_p1_x(sn_sx1), .track_p1_y(sn_sy1), .track_p2_x(sn_sx2), .track_p2_y(sn_sy2),   // PROF std SNA: analog sticks (u1_trkin)
-    .track_p3_x(sn_sx3), .track_p3_y(sn_sy3),
+    .track_p1_x(8'd0), .track_p1_y(8'd0), .track_p2_x(8'd0), .track_p2_y(8'd0),
+    .track_p3_x(8'd0), .track_p3_y(8'd0),
     .track_p1_dir(g_trk1), .track_p2_dir(g_trk2), .track_p3_dir(g_trk3),   // SN; MP: player 3
-    .track_mouse_dx(sn_mdx), .track_mouse_dy(sn_mdy), .track_mouse_strobe(sn_mstb),   // PROF std SNA: the Dock mouse (u1_trkin)
+    .track_mouse_dx(9'sd0), .track_mouse_dy(9'sd0), .track_mouse_strobe(1'b0),
     .trackball_y_invert(1'b0),
     .ppi_pa(g_ppa), .ppi_pb(g_ppb), .ppi_pc(g_ppi_pc),   // 4P: players 3 / 4 = Pocket controllers 3 / 4
     .rgb_a(rgb_a), .rgb_b(rgb_b_unused),

@@ -95,15 +95,7 @@ module u1_gun (
     input  wire  [2:0] mbtn,              // APF cont4_joy[18:16] (clk_74a): {middle, right, left}
     input  wire  [1:0] svc_test,          // u1_controls' SERVICE12 bits 1:0 (active low)
     output wire  [7:0] adc0, adc1, adc2, adc3,
-    output wire  [7:0] p1a, p2a, svc12,
-    // SNA (input/sn-analog, 2026-12-06): the Dock mouse as SegaSonic's player-1 trackball (std profile). ten enables the mouse report
-    // decoder above ALONE (slot-4 type check, completed-poll settle, baseline, report take, button guard): every gun, routing and coin
-    // output still requires en. ten = 0 (a3, rel, every non-trackball game) leaves the module exactly as before.
-    input  wire        ten,               // SNA: trackball mouse enable (descriptor trackball profile)
-    output wire        mtk,               // SNA: a new report taken (one clk_sys clock; = m_take)
-    output wire signed [8:0] mux, muy,    // SNA: that report's deltas, -128..+127 counts (X right +, Y down +, as the aim)
-    output wire  [2:0] mbq,               // SNA: the guarded buttons {middle, right, left}
-    output wire        mco                // SNA2: player 1's coin from the trackball mouse's middle button (the COIN1 pulse below)
+    output wire  [7:0] p1a, p2a, svc12
 );
     reg  [3:0] t1_m = 4'd0, t1_s = 4'd0, t2_m = 4'd0, t2_s = 4'd0;
     reg [15:0] j1_m = 16'h0, j1_s = 16'h0, j2_m = 16'h0, j2_s = 16'h0;
@@ -122,7 +114,7 @@ module u1_gun (
         j1_m <= joy1; j1_s <= j1_m; j2_m <= joy2; j2_s <= j2_m;
         t4_m <= ty4; t4_s <= t4_m; mc_m <= mcnt; mc_s <= mc_m; mb_m <= mbtn; mb_s <= mb_m; sp_m <= mspd; sp_s <= sp_m; mx_m <= mxs; mx_s <= mx_m;
     end
-    wire       mouse = (en || ten) && t4_s == 4'd5;   // SNA: or the trackball mouse alone
+    wire       mouse = en && t4_s == 4'd5;
     function automatic [7:0] addc(input [7:0] v, input signed [9:0] d, input [7:0] lo);   // v + d within [lo, 255]
         reg signed [10:0] r; begin r = $signed({3'b000, v}) + d;
             addc = (r > 11'sd255) ? 8'd255 : (r < $signed({3'b000, lo})) ? lo : r[7:0]; end
@@ -247,19 +239,14 @@ module u1_gun (
     reg  [1:0] c_t = 2'd0;    // frames left in the high phase / the gap
     reg  [2:0] c_pd = 3'd0;   // events waiting
     wire       c_blk = hold_e || rst || rz != 2'd0;
-    // SNA2 (2026-12-07, Michael: middle click = coin, as Alien3): with ten alone the same serializer runs on the middle button
-    // only (controller 1 Select keeps its own direct coin line in u1_controls, so it never enters here: ev_g needs en); the pulse
-    // leaves on mco, never on the gun's svc12. ten = 0: cr = en, the logic exactly as before.
-    wire       cr   = en || ten;
     wire       ev_m = mb_q[2] && !mc_p && !c_blk, ev_s = q1[14] && !sc_p && !c_blk;
-    wire       ev_g = en && ev_s;   // SNA2: Select enters only with en
     wire       c_go = !c_hi && c_t == 2'd0 && c_pd != 3'd0 && !hold;
-    wire [3:0] c_q  = {1'b0, c_pd} + {3'd0, ev_m} + {3'd0, ev_g} - {3'd0, c_go};   // SNA2: was c_n (ev_s)
+    wire [3:0] c_n  = {1'b0, c_pd} + {3'd0, ev_m} + {3'd0, ev_s} - {3'd0, c_go};
     always @(posedge clk) begin
         mc_p <= mb_q[2]; sc_p <= q1[14];
-        if (rst || !cr) begin c_hi <= 1'b0; c_t <= 2'd0; c_pd <= 3'd0; end
+        if (rst || !en) begin c_hi <= 1'b0; c_t <= 2'd0; c_pd <= 3'd0; end
         else begin
-            c_pd <= (c_q > 4'd7) ? 3'd7 : c_q[2:0];
+            c_pd <= (c_n > 4'd7) ? 3'd7 : c_n[2:0];
             if (frame && !hold && c_t != 2'd0) begin
                 if (c_hi && c_t == 2'd1) begin c_hi <= 1'b0; c_t <= 2'd3; end else c_t <= c_t - 2'd1;
             end
@@ -271,7 +258,5 @@ module u1_gun (
     assign p1a   = {6'h3f, ~b2_1, ~trig1};
     assign p2a   = {6'h3f, ~b2_2, ~trig2};
     assign svc12 = {4'hF, ~coin1, ~coin2, svc_test};
-    assign mtk = m_take; assign mux = ux; assign muy = uy; assign mbq = mb_q;   // SNA
-    assign mco = ten && c_hi;   // SNA2
 endmodule
 `default_nettype wire

@@ -1,0 +1,22 @@
+{
+  "set": "jleagueo",
+  "title": "The J.League 1994 (Japan)",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/The J.League 1994.mra",
+  "descriptor": "00000683000000000000000000000000",
+  "descriptor_note": "as jleague",
+  "input_profile": 1,
+  "input_profile_note": "1 = generic System 32 wiring (MAME system32_generic): buttons 1-3 on P1_A / P2_A bits 0-2, COIN1 / COIN2 on SERVICE12 bits 2 / 3, START1 / START2 on bits 4 / 5 (fx_controls)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "00000000",
+    "fl0": "00000000",
+    "sum1": "00000000",
+    "fl1": "00000000",
+    "sum2": "00000000",
+    "fl2": "00000000"
+  },
+  "expected_sums_source": "not recorded (band off, not consumed)",
+  "status": "NOT SIMULATED: ROM set obtained 2026-12-14; census + bench classification only (18,417 addresses incl. gameplay, all supported)"
+}

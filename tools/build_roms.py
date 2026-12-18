@@ -11,6 +11,11 @@
   sonic, sonicp                SegaSonic The Hedgehog (Japan rev. C, Japan prototype)
   alien3, alien3u, alien3j     Alien3: The Gun (World, US Rev A, Japan); also <set>_eeprom.bin, the set's factory EEPROM (calibrated
                                guns), used by the core only while the set has no save; optional (without it: an erased-EEPROM start)
+  svf, svfo, svs,              Super Visual Football: European Sega Cup (Rev A, and the original svfo), Super Visual Soccer:
+  jleague, jleagueo            Sega Cup (US, Rev A), The J.League 1994 (Japan, Rev A), The J.League 1994 (Japan)
+  darkedge, darkedgej          Dark Edge (World, Japan)
+  brival, brivalj              Burning Rival (World, Japan)
+  dbzvrvs                      Dragon Ball Z: V.R. V.S. (Japan, Rev A)
 
 Merged, split and non-merged sets all work: every ROM part is found by its CRC32, whatever the file is called, so give the tool every
 zip you have for a game (a SPLIT regional set needs its parent zip as well: ga2.zip, spidman.zip).
@@ -24,7 +29,8 @@ four images match. Missing or wrong parts are listed by name, size and CRC32.
   --game <set>          build only this set   (default: every game whose parts are all present; an error if none is)
   --force               replace existing image files in --out (default: refuse)
 
-Layouts: the upstream core's MRA files (references/s32 releases/: Golden Axe ... (US, Rev A).mra and Spider-Man The Videogame.mra),
+Layouts: the upstream core's MRA files (references/s32 releases/: Golden Axe ... (US, Rev A).mra and Spider-Man The Videogame.mra; the
+sets added in v0.4.0 from their own upstream MRA files, part names and sizes from MAME segas32.cpp),
 rom index 4 = main, 6 = tiles, 9 = sprites, 5 = sound. Exit status: 0 = all requested images written and verified, 1 = parts missing or
 wrong, 2 = usage. Needs only Python 3.8+. No ROM data is contained in this file.
 """
@@ -183,6 +189,219 @@ _clone("spidman", "spidmanu", "Spider-Man: The Videogame (US, Rev A)",
        {0xD900219C: (0x7F1BD28F, "epr-14303a.ic13"), 0x64379DC6: (0xD954C40A, "epr-14302a.ic7")}, "eff4e531e2b8ac02a9299710ddcc9efd81c1984ae5abae319316f842b7c7d874")
 _clone("spidman", "spidmanj", "Spider-Man: The Videogame (Japan)",
        {0xD900219C: (0x403CCDC9, "epr-14287.ic13"), 0x64379DC6: (0x5C2B4E2C, "epr-14286.ic7")}, "1e891489743ce5613ee3d9347656a369d32082f538b25e314b774d599f216385")
+
+
+# Sets added in v0.4.0 (the fx bitstream). Generated from the upstream MRA files (layouts, CRC32) and MAME segas32.cpp (part names,
+# sizes). Every SHA-256 below is that of the image the set was tested with on hardware (2026-12-15 to 2026-12-17).
+GAMES["svf"] = {
+    "title": "Super Visual Football: European Sega Cup (Rev A)",
+    "sets": "svf",
+    "untested": False,
+    "parts": {
+        0x1F383B00: ("epr-16872a.ic17", 0x20000), 0xF7061BD7: ("epr-16871a.ic8", 0x20000), 0x9198CA9F: ("epr-16865.ic18", 0x80000),
+        0x201A940E: ("epr-16864.ic9", 0x80000), 0x74431350: ("epr-16866.ic36", 0x20000), 0x7055E859: ("mpr-16779.ic35", 0x100000),
+        0xFEEDAECF: ("mpr-16778.ic34", 0x100000), 0x14B5D5DF: ("mpr-16777.ic24", 0x100000), 0x4608EFE2: ("mpr-16784.ic14", 0x100000),
+        0x042EABE7: ("mpr-16783.ic5", 0x100000), 0x51F775CE: ("mpr-16785.ic32", 0x200000), 0xDEE7A204: ("mpr-16787.ic30", 0x200000),
+        0x6B6C8AD3: ("mpr-16789.ic28", 0x200000), 0x4F7236DA: ("mpr-16791.ic26", 0x200000), 0x578A7325: ("mpr-16860.ic31", 0x200000),
+        0xD79C3F73: ("mpr-16861.ic29", 0x200000), 0x00793354: ("mpr-16862.ic27", 0x200000), 0x42338226: ("mpr-16863.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0x1F383B00), 4) + _rep(("part", 0xF7061BD7), 4) + [("inter", 16, [(0x9198CA9F, "01"), (0x201A940E, "10")])],
+                 0x200000, "cf90e75ad423e487ab796b29f043036fbd3815650af74ae469a1dca41c050064"),
+        "tiles": ([("inter", 16, [(0x4608EFE2, "01"), (0x042EABE7, "10")])],
+                 0x200000, "7f7531ce6d5e42628785b4f5ed00e2000aedb2681f37ef704312c503a9a0dc02"),
+        "sprites": ([("inter", 64, [(0x51F775CE, "00000021"), (0xDEE7A204, "00002100"), (0x6B6C8AD3, "00210000"), (0x4F7236DA, "21000000")])] + [("inter", 64, [(0x578A7325, "00000021"), (0xD79C3F73, "00002100"), (0x00793354, "00210000"), (0x42338226, "21000000")])],
+                 0x1000000, "0bce558a4b6a2a996710a904073c51328993739c608ed0ac88f1fb568bfe28bd"),
+        "sound": (_rep(("part", 0x74431350), 8) + [("part", 0x7055E859)] + [("part", 0xFEEDAECF)] + [("part", 0x14B5D5DF)],
+                 0x400000, "080e6191dff3ccfea82a9cedae2d8e77b2a3effa2d9dab510ca0cfed12f5f2c1"),
+    },
+}
+GAMES["svs"] = {
+    "title": "Super Visual Soccer: Sega Cup (US, Rev A)",
+    "sets": "svs (a split set also needs its parent svf)",
+    "untested": False,
+    "parts": {
+        0xE1C0C3CE: ("epr-16883a.ic17", 0x20000), 0x1161BBBE: ("epr-16882a.ic8", 0x20000), 0x9198CA9F: ("epr-16865.ic18", 0x80000),
+        0x201A940E: ("epr-16864.ic9", 0x80000), 0x47AA4EC7: ("epr-16868.ic36", 0x40000), 0x7055E859: ("mpr-16779.ic35", 0x100000),
+        0xFEEDAECF: ("mpr-16778.ic34", 0x100000), 0x14B5D5DF: ("mpr-16777.ic24", 0x100000), 0x4608EFE2: ("mpr-16784.ic14", 0x100000),
+        0x042EABE7: ("mpr-16783.ic5", 0x100000), 0x51F775CE: ("mpr-16785.ic32", 0x200000), 0xDEE7A204: ("mpr-16787.ic30", 0x200000),
+        0x6B6C8AD3: ("mpr-16789.ic28", 0x200000), 0x4F7236DA: ("mpr-16791.ic26", 0x200000), 0x578A7325: ("mpr-16860.ic31", 0x200000),
+        0xD79C3F73: ("mpr-16861.ic29", 0x200000), 0x00793354: ("mpr-16862.ic27", 0x200000), 0x42338226: ("mpr-16863.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0xE1C0C3CE), 4) + _rep(("part", 0x1161BBBE), 4) + [("inter", 16, [(0x9198CA9F, "01"), (0x201A940E, "10")])],
+                 0x200000, "00cf937cc81df119545c44fdf36fc75a4947fc418cb4d18609fb91aeab0fbd25"),
+        "tiles": ([("inter", 16, [(0x4608EFE2, "01"), (0x042EABE7, "10")])],
+                 0x200000, "7f7531ce6d5e42628785b4f5ed00e2000aedb2681f37ef704312c503a9a0dc02"),
+        "sprites": ([("inter", 64, [(0x51F775CE, "00000021"), (0xDEE7A204, "00002100"), (0x6B6C8AD3, "00210000"), (0x4F7236DA, "21000000")])] + [("inter", 64, [(0x578A7325, "00000021"), (0xD79C3F73, "00002100"), (0x00793354, "00210000"), (0x42338226, "21000000")])],
+                 0x1000000, "0bce558a4b6a2a996710a904073c51328993739c608ed0ac88f1fb568bfe28bd"),
+        "sound": (_rep(("part", 0x47AA4EC7), 4) + [("part", 0x7055E859)] + [("part", 0xFEEDAECF)] + [("part", 0x14B5D5DF)],
+                 0x400000, "d67ca2320d77383cc6132766d3ed5de3796dfa8770738f2f802b73498de53ba2"),
+    },
+}
+GAMES["jleague"] = {
+    "title": "The J.League 1994 (Japan, Rev A)",
+    "sets": "jleague (a split set also needs its parent svf)",
+    "untested": False,
+    "parts": {
+        0xB399AC47: ("epr-16782a.ic17", 0x20000), 0xE6D80225: ("epr-16781a.ic8", 0x20000), 0xE8694626: ("epr-16776.ic18", 0x80000),
+        0xE81E2C3D: ("epr-16775.ic9", 0x80000), 0x47AA4EC7: ("epr-16868.ic36", 0x40000), 0x7055E859: ("mpr-16779.ic35", 0x100000),
+        0xFEEDAECF: ("mpr-16778.ic34", 0x100000), 0x14B5D5DF: ("mpr-16777.ic24", 0x100000), 0x4608EFE2: ("mpr-16784.ic14", 0x100000),
+        0x042EABE7: ("mpr-16783.ic5", 0x100000), 0x51F775CE: ("mpr-16785.ic32", 0x200000), 0xDEE7A204: ("mpr-16787.ic30", 0x200000),
+        0x6B6C8AD3: ("mpr-16789.ic28", 0x200000), 0x4F7236DA: ("mpr-16791.ic26", 0x200000), 0xD08A2D32: ("mpr-16786.ic31", 0x200000),
+        0xCD9D3605: ("mpr-16788.ic29", 0x200000), 0x2EA75746: ("mpr-16790.ic27", 0x200000), 0x9F416072: ("mpr-16792.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0xB399AC47), 4) + _rep(("part", 0xE6D80225), 4) + [("inter", 16, [(0xE8694626, "01"), (0xE81E2C3D, "10")])],
+                 0x200000, "eae550f3dd3189f5f2c8befb7a21ecab2602656b1f42c9e09f729070422b35a9"),
+        "tiles": ([("inter", 16, [(0x4608EFE2, "01"), (0x042EABE7, "10")])],
+                 0x200000, "7f7531ce6d5e42628785b4f5ed00e2000aedb2681f37ef704312c503a9a0dc02"),
+        "sprites": ([("inter", 64, [(0x51F775CE, "00000021"), (0xDEE7A204, "00002100"), (0x6B6C8AD3, "00210000"), (0x4F7236DA, "21000000")])] + [("inter", 64, [(0xD08A2D32, "00000021"), (0xCD9D3605, "00002100"), (0x2EA75746, "00210000"), (0x9F416072, "21000000")])],
+                 0x1000000, "c9142296e670ec283d8d39bbb36cdf3f5a6ff7e54d2c5fe2878a3cd5a3e9de20"),
+        "sound": (_rep(("part", 0x47AA4EC7), 4) + [("part", 0x7055E859)] + [("part", 0xFEEDAECF)] + [("part", 0x14B5D5DF)],
+                 0x400000, "d67ca2320d77383cc6132766d3ed5de3796dfa8770738f2f802b73498de53ba2"),
+    },
+}
+GAMES["jleagueo"] = {
+    "title": "The J.League 1994 (Japan)",
+    "sets": "jleagueo (a split set also needs its parent svf)",
+    "untested": False,
+    "parts": {
+        0xF0278944: ("epr-16782.ic17", 0x20000), 0x7DF9529B: ("epr-16781.ic8", 0x20000), 0xE8694626: ("epr-16776.ic18", 0x80000),
+        0xE81E2C3D: ("epr-16775.ic9", 0x80000), 0x47AA4EC7: ("epr-16868.ic36", 0x40000), 0x7055E859: ("mpr-16779.ic35", 0x100000),
+        0xFEEDAECF: ("mpr-16778.ic34", 0x100000), 0x14B5D5DF: ("mpr-16777.ic24", 0x100000), 0x4608EFE2: ("mpr-16784.ic14", 0x100000),
+        0x042EABE7: ("mpr-16783.ic5", 0x100000), 0x51F775CE: ("mpr-16785.ic32", 0x200000), 0xDEE7A204: ("mpr-16787.ic30", 0x200000),
+        0x6B6C8AD3: ("mpr-16789.ic28", 0x200000), 0x4F7236DA: ("mpr-16791.ic26", 0x200000), 0xD08A2D32: ("mpr-16786.ic31", 0x200000),
+        0xCD9D3605: ("mpr-16788.ic29", 0x200000), 0x2EA75746: ("mpr-16790.ic27", 0x200000), 0x9F416072: ("mpr-16792.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0xF0278944), 4) + _rep(("part", 0x7DF9529B), 4) + [("inter", 16, [(0xE8694626, "01"), (0xE81E2C3D, "10")])],
+                 0x200000, "8899059414660964210f93bcccc331d5380439ae381b5231edb732bc745a37ee"),
+        "tiles": ([("inter", 16, [(0x4608EFE2, "01"), (0x042EABE7, "10")])],
+                 0x200000, "7f7531ce6d5e42628785b4f5ed00e2000aedb2681f37ef704312c503a9a0dc02"),
+        "sprites": ([("inter", 64, [(0x51F775CE, "00000021"), (0xDEE7A204, "00002100"), (0x6B6C8AD3, "00210000"), (0x4F7236DA, "21000000")])] + [("inter", 64, [(0xD08A2D32, "00000021"), (0xCD9D3605, "00002100"), (0x2EA75746, "00210000"), (0x9F416072, "21000000")])],
+                 0x1000000, "c9142296e670ec283d8d39bbb36cdf3f5a6ff7e54d2c5fe2878a3cd5a3e9de20"),
+        "sound": (_rep(("part", 0x47AA4EC7), 4) + [("part", 0x7055E859)] + [("part", 0xFEEDAECF)] + [("part", 0x14B5D5DF)],
+                 0x400000, "d67ca2320d77383cc6132766d3ed5de3796dfa8770738f2f802b73498de53ba2"),
+    },
+}
+GAMES["darkedge"] = {
+    "title": "Dark Edge (World)",
+    "sets": "darkedge",
+    "untested": False,
+    "parts": {
+        0xC0BDCEEB: ("epr-15246.ic8", 0x80000), 0x08CA5F11: ("epr-15243.ic36", 0x20000), 0xFFB7D917: ("mpr-15242.ic35", 0x100000),
+        0x8ECCC4FE: ("mpr-15241.ic34", 0x100000), 0x867D59E8: ("mpr-15240.ic24", 0x100000), 0x185B308B: ("mpr-15248.ic14", 0x80000),
+        0xBE21548C: ("mpr-15247.ic5", 0x80000), 0x2B4371A8: ("mpr-15249.ic32", 0x200000), 0xEFE2D689: ("mpr-15251.ic30", 0x200000),
+        0x8356ED01: ("mpr-15253.ic28", 0x200000), 0xFF04A5B0: ("mpr-15255.ic26", 0x200000), 0xC5CAB71A: ("mpr-15250.ic31", 0x200000),
+        0xF8885FEA: ("mpr-15252.ic29", 0x200000), 0x7765424B: ("mpr-15254.ic27", 0x200000), 0x44C36B62: ("mpr-15256.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0xC0BDCEEB), 2) + [("fill", 0x100000, 0xFF)],
+                 0x200000, "f92458e7601b5768828da5441a9f30124c663a7787787ac82990d406c4ed559c"),
+        "tiles": ([("inter", 16, [(0x185B308B, "01"), (0xBE21548C, "10")])],
+                 0x100000, "f05a1935b02c8ba359ee324c067663a75e6460ffbecf3e6b5df351914090413e"),
+        "sprites": ([("inter", 64, [(0x2B4371A8, "00000021"), (0xEFE2D689, "00002100"), (0x8356ED01, "00210000"), (0xFF04A5B0, "21000000")])] + [("inter", 64, [(0xC5CAB71A, "00000021"), (0xF8885FEA, "00002100"), (0x7765424B, "00210000"), (0x44C36B62, "21000000")])],
+                 0x1000000, "153d1c8fca95087ada16d6d08c972c95ac653259ee2379baff224ec110b25198"),
+        "sound": (_rep(("part", 0x08CA5F11), 8) + [("part", 0xFFB7D917)] + [("part", 0x8ECCC4FE)] + [("part", 0x867D59E8)],
+                 0x400000, "85bfcdf6cffc6278436a943a8fed773e27bb744824e19d2ac735b63a36028632"),
+    },
+}
+GAMES["darkedgej"] = {
+    "title": "Dark Edge (Japan)",
+    "sets": "darkedgej (a split set also needs its parent darkedge)",
+    "untested": False,
+    "parts": {
+        0x0DB138CB: ("epr-15244.ic8", 0x80000), 0x08CA5F11: ("epr-15243.ic36", 0x20000), 0xFFB7D917: ("mpr-15242.ic35", 0x100000),
+        0x8ECCC4FE: ("mpr-15241.ic34", 0x100000), 0x867D59E8: ("mpr-15240.ic24", 0x100000), 0x185B308B: ("mpr-15248.ic14", 0x80000),
+        0xBE21548C: ("mpr-15247.ic5", 0x80000), 0x2B4371A8: ("mpr-15249.ic32", 0x200000), 0xEFE2D689: ("mpr-15251.ic30", 0x200000),
+        0x8356ED01: ("mpr-15253.ic28", 0x200000), 0xFF04A5B0: ("mpr-15255.ic26", 0x200000), 0xC5CAB71A: ("mpr-15250.ic31", 0x200000),
+        0xF8885FEA: ("mpr-15252.ic29", 0x200000), 0x7765424B: ("mpr-15254.ic27", 0x200000), 0x44C36B62: ("mpr-15256.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0x0DB138CB), 2) + [("fill", 0x100000, 0xFF)],
+                 0x200000, "9d1df4901b31a333928c8a12a50b52e1ddc8be0428f28838ebefac2ff6e92c9b"),
+        "tiles": ([("inter", 16, [(0x185B308B, "01"), (0xBE21548C, "10")])],
+                 0x100000, "f05a1935b02c8ba359ee324c067663a75e6460ffbecf3e6b5df351914090413e"),
+        "sprites": ([("inter", 64, [(0x2B4371A8, "00000021"), (0xEFE2D689, "00002100"), (0x8356ED01, "00210000"), (0xFF04A5B0, "21000000")])] + [("inter", 64, [(0xC5CAB71A, "00000021"), (0xF8885FEA, "00002100"), (0x7765424B, "00210000"), (0x44C36B62, "21000000")])],
+                 0x1000000, "153d1c8fca95087ada16d6d08c972c95ac653259ee2379baff224ec110b25198"),
+        "sound": (_rep(("part", 0x08CA5F11), 8) + [("part", 0xFFB7D917)] + [("part", 0x8ECCC4FE)] + [("part", 0x867D59E8)],
+                 0x400000, "85bfcdf6cffc6278436a943a8fed773e27bb744824e19d2ac735b63a36028632"),
+    },
+}
+GAMES["brival"] = {
+    "title": "Burning Rival (World)",
+    "sets": "brival",
+    "untested": False,
+    "parts": {
+        0x138141C0: ("epr-15722.ic8", 0x20000), 0x4FF40D39: ("epr-15723.ic18", 0x80000), 0x3FF8A052: ("epr-15724.ic9", 0x80000),
+        0xEA1407D7: ("epr-15725.ic36", 0x20000), 0x8A8388C5: ("mpr-15627.ic35", 0x100000), 0x83306D1E: ("mpr-15626.ic34", 0x100000),
+        0x3CE82932: ("mpr-15625.ic24", 0x100000), 0x2C8DD96D: ("mpr-15629.ic14", 0x200000), 0x58D4CA40: ("mpr-15628.ic5", 0x200000),
+        0xB6CF2F05: ("mpr-15637.ic32", 0x200000), 0x70F2EB2B: ("mpr-15635.ic30", 0x200000), 0x005DFED5: ("mpr-15633.ic28", 0x200000),
+        0xC35E2F21: ("mpr-15631.ic26", 0x200000), 0xD81CA97B: ("mpr-15636.ic31", 0x200000), 0xB0C6C52A: ("mpr-15634.ic29", 0x200000),
+        0x8476E52B: ("mpr-15632.ic27", 0x200000), 0xBF7DD2F6: ("mpr-15630.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0x138141C0), 8) + [("inter", 16, [(0x4FF40D39, "01"), (0x3FF8A052, "10")])],
+                 0x200000, "8e044b47b120d2185c8a31e719addc26c24d30789bcb38335f8d5f319453f280"),
+        "tiles": ([("inter", 16, [(0x2C8DD96D, "01"), (0x58D4CA40, "10")])],
+                 0x400000, "1ed43ae87b1672e4b656d1e364ce37558a0a45de8939d02555ba34a8e08c8d02"),
+        "sprites": ([("inter", 64, [(0xB6CF2F05, "00000021"), (0x70F2EB2B, "00002100"), (0x005DFED5, "00210000"), (0xC35E2F21, "21000000")])] + [("inter", 64, [(0xD81CA97B, "00000021"), (0xB0C6C52A, "00002100"), (0x8476E52B, "00210000"), (0xBF7DD2F6, "21000000")])],
+                 0x1000000, "59947e243f219aefe1b33b7e3eab2edda6aecbcca35680928005bf06749564bc"),
+        "sound": (_rep(("part", 0xEA1407D7), 8) + [("part", 0x8A8388C5)] + [("part", 0x83306D1E)] + [("part", 0x3CE82932)],
+                 0x400000, "3adfcea57e7508e95fadd5b99fb86b61f2608cff8979b0741f9888c0e2cd5cd3"),
+    },
+}
+GAMES["brivalj"] = {
+    "title": "Burning Rival (Japan)",
+    "sets": "brivalj (a split set also needs its parent brival)",
+    "untested": False,
+    "parts": {
+        0x0D182D78: ("epr-15720.ic8", 0x20000), 0x4FF40D39: ("epr-15723.ic18", 0x80000), 0x3FF8A052: ("epr-15724.ic9", 0x80000),
+        0xEA1407D7: ("epr-15725.ic36", 0x20000), 0x8A8388C5: ("mpr-15627.ic35", 0x100000), 0x83306D1E: ("mpr-15626.ic34", 0x100000),
+        0x3CE82932: ("mpr-15625.ic24", 0x100000), 0x2C8DD96D: ("mpr-15629.ic14", 0x200000), 0x58D4CA40: ("mpr-15628.ic5", 0x200000),
+        0xB6CF2F05: ("mpr-15637.ic32", 0x200000), 0x70F2EB2B: ("mpr-15635.ic30", 0x200000), 0x005DFED5: ("mpr-15633.ic28", 0x200000),
+        0xC35E2F21: ("mpr-15631.ic26", 0x200000), 0xD81CA97B: ("mpr-15636.ic31", 0x200000), 0xB0C6C52A: ("mpr-15634.ic29", 0x200000),
+        0x8476E52B: ("mpr-15632.ic27", 0x200000), 0xBF7DD2F6: ("mpr-15630.ic25", 0x200000),
+    },
+    "images": {
+        "main": (_rep(("part", 0x0D182D78), 8) + [("inter", 16, [(0x4FF40D39, "01"), (0x3FF8A052, "10")])],
+                 0x200000, "035847b2edd8d65d7f839b9306e1a4f8487609a6835170779dc02ea7c4158cae"),
+        "tiles": ([("inter", 16, [(0x2C8DD96D, "01"), (0x58D4CA40, "10")])],
+                 0x400000, "1ed43ae87b1672e4b656d1e364ce37558a0a45de8939d02555ba34a8e08c8d02"),
+        "sprites": ([("inter", 64, [(0xB6CF2F05, "00000021"), (0x70F2EB2B, "00002100"), (0x005DFED5, "00210000"), (0xC35E2F21, "21000000")])] + [("inter", 64, [(0xD81CA97B, "00000021"), (0xB0C6C52A, "00002100"), (0x8476E52B, "00210000"), (0xBF7DD2F6, "21000000")])],
+                 0x1000000, "59947e243f219aefe1b33b7e3eab2edda6aecbcca35680928005bf06749564bc"),
+        "sound": (_rep(("part", 0xEA1407D7), 8) + [("part", 0x8A8388C5)] + [("part", 0x83306D1E)] + [("part", 0x3CE82932)],
+                 0x400000, "3adfcea57e7508e95fadd5b99fb86b61f2608cff8979b0741f9888c0e2cd5cd3"),
+    },
+}
+GAMES["dbzvrvs"] = {
+    "title": "Dragon Ball Z: V.R. V.S. (Japan, Rev A)",
+    "sets": "dbzvrvs",
+    "untested": False,
+    "parts": {
+        0x7B9BC6F5: ("epr-16543", 0x80000), 0x6449AB22: ("epr-16542a", 0x80000), 0x1D61D836: ("epr-16541", 0x40000),
+        0xB6F9BB43: ("mpr-16540", 0x100000), 0x38C26418: ("mpr-16539", 0x100000), 0x4D402C31: ("mpr-16538", 0x100000),
+        0x51748BAC: ("mpr-16545", 0x100000), 0xF6C93DFC: ("mpr-16544", 0x100000), 0x96F4BE31: ("mpr-16546", 0x200000),
+        0x00377F59: ("mpr-16548", 0x200000), 0x168E8966: ("mpr-16550", 0x200000), 0xA31DAE31: ("mpr-16552", 0x200000),
+        0x50D328ED: ("mpr-16547", 0x200000), 0xA5802E9F: ("mpr-16549", 0x200000), 0xDEDE05FC: ("mpr-16551", 0x200000),
+        0xC0A43009: ("mpr-16553", 0x200000),
+    },
+    "images": {
+        "main": ([("part", 0x7B9BC6F5)] + [("part", 0x6449AB22)] + [("fill", 0x100000, 0xFF)],
+                 0x200000, "c02add0b7cbe4970296f0458591fbc16f6621b04e9eba79b16965687d289261d"),
+        "tiles": ([("inter", 16, [(0x51748BAC, "01"), (0xF6C93DFC, "10")])],
+                 0x200000, "5af55903d2015e421bb1649a1d7888f676045990d39415b7f8b09aa50b1df72e"),
+        "sprites": ([("inter", 64, [(0x96F4BE31, "00000021"), (0x00377F59, "00002100"), (0x168E8966, "00210000"), (0xA31DAE31, "21000000")])] + [("inter", 64, [(0x50D328ED, "00000021"), (0xA5802E9F, "00002100"), (0xDEDE05FC, "00210000"), (0xC0A43009, "21000000")])],
+                 0x1000000, "01923bc1f5aba4eb1e0e45c5afb176a0f0d8c82a9c494bb504c043d65a9b83ee"),
+        "sound": (_rep(("part", 0x1D61D836), 4) + [("part", 0xB6F9BB43)] + [("part", 0x38C26418)] + [("part", 0x4D402C31)],
+                 0x400000, "ffd780dd6324d8a9e78068b1627f3ffbe9a94f2de60f60f8639838a362424c97"),
+    },
+}
+
+# svfo (no upstream MRA): MAME's ROM_START( svfo ) = svf with the two program EPROMs ic17 / ic8 of the original revision
+_clone("svf", "svfo", "Super Visual Football: European Sega Cup",
+       {0x1F383B00: (0x654D8C95, "epr-16872.ic17"), 0xF7061BD7: (0xE0D0CAC0, "epr-16871.ic8")}, "1d9f2b29a69094e03047d612205a3880ef633e402306b66ff51f02c01eb85af8")
 
 
 def scan(sources):

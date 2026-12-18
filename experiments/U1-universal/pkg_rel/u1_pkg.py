@@ -6,6 +6,7 @@ No ROM data: an instance JSON names files the user supplies; a configuration fil
   u1_pkg.py write      writes pkg/Assets/s32univ/mmnbass.S32Univ/<set>.json for every game (the committed instance files)
   u1_pkg.py check      the committed instance files equal what `write` would produce, and there is one per game, nothing else
   u1_pkg.py cfg <dir>  writes <dir>/<set>_u1cfg.bin for every game (u1_cfg.make; package_rel.sh stages them in Assets/s32univ/common)
+  u1_pkg.py check-cfg-fx <dir>  v0.4.0: the fx sets' files in <dir> = u1_cfg.make(games_fx/<set>.json), sha256 = cfg_files_fx.sha256
 
 Instance JSON (Analogue "instance json", fetched 2026-11-14; the pattern of a released multi-game core, TheDiscordian/openfpga-pacman:
 data slot 0 "Game" with parameters 0x113 and extension json, ROM slots without filenames, instance files in the core folder,
@@ -38,17 +39,25 @@ def cfg_name(s):
     return f"{s}_u1cfg.bin"
 
 
-def profile(s):   # the System 32 build profile a set runs on: a3 (Alien3) or std (every other set)
-    return "a3" if s.startswith("alien3") else "std"
+# v0.4.0 (Michael 2026-12-17): the sets of the fx bitstream (core "fx", fx.rbf_r), each accepted on hardware with this bitstream.
+# Their game files are experiments/U1-universal/games_fx/<set>.json (the fx profile's; never games/). games_fx also holds holo
+# (Holosseum), which the fx RTL's compiled scope includes but which is NOT released (no hardware acceptance): it is not listed here.
+FX_SETS = ("svf", "svfo", "svs", "jleague", "jleagueo", "darkedge", "darkedgej", "brival", "brivalj", "dbzvrvs")
+FX_CFG_MANIFEST = HERE / "cfg_files_fx.sha256"   # the fx sets' configuration-file identity (games/cfg_files.sha256 holds the others)
+CORE_PROFILE = {"std": "std", "alien3": "a3", "fx": "fx"}   # core.json core name -> build profile
+
+
+def profile(s):   # the System 32 build profile a set runs on: a3 (Alien3), fx (FX_SETS) or std (every other set)
+    return "a3" if s.startswith("alien3") else "fx" if s in FX_SETS else "std"
 
 
 def release_mapping():
-    """{profile: bitstream id} declared by the templates' core.json (Codex V030-PUB r1 #7: the ONE source of the mapping): two cores =
-    std -> the id of core "std", a3 -> the id of core "alien3"; one core = None (every set id 0). PKG_BITSTREAMS, if set, must repeat
-    exactly this mapping (it can never change it)."""
+    """{profile: bitstream id} declared by the templates' core.json (Codex V030-PUB r1 #7: the ONE source of the mapping): several cores =
+    each core's profile (CORE_PROFILE: std, alien3 -> a3, fx) -> its id; one core = None (every set id 0). PKG_BITSTREAMS, if set, must
+    repeat exactly this mapping (it can never change it)."""
     cj = Path(os.environ.get("PKG_TEMPLATES", HERE)) / "Cores" / os.environ.get("PKG_CORE", "mmnbass.System32") / "core.json"
     cores = json.loads(cj.read_text())["core"]["cores"]
-    m = None if len(cores) == 1 else {"std": next(c["id"] for c in cores if c["name"] == "std"), "a3": next(c["id"] for c in cores if c["name"] == "alien3")}
+    m = None if len(cores) == 1 else {CORE_PROFILE[c["name"]]: c["id"] for c in cores}
     env = os.environ.get("PKG_BITSTREAMS", "")
     if env and (m is None or dict((k, int(i)) for k, i in (x.split(":") for x in env.split(","))) != m):
         sys.exit(f"refusing: PKG_BITSTREAMS={env!r} disagrees with the templates' core.json ({m})")
@@ -73,12 +82,21 @@ def text(s):
     return json.dumps(instance(s), indent=2) + "\n"
 
 
+def fx_released():   # FX_SETS while the templates declare the fx core; none otherwise
+    m = release_mapping()
+    return list(FX_SETS) if m and "fx" in m else []
+
+
+def game_file(s):   # the game file of set s (games/ or, for an fx set, games_fx/)
+    return U1 / ("games_fx" if s in FX_SETS else "games") / f"{s}.json"
+
+
 def sets():
-    return [p.stem for p in u1_cfg.games()]
+    return [p.stem for p in u1_cfg.games()] + fx_released()
 
 
 def inst_name(s):   # the instance file of set s: its full title (u1_cfg.instance_stem)
-    return u1_cfg.instance_stem(json.loads((U1 / "games" / f"{s}.json").read_text())) + ".json"
+    return u1_cfg.instance_stem(json.loads(game_file(s).read_text())) + ".json"
 
 
 def main(a):
@@ -100,9 +118,21 @@ def main(a):
         print("U1 PKG CHECK", "PASS" if not bad else f"FAIL ({bad})"); return 1 if bad else 0
     if len(a) == 2 and a[0] == "cfg":
         d = Path(a[1]); d.mkdir(parents=True, exist_ok=True)
-        for p in u1_cfg.games():
-            (d / cfg_name(p.stem)).write_bytes(u1_cfg.make(json.loads(p.read_text())))
+        for s in sets():
+            (d / cfg_name(s)).write_bytes(u1_cfg.make(json.loads(game_file(s).read_text())))
         print(f"{len(sets())} configuration files -> {d}"); return 0
+    if len(a) == 2 and a[0] == "sets-not-fx":   # package_rel.sh: the configuration files u1_cfg.py check-files covers (games/ only)
+        print("\n".join(str(Path(a[1]) / cfg_name(p.stem)) for p in u1_cfg.games())); return 0
+    if len(a) == 2 and a[0] == "check-cfg-fx":   # v0.4.0: every released fx set's file in <dir> = u1_cfg.make(games_fx/<set>.json) = the manifest's sha256
+        import hashlib
+        want = dict(reversed(ln.split()) for ln in FX_CFG_MANIFEST.read_text().splitlines() if ln.strip())
+        bad = 0 if sorted(want) == sorted(f"{s}.cfg" for s in FX_SETS) else 1
+        if bad: print(f"FAIL {FX_CFG_MANIFEST.name} names {sorted(want)}, not the fx sets")
+        for s in fx_released():
+            made = u1_cfg.make(json.loads(game_file(s).read_text())); f = Path(a[1]) / cfg_name(s)
+            ok = f.is_file() and f.read_bytes() == made and hashlib.sha256(made).hexdigest() == want.get(f"{s}.cfg"); bad += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {cfg_name(s)} == made == {FX_CFG_MANIFEST.name}")
+        print("FX CFG CHECK", "PASS" if not bad else f"FAIL ({bad})"); return 1 if bad else 0
     print(__doc__); return 2
 
 

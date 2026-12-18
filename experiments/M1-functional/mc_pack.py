@@ -14,6 +14,11 @@ Why this is exactly equivalent (v2_useq.sv): every word issues in one advancing 
 cw: fall-through 157, jump 158, branch 159, call 160, return 161); stall / !ce re-issue the same word and gate the push / pop (166,
 177-180); the datapath decodes NXT only as == 5 / == 6 (v2_core.sv 151, 459) and never reads JADDR (or upc), so a word sequence
 that agrees in every other bit, in NXT == 2/5/6 and in the branch condition gives the same datapath behaviour cycle for cycle.
+U12 (lib/u10, fx sequencer v2_useq_fx / v2_core_fx with SEQ_FX = 1, builder group sq; LIB-U12 review r1 #4): there the sequencer also
+reads JADDR on NXT 5 (the dispatch word's interrupt target) and the core reads CPOL on NXT 1 (the exit form, which may dispatch). The
+pass keeps both: the dispatch word's JADDR is a word address it relocates like any jump target (setj below), and CPOL is an ordinary
+compared bit (tail_merge only merges words equal apart from JADDR); the builder refuses CPOL on any word but a branch or a jump before
+and after packing (review r1 #5), so a fall-through that becomes a jump never turns into an exit form. mc_equiv.py follows both edges.
 The pass asserts its own preconditions (no NXT 7, no fall-through off the end, call sites at static stack depth <= 3) and the
 result is checked independently by experiments/MC-compact/mc_equiv.py (product exploration of both images)."""
 from pathlib import Path
@@ -61,6 +66,12 @@ def parse_mode(mode):
     return s
 
 
+def is_jump(w):
+    """the word's JADDR is a control target: NXT 1 / 2 / 3, and (U12, lib/u10 sq images only) a dispatch word (NXT 5) with a non-zero
+    JADDR = its interrupt target (v2_core_fx SEQ_FX = 1). Every older image has JADDR 0 on its NXT 5 words: unchanged for them."""
+    return nxt(w) in (1, 2, 3) or (nxt(w) == 5 and jad(w) != 0)
+
+
 def roots(sym, dtab, mtab):
     return sorted({0, sym["reset"], sym["disp"]} | ({sym["irq_entry"]} if "irq_entry" in sym else set())
                   | {v & 0xFFF for v in dtab.values()} | {v & 0xFFF for v in mtab.values()})
@@ -95,7 +106,7 @@ def stack_depths(p, dtab, mtab):
             assert st, f"return at {a} with an empty stack"
             work.append((st[-1], st[:-1]))
         elif n == 5:
-            work += [(t, st) for t in DT]
+            work += [(t, st) for t in DT] + ([(j, st)] if j else [])   # U12 sq: + the interrupt target
         elif n == 6:
             work += [(t, st) for t in MT]
         else:
@@ -106,7 +117,7 @@ def stack_depths(p, dtab, mtab):
 def relocate(q, old_of_new, sym, dtab, mtab, newaddr):
     """q: new words whose JADDR (NXT 1/2/3) still hold OLD addresses; newaddr: old -> new."""
     for i, w in enumerate(q):
-        if nxt(w) in (1, 2, 3):
+        if is_jump(w):
             assert jad(w) in newaddr, f"new word {i} refers to dropped word {jad(w)}"
             q[i] = setj(w, j=newaddr[jad(w)])
     for k in list(sym):
@@ -128,7 +139,7 @@ def tail_merge(p, sym, dtab, mtab):
 
     def succ(a):
         n = nxt(p[a]); j = jad(p[a])
-        return {0: (a + 1,), 1: (j,), 2: (j, a + 1), 3: (j, a + 1)}.get(n, ())
+        return {0: (a + 1,), 1: (j,), 2: (j, a + 1), 3: (j, a + 1), 5: ((j,) if j else ())}.get(n, ())   # U12 sq: NXT 5 interrupt target
 
     for a in range(N):
         assert nxt(p[a]) != 7, f"NXT 7 at {a}"
@@ -204,7 +215,7 @@ def tail_merge(p, sym, dtab, mtab):
     q, jumps = [], 0
     for i, c in enumerate(order):
         a = first[c]; w = p[a]; n = nxt(w)
-        if n in (1, 2, 3):
+        if is_jump(w):
             w = setj(w, j=addr[cls[jad(w)]])
         if n in (0, 2, 3) and (i + 1 >= len(order) or order[i + 1] != F[c]):
             assert n == 0, f"hard fall-through of class at {a} not placed"
@@ -228,7 +239,7 @@ def trampolines(p, sym, dtab, mtab, zero_only):
     dep = stack_depths(p, dtab, mtab)
     entry = set(roots(sym, dtab, mtab)) | set(sym.values())
     for a, w in enumerate(p):
-        if nxt(w) in (1, 2, 3):
+        if is_jump(w):
             entry.add(jad(w))
         if nxt(w) == 3:
             entry.add(a + 1)                        # return point

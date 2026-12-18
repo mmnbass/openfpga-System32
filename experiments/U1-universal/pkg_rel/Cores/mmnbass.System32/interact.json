@@ -61,6 +61,22 @@
             "name": "Shares P1"
           }
         ]
+      },
+      {
+        "name": "Operator: SERVICE",
+        "id": 4,
+        "type": "action",
+        "enabled": true,
+        "address": "0x9000000C",
+        "value": 2
+      },
+      {
+        "name": "Operator: TEST",
+        "id": 5,
+        "type": "action",
+        "enabled": true,
+        "address": "0x9000000C",
+        "value": 1
       }
     ],
     "messages": []

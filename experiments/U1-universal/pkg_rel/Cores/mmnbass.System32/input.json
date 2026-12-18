@@ -22,17 +22,17 @@
           },
           {
             "id": 3,
-            "name": "Button 3 (alt)",
+            "name": "Btn 4 / Btn 3 alt",
             "key": "pad_btn_y"
           },
           {
             "id": 4,
-            "name": "Service (operator buttons on)",
+            "name": "Btn 5 / Service",
             "key": "pad_trig_l"
           },
           {
             "id": 5,
-            "name": "Test (operator buttons on)",
+            "name": "Btn 6 / Test",
             "key": "pad_trig_r"
           },
           {

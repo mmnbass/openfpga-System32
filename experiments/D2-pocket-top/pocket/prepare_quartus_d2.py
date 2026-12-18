@@ -76,6 +76,143 @@ AU3_SDC = HERE / "d2_au3_constraints.sdc"        # au3 only: appended after the 
 BASELINE = ROOT / "experiments/P1-pocket-top/BASELINE_S2.md"
 # U1b (Michael 2026-11-14, "a univ-only fitter hold-optimization margin, not an RTL change"): appended to the core SDC for --config univ only
 UNIV_SDC_FRAGMENT = "experiments/U1-universal/pocket/u1_fit_hold.sdc"
+# lib/xfit (profile fx, U11 / U12): the fx core instantiates the GENERATED CPU wrapper s32_v60_fx (3,072-word store) as v60, and the
+# wrapper the GENERATED fx core v2_core_fx (U12: fx sequencer, split store) as core, so its V2 registers are
+# s32_core:core|s32_v60_fx:v60|v2_core_fx:core|*. The project's copy of the core SDC (and only fx's) gets exactly these replacements,
+# each with the occurrence count the shared SDC has today (a different count refuses the project); the repository SDC files never change.
+# Every other profile / configuration: no replacement, bytes unchanged. Recorded in run.json as sdc_profile_subst (fx only).
+PROFILE_SDC_SUBST = {"fx": (("s32_v60:v60|v2_core:core", "s32_v60_fx:v60|v2_core_fx:core", 2),)}
+# lib/xfit HOLD_MULDIV (2026-12-08): the fx-only fitter-only hold target A13 (experiments/FX-profile/fx_fit_hold.sdc), appended AFTER the
+# replaced rel SDC (its text names the fx hierarchy itself and is not replaced); recorded in run.json as sdc_profile_fragment {path, sha256}.
+# Every other profile / configuration: no fragment, bytes unchanged.
+PROFILE_SDC_FRAGMENT = {"fx": "experiments/FX-profile/fx_fit_hold.sdc"}
+
+
+# lib/xfit (profile fx, U12 M10K): the fx store is two ROMs, cstore (words 0 .. CS_LO-1, v2_cstore.hex) and cstore_hi (CS_LO .. depth-1,
+# v2_cstore_hi.hex, zero-padded), written by lib/u10's cs_split.py (which reads both back and compares them with the image). Only for fx;
+# every other profile's project gets no _hi file. The store shape is the generated wrapper's `define defaults (U11_CS_DEPTH, U12_CS_SPLIT)
+# unless a VERILOG_MACRO names them (C1 admits only upstream's macros, so in the fit path: the defaults, 3072 / split).
+FX_WRAPPER = ROOT / "experiments/U1-universal/rtl/derived/s32_v60_fx.sv"
+CS_SPLIT_TOOL = "experiments/U10-throughput/cs_split.py"
+CS_LO = 2048
+CS_HI_FILE = "v2_cstore_hi.hex"
+
+
+def fx_store_shape(macros=()):
+    """(depth, split) of the fx control store: a macro "U11_CS_DEPTH=n" / "U12_CS_SPLIT=v" if present, else the wrapper's `define."""
+    t = FX_WRAPPER.read_text()
+
+    def get(name):
+        for m in macros:
+            if m.startswith(name + "="):
+                return m.split("=", 1)[1]
+        mm = re.search(rf"^\s*`define\s+{name}\s+(\S+)", t, re.M)
+        if not mm:
+            raise SystemExit(f"refusing: cannot read {name} from {FX_WRAPPER.relative_to(ROOT)}")
+        return mm.group(1)
+    split = {"1'b1": True, "1": True, "1'b0": False, "0": False}.get(get("U12_CS_SPLIT"))
+    if split is None:
+        raise SystemExit(f"refusing: U12_CS_SPLIT {get('U12_CS_SPLIT')!r} is not 0 / 1")
+    return int(get("U11_CS_DEPTH")), split
+
+
+FX_IMAGE_CHECK = "experiments/U10-throughput/u11_image_check.py"
+
+
+def fx_define(name, macros=()):
+    """(0 | 1, source) of a 0 / 1 fx wrapper define: a macro "<name>=v" if present (source "QSF macro"), else the wrapper's `define."""
+    v, src = next(((m.split("=", 1)[1], "QSF macro") for m in macros if m.startswith(name + "=")), (None, None))
+    if v is None:
+        mm = re.search(r"^\s*`define\s+" + name + r"\s+(\S+)", FX_WRAPPER.read_text(), re.M)
+        if not mm:
+            raise SystemExit(f"refusing: cannot read {name} from {FX_WRAPPER.relative_to(ROOT)}")
+        v, src = mm.group(1), "wrapper default"
+    b = {"1'b1": 1, "1": 1, "1'b0": 0, "0": 0}.get(v)
+    if b is None:
+        raise SystemExit(f"refusing: {name} {v!r} is not 0 / 1")
+    return b, src
+
+
+def fx_seq(macros=()):
+    """(seq_fx, source) of the compiled fx sequencer form: a macro "U12_SEQ_FX=v" if present (source "QSF macro"), else the wrapper's
+    `define (source "wrapper default"). LIB-U12 review r1 #2: an image without sq (dispatch words with JADDR 0) under SEQ_FX 1 hangs on
+    the first interrupt, so the project's form is read, recorded and checked against the image."""
+    t = FX_WRAPPER.read_text()
+    v, src = next(((m.split("=", 1)[1], "QSF macro") for m in macros if m.startswith("U12_SEQ_FX=")), (None, None))
+    if v is None:
+        mm = re.search(r"^\s*`define\s+U12_SEQ_FX\s+(\S+)", t, re.M)
+        if not mm:
+            raise SystemExit(f"refusing: cannot read U12_SEQ_FX from {FX_WRAPPER.relative_to(ROOT)}")
+        v, src = mm.group(1), "wrapper default"
+    seq = {"1'b1": 1, "1": 1, "1'b0": 0, "0": 0}.get(v)
+    if seq is None:
+        raise SystemExit(f"refusing: U12_SEQ_FX {v!r} is not 0 / 1")
+    return seq, src
+
+
+def fx_image_check(mc_dir, macros=()):
+    """run lib/u10's u11_image_check.py on the built images with the project's store depth and sequencer form; -> its summary line.
+    Refuses (SystemExit) when the tool refuses the image (out-of-range targets, stack imbalance, image / SEQ_FX mismatch)."""
+    depth, _split = fx_store_shape(macros)
+    seq, _src = fx_seq(macros)
+    ff, _fsrc = fx_define("U13_SEQ_FF", macros)   # lib/u13 merge: the decoder form the project compiles (QSF macro, else wrapper default)
+    r = subprocess.run([sys.executable, "-B", str(ROOT / FX_IMAGE_CHECK), str(mc_dir), "--depth", str(depth), "--seq", str(seq), "--ff", str(ff)],
+                       capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip()
+    line = next((l for l in out.splitlines() if l.startswith("U11IMG ")), "")
+    if r.returncode != 0 or not line:
+        raise SystemExit(f"refusing: {FX_IMAGE_CHECK} (depth {depth}, SEQ_FX {seq}, SEQ_FF {ff}) refused the fx image:\n{out}")
+    return line
+
+
+def fx_cs_split(image, out, macros=()):
+    """write v2_cstore.hex / v2_cstore_hi.hex for the fx split store into out (cs_split.split, which verifies by read-back); -> the
+    run.json record. Refuses a store that is not split (the fx fit path compiles CS_SPLIT 1 only)."""
+    import importlib.util
+    depth, split = fx_store_shape(macros)
+    if not split or depth <= CS_LO:
+        raise SystemExit(f"refusing: fx store depth {depth} split {split}: the fx fit path expects the split store (CS_SPLIT 1, depth > {CS_LO})")
+    spec = importlib.util.spec_from_file_location("cs_split", ROOT / CS_SPLIT_TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        h = mod.split(image, out, depth=depth, lo=CS_LO)
+    except AssertionError as e:
+        raise SystemExit(f"refusing: cs_split.py: {e}")
+    n = sum(1 for l in Path(image).read_text().splitlines() if l.strip())
+    if n <= CS_LO and (Path(out) / "v2_cstore.hex").read_bytes() != Path(image).read_bytes():
+        raise SystemExit("refusing: cs_split.py changed v2_cstore.hex for an image of at most CS_LO words")
+    seq, seq_src = fx_seq(macros)
+    return {"tool": CS_SPLIT_TOOL, "tool_sha256": sha(ROOT / CS_SPLIT_TOOL), "lo": CS_LO, "depth": depth, "image_words": n,
+            CS_HI_FILE: h[CS_HI_FILE], "split": True, "seq_fx": seq,
+            "form_from": "QSF macro" if seq_src == "QSF macro" or any(m.startswith(("U11_CS_DEPTH=", "U12_CS_SPLIT=")) for m in macros)
+            else "wrapper default"}
+
+
+def profile_sdc(b, profile):
+    """the rel core-SDC bytes b with the profile's counted replacements (PROFILE_SDC_SUBST; none = b unchanged); SystemExit on a count
+    mismatch (the shared SDC changed under the replacement) or if the replacement text is already present."""
+    for frm, to, n in PROFILE_SDC_SUBST.get(profile, ()):
+        got, pre = b.count(frm.encode()), b.count(to.encode())
+        if got != n or pre:
+            raise SystemExit(f"refusing: profile {profile} SDC replacement {frm!r} -> {to!r}: {got} occurrence(s) (want {n}), {pre} already replaced")
+        b = b.replace(frm.encode(), to.encode())
+    return b
+
+
+def rel_sdc(profile):
+    """the rel project's core-SDC bytes: base + au + au3 + the univ fragment (A12), with the profile's counted replacements, then the
+    profile's fragment (PROFILE_SDC_FRAGMENT, fx only: A13); every other profile gets no fragment."""
+    b = profile_sdc((HERE / "d2_core_constraints.sdc").read_bytes() + AU_SDC.read_bytes() + AU3_SDC.read_bytes()
+                    + (ROOT / UNIV_SDC_FRAGMENT).read_bytes(), profile)
+    return b + ((ROOT / PROFILE_SDC_FRAGMENT[profile]).read_bytes() if profile in PROFILE_SDC_FRAGMENT else b"")
+
+
+def profile_fragment_rec(config, profile):
+    """run.json sdc_profile_fragment {path, sha256} for config rel with a profile that has a fragment (fx), else None (no key)."""
+    if config != "rel" or profile not in PROFILE_SDC_FRAGMENT:
+        return None
+    return {"path": PROFILE_SDC_FRAGMENT[profile], "sha256": sha(ROOT / PROFILE_SDC_FRAGMENT[profile])}
 MC_DIRS = ["experiments/M1-functional", "experiments/V2-datapath-floor", "tools"]
 MC_BUILDER = "experiments/M1-functional/m1_m11_microcode.py"
 # template lines that are the template's own core (HW-001's DROP list) or SignalTap
@@ -271,12 +408,15 @@ def main():
     elif src["config"] == "au3":   # AU3: the base SDC, the AU appendix and the AU3 appendix, each byte for byte
         (out / "core" / "core_constraints.sdc").write_bytes((HERE / "d2_core_constraints.sdc").read_bytes() + AU_SDC.read_bytes() + AU3_SDC.read_bytes())
     elif src["config"] == "rel":   # rel: the au3 SDC, then the univ-only hold fragment (A12), each byte for byte
-        (out / "core" / "core_constraints.sdc").write_bytes((HERE / "d2_core_constraints.sdc").read_bytes() + AU_SDC.read_bytes() + AU3_SDC.read_bytes()
-                                                             + (ROOT / UNIV_SDC_FRAGMENT).read_bytes())
+        (out / "core" / "core_constraints.sdc").write_bytes(rel_sdc(src.get("rel_profile")))   # lib/xfit: fx only (PROFILE_SDC_SUBST, PROFILE_SDC_FRAGMENT)
     else:
         shutil.copy2(HERE / "d2_core_constraints.sdc", out / "core" / "core_constraints.sdc")
     for src_n, dst_n in (("m1_cstore.hex", "v2_cstore.hex"), ("m1_dispatch.hex", "v2_dispatch.hex"), ("m1_mode.hex", "v2_mode.hex")):
         shutil.copy2(mc_out / src_n, out / dst_n)
+    cs_rec = (fx_cs_split(mc_out / "m1_cstore.hex", out, qmacros)          # lib/xfit U12: fx only (the split store's two files)
+              if src["config"] == "rel" and src.get("rel_profile") == "fx" else None)
+    if cs_rec is not None:                   # LIB-U12 r1 #2: the image must match the compiled sequencer form (and the store depth)
+        cs_rec["image_check"] = {"tool": FX_IMAGE_CHECK, "tool_sha256": sha(ROOT / FX_IMAGE_CHECK), "summary": fx_image_check(mc_out, qmacros)}
     shutil.copy2(ROOT / "references/s32/rtl/cpu/v25/s80x86/generated/microcode.bin", out / "microcode.bin")
     qlines = ["# SPDX-License-Identifier: GPL-3.0-or-later",
               "# GENERATED by experiments/D2-pocket-top/pocket/prepare_quartus_d2.py from gen_d2.py's d2_core.qip: paths rebased",
@@ -347,6 +487,13 @@ def main():
         rec["synth_set"] = a.synth_set
     if src.get("rel_profile"):               # PROF (prof/a3-spec): recorded only for a build profile of rel (gen_d2.py --rel-profile; univ: run.json unchanged)
         rec["rel_profile"] = src["rel_profile"]
+    if src["config"] == "rel" and src.get("rel_profile") in PROFILE_SDC_SUBST:   # lib/xfit: fx only (every other run.json unchanged)
+        rec["sdc_profile_subst"] = [{"from": f, "to": t_, "count": n} for f, t_, n in PROFILE_SDC_SUBST[src["rel_profile"]]]
+    pfr = profile_fragment_rec(src["config"], src.get("rel_profile"))   # lib/xfit HOLD_MULDIV: fx only (A13)
+    if pfr is not None:
+        rec["sdc_profile_fragment"] = pfr
+    if cs_rec is not None:                   # lib/xfit U12: fx only (every other run.json unchanged)
+        rec["cs_split"] = cs_rec
     if src["config"] in ("univ", "rel"):     # recorded only for univ / rel (the other configurations' run.json is unchanged)
         rec["sdc_univ_fragment"] = {"path": UNIV_SDC_FRAGMENT, "sha256": sha(ROOT / UNIV_SDC_FRAGMENT)}
     if pin_path is not None:

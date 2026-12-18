@@ -1,0 +1,37 @@
+{
+  "set": "brival",
+  "title": "Burning Rival (World)",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/Burning Rival (World).mra",
+  "descriptor": "20000283000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x20: has_ppi (i8255, buttons 4-6); byte 2 = 0x02: prot_sel = PROT_BRIVAL (MAME init_brival: the word-read handler at 0x20BA00-0x20BA07 and the write handler at 0xA00000-0xA00FFF)",
+  "input_profile": 3,
+  "input_profile_note": "3 = Burning Rival (MAME brival): buttons 1-3 on P1_A / P2_A bits 0-2; buttons 4 / 5 / 6 on 8255 port B: player 1 bits 5 / 4 / 7, player 2 bits 0 / 1 / 2 (fx_controls)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "f860dd10",
+    "fl0": "987d3920",
+    "sum1": "6f342154",
+    "fl1": "60b61988",
+    "sum2": "9895ca20",
+    "fl2": "3570ad88"
+  },
+  "expected_sums_source": "checksums of the slot files built privately from this ROM set with the upstream MRA layout (not ROM data); band off, not consumed",
+  "hiscore": {
+    "wram_offset": "8300",
+    "bytes": 74,
+    "first_byte": "42",
+    "marker_byte": "04",
+    "marker_offset": "49",
+    "tag": "000a"
+  },
+  "hiscore_note": "ranking (attract): 5 entries x 16 bytes at work RAM 0x208300; block = MAME hiscore.dat (208300, 0x4A bytes, start 0x42, end 0x04); headless MAME: block cleared at frame 1, defaults written at frame 14 ending with byte 0x49 = 0x04 (private hwtest-fx/hs_rc). EEPROM holds settings only.",
+  "hiscore_status": "CONFIGURED 2026-12-15 from MAME evidence; NOT yet shown in simulation (marker / restore / re-init after operator menu) nor on hardware",
+  "coin_chute": {
+    "eeprom_word": 11,
+    "bit": 8,
+    "individual_value": 1
+  },
+  "coin_chute_note": "COIN CHUTE TYPE = EEPROM word 11 bit 8 (0 = COMMON, the factory default; 1 = INDIVIDUAL); mirrored in the second copy (word 43). Measured 2026-12-15 in headless MAME 0.289 (private fx2/p2dir): COIN ASSIGNMENTS > COIN CHUTE TYPE changed in the game's own test menu, EEPROM diffed against an unchanged run and against a run that entered the menu without changes (word 5 is a settings-change counter, word 4 the checksum, so neither is the setting). With INDIVIDUAL the game credits COIN2 (SERVICE12 b3) to player 1 and COIN1 (b2) to player 2 (Coin 1 alone and Coin 2 alone, screenshots); fx_controls routes each controller's coin to its own player's line from this bit."
+}

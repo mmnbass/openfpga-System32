@@ -1,9 +1,14 @@
-Sega System 32 for Analogue Pocket, v0.3.1.
-One core for all four games. At launch the core asks for a Game file, one per game and region, named by the full title:
+Sega System 32 for Analogue Pocket, v0.4.0.
+One core for nine games. At launch the core asks for a Game file, one per game and region, named by the full title:
   Golden Axe - The Revenge of Death Adder (World, Rev B / US, Rev A / Japan)
   Spider-Man - The Videogame (World / US, Rev A / Japan)
   SegaSonic The Hedgehog (Japan, rev. C / Japan, prototype)
   Alien3 - The Gun (World / US, Rev A / Japan)
+  Super Visual Football - European Sega Cup (Rev A / original), Super Visual Soccer - Sega Cup (US, Rev A)
+  The J.League 1994 (Japan, Rev A / Japan)
+  Dark Edge (World / Japan)
+  Burning Rival (World / Japan)
+  Dragon Ball Z - V.R. V.S. (Japan, Rev A)
 To change game, load another Game file from the core menu (the core reloads fully) or quit and launch again.
 
 Players: with the Analogue Dock, controllers 1-4 = players 1-4; handheld = player 1 only. Every set starts with its own factory
@@ -20,15 +25,20 @@ Alien3: the D-pad (or a docked analog stick) aims the gun sight, A or Start = tr
 button; a USB mouse on the Dock aims for player 1 (left = trigger, right = second button, middle = insert coin; core menu > Mouse speed).
 With a mouse and a controller on the Dock: core menu > Controller 1 + mouse = Shares P1 (default: both control player 1)
 or Plays P2 (controller 1 is player 2).
+New in v0.4.0: the soccer games, Dark Edge, Burning Rival and Dragon Ball Z (two players; buttons 1-6 = A, B, X, Y, L, R in
+the game's order). Operator buttons OFF (default): L and R are game buttons; ON: controller 1's L = SERVICE, R = TEST. The core
+menu items Operator: SERVICE / Operator: TEST work in these five games only.
 Dock set-up: connect the controllers and the mouse you want before launching the core; the Dock decides which controller is
 which player. After changing them, return to the Pocket menu and launch the core again.
 Pause: the game pauses while the Pocket menu is open (silent while paused). A button held while the menu is open is ignored
 after it closes until you release it.
-Saves: one per Game file, written on exit: the game's settings and its high-score table (Spider-Man, SegaSonic rev. C, Alien3).
+Saves: one per Game file, written on exit: the game's settings and its high-score table (Spider-Man, SegaSonic rev. C, Alien3;
+Dark Edge and Burning Rival too, verified in simulation, not yet observed on hardware).
 High scores are kept through a visit to the operator menu (after leaving it, let the game run a few seconds before opening
 the Pocket menu or quitting); the game's own clear still clears them.
 
-Updating from v0.3.0: install over it. Your ROM files, Game files, saves and core menu settings are kept.
+Updating from v0.3.1 or v0.3.0: install over it. Your ROM files, Game files, saves and core menu settings are kept. For the new
+games, add their ROM files (plugin or build_roms.py).
 Updating from v0.2.0: install over it. The eight Game files are replaced by new ones with the same names (they now select
 their build of the core); your ROM files and saves (each game's settings and high scores) are kept and nothing needs to be rebuilt. The new core menu items start at their defaults. For Alien3, add its ROM files (plugin or build_roms.py).
 Updating from v0.1.0: delete the old Game files ga2u.json and spidman.json (or those games are listed twice) and rename your

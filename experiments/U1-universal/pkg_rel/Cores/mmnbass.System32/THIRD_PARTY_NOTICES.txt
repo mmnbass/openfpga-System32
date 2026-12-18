@@ -1,6 +1,6 @@
 Sega System 32 for Analogue Pocket (mmnbass.System32): third-party notices
 
-The two bitstreams in this folder (bitstream.rbf_r and a3.rbf_r) are
+The three bitstreams in this folder (bitstream.rbf_r, a3.rbf_r and fx.rbf_r) are
 synthesized forms of the source code at
 https://github.com/mmnbass/openfpga-System32 . They are
 distributed under the GNU General Public License version 3 or later; the full

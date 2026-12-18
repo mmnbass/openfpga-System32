@@ -1,0 +1,32 @@
+{
+  "instance": {
+    "magic": "APF_VER_1",
+    "data_path": "",
+    "core_select": {
+      "id": 2,
+      "select": true
+    },
+    "data_slots": [
+      {
+        "id": 1,
+        "filename": "dbzvrvs_main.bin"
+      },
+      {
+        "id": 2,
+        "filename": "dbzvrvs_tiles.bin"
+      },
+      {
+        "id": 3,
+        "filename": "dbzvrvs_sprites.bin"
+      },
+      {
+        "id": 7,
+        "filename": "dbzvrvs_sound.bin"
+      },
+      {
+        "id": 6,
+        "filename": "dbzvrvs_u1cfg.bin"
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "set": "svfo",
+  "title": "Super Visual Football: European Sega Cup",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/The J.League 1994.mra",
+  "mra_note": "no upstream MRA for svfo. Its board descriptor is J.League's (protection selector 6 = s32_prot_jleague), NOT svf's: root cause FX1-HW1 (2026-12-15). svfo writes the J.League protection window (team byte to 0x20F704) when Start is pressed, as jleagueo does; MAME's svfo entry uses init_svf (no handler) and stalls on the start screen, exactly as FX1 did on hardware with svf's descriptor 00000083. Headless MAME with the handler's behaviour applied (same inputs): league mode, team selection and a match by frame 12,000; without it: stall (control). Evidence private: hwtest-fx/svfo_rc.",
+  "descriptor": "00000683000000000000000000000000",
+  "descriptor_note": "as jleague / jleagueo (FX1-HW1): same board as svf plus the J.League protection handler",
+  "input_profile": 1,
+  "input_profile_note": "1 = generic System 32 wiring (MAME system32_generic): buttons 1-3 on P1_A / P2_A bits 0-2, COIN1 / COIN2 on SERVICE12 bits 2 / 3, START1 / START2 on bits 4 / 5 (fx_controls)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "00000000",
+    "fl0": "00000000",
+    "sum1": "00000000",
+    "fl1": "00000000",
+    "sum2": "00000000",
+    "fl2": "00000000"
+  },
+  "expected_sums_source": "not recorded (band off, not consumed)",
+  "status": "NOT SIMULATED: census + bench classification 9,693 addresses all supported (attract only, census ran with svf's descriptor). FX1 hardware with svf's descriptor: boots, takes credits, stalls at Start (FX1-HW1). Descriptor changed to J.League's 2026-12-15; MAME with the handler reaches gameplay; gameplay census (12,000 frames, to a penalty shoot-out) classified against fx image A: 20,363 addresses all supported; hardware with the new descriptor UNVERIFIED"
+}

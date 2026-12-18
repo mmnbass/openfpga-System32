@@ -67,11 +67,13 @@ def main():
                          "univ (U1): sp with the universal top/core (experiments/U1-universal: run-time board configuration slot, EEPROM "
                          "persistence, V25 stub gated by has_v25) and upstream s32_io.sv (UNIV_EEP_MODEL=mame: the WC-sim variant, diagnostic only); "
                          "rel (release/s32-v1): au3 with the universal top/core (experiments/U1-universal/rtl/derived/d2_core_top_rel.sv) and upstream s32_io.sv")
-    ap.add_argument("--rel-profile", choices=("univ", "a3", "std"), default="univ",
+    ap.add_argument("--rel-profile", choices=("univ", "a3", "std", "fx"), default="univ",
                     help="--config rel only (prof/a3-spec, experiments/U1-universal/prof_derive.py): the BUILD PROFILE of the release top. univ (default): "
                          "the universal top d2_core_top_rel.sv, every output of this script unchanged; a3: the Alien3 light-gun profile top "
                          "d2_core_top_a3.sv; std: the mirror profile top d2_core_top_std.sv (derivation / lint only). Only the top file differs: "
-                         "every other compiled file is the shared one. sources.json records rel_profile when it is not univ")
+                         "every other compiled file is the shared one. sources.json records rel_profile when it is not univ. "
+                         "fx (lib/fx, simulation bring-up): the top d2_core_top_fx.sv, the fx core variant s32_core_d2_fx.sv INSTEAD of "
+                         "s32_core_d2_univ.sv, + rtl/fx_controls.sv and rtl/fx_pr_hold.sv; the univ / a3 / std outputs are unchanged")
     ap.add_argument("--t80-sim", help="au / au3 / rel only, SIMULATION list only: the GHDL Verilog netlist of upstream T80s (never synthesised)")
     a = ap.parse_args()
     if a.t80_sim and a.config not in ("au", "au3", "rel"):
@@ -103,6 +105,7 @@ def main():
     dcore = HERE / {"fit": "rtl/derived/s32_core_d2_fit.sv", "s2": "rtl/derived/s32_core_d2.sv", "sp": "rtl/derived/s32_core_d2_sp.sv",
                     "au": "rtl/derived/s32_core_d2_sp.sv", "au3": "rtl/derived/s32_core_d2_sp.sv",
                     "univ": "../U1-universal/rtl/derived/s32_core_d2_univ.sv", "rel": "../U1-universal/rtl/derived/s32_core_d2_univ.sv"}[a.config]
+    if a.rel_profile == "fx": dcore = U1 / "rtl/derived/s32_core_d2_fx.sv"   # PROF fx: its generated core variant (prof_derive.py)
     dsnd = (HERE / "rtl/derived/s32_soundsys_d2_au.sv" if au_like else          # au / au3 / rel: + the mixer-input registers (timing)
             HERE / "rtl/derived/s32_soundsys_d2.sv" if a.config in ("fit", "sp", "univ") else snd)
     spr = ROOT / "references/s32/rtl/video/s32_sprite.sv"; assert spr in files
@@ -123,7 +126,7 @@ def main():
     wq = HERE / {"sp": "rtl/derived/d2_load_wq3.sv", "au": "rtl/derived/d2_load_wq4.sv", "au3": "rtl/derived/d2_load_wq3.sv",
                  "univ": "rtl/derived/d2_load_wq3.sv", "rel": "rtl/derived/d2_load_wq3.sv"}[a.config] if sp_like else P1 / "rtl/p1_load_wq.sv"
     topf = ({"univ": U1 / "rtl/derived/d2_core_top_univ.sv",
-             "rel": U1 / {"univ": "rtl/derived/d2_core_top_rel.sv", "a3": "rtl/derived/d2_core_top_a3.sv", "std": "rtl/derived/d2_core_top_std.sv"}[a.rel_profile]}.get(a.config) or   # PROF: the profile's top
+             "rel": U1 / {"univ": "rtl/derived/d2_core_top_rel.sv", "a3": "rtl/derived/d2_core_top_a3.sv", "std": "rtl/derived/d2_core_top_std.sv", "fx": "rtl/derived/d2_core_top_fx.sv"}[a.rel_profile]}.get(a.config) or   # PROF: the profile's top
             HERE / {"sp": "rtl/derived/d2_core_top_sp.sv", "au": "rtl/derived/d2_core_top_au.sv", "au3": "rtl/derived/d2_core_top_au3.sv"}[a.config]) if sp_like else HERE / "rtl/d2_core_top.sv"
     verify = HERE / {"sp": "rtl/derived/d2_slot_verify3.sv", "au": "rtl/derived/d2_slot_verify4.sv", "au3": "rtl/derived/d2_slot_verify3.sv",
                      "univ": "rtl/derived/d2_slot_verify3.sv", "rel": "rtl/derived/d2_slot_verify3.sv"}[a.config] if sp_like else HERE / "rtl/d2_slot_verify.sv"
@@ -146,17 +149,25 @@ def main():
     if u1_like:   # U1: Spider-Man's Save-slot read-back and the configuration register file, before the top
         synth[synth.index(topf):synth.index(topf)] = [ROOT / "experiments/SM1-spidman/rtl/sm_eep_bridge_rd.sv", U1 / "rtl/u1_board_cfg.sv",
                                                       U1 / "rtl/u1_wram_pr.sv", U1 / "rtl/u1_hiscore.sv", U1 / "rtl/u1_spr_eng_if.sv",
-                                                      U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv", U1 / "rtl/u1_analog.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
+                                                      U1 / "rtl/u1_sram_arb.sv", U1 / "rtl/u1_gun.sv"] + (   # A3-SR: external sprite RAM; A3: guns (s32_lightgun comes with upstream's list)
                                                       [U1 / "rtl/u1_v25_text.sv"] if a.config == "rel" else []) + (   # O2-min: the std top's handshake-text capture (compiled, unused, in a3)
-                                                      [U1 / "rtl/u1_video.sv", U1 / "rtl/u1_save_rd.sv"] if a.config == "rel" else [])   # SN: the work RAM's protection port; SN2: rel's video bridge
+                                                      [U1 / "rtl/u1_video.sv", U1 / "rtl/u1_save_rd.sv"] if a.config == "rel" else []) + (   # SN: the work RAM's protection port; SN2: rel's video bridge
+                                                      [U1 / "rtl/fx_controls.sv", U1 / "rtl/fx_pr_hold.sv", U1 / "rtl/fx_opreq.sv",   # FX2: operator requests + diagnostic line
+                                                       
+                                                       U1 / "rtl/derived/s32_v60_bus_fm.sv", U1 / "rtl/derived/s32_v60_fx.sv",
+                                                       U1 / "rtl/derived/v2_useq_fx.sv", U1 / "rtl/derived/v2_core_fx.sv", U1 / "rtl/derived/v2_decode_fx.sv",
+                                                       U1 / "rtl/derived/sp_sdram_fx.sv"] if a.rel_profile == "fx" else [])   # PROF fx only (U10: the bus adapter; U11: the CPU wrapper; U12: the fx sequencer / core; U13: the fx decoder; U13S: the SDRAM controller with the render guard)
     # au: sync_fifo.sv names every dcfifo port; tb/sim_models/dcfifo_au_sim.sv = the P1 model + those ports (logic unchanged)
     dcf_sim = HERE / "tb/sim_models/dcfifo_au_sim.sv" if au_like else P1 / "rtl/sim/dcfifo_sim.sv"
     sim = [f for f in synth if f != HERE / "rtl/mf_pll_ga2.v"] + [
         HERE / "tb/sim_models/mf_pll_ga2_sim.v", HERE / "tb/sim_models/altddio_out_sim.v", HERE / "tb/sim_models/mf_datatable_sim.v",
         dcf_sim,
         M1TB / "v2_sim_observer.sv", M1TB / "v2_sim_checks.sv", WC / "rtl/wc_watchdog.sv",
-        HERE / "tb/d2_v2_binds.sv", HERE / "tb/d2_v2_monitor.sv"] + ([HERE / "tb/d2_au_monitor.sv"] if au_like else []) + [
+        (ROOT / "experiments/U10-throughput/tb/derived/d2_v2_binds_fx.sv" if a.rel_profile == "fx" else HERE / "tb/d2_v2_binds.sv"), (ROOT / "experiments/U10-throughput/tb/derived/d2_v2_monitor_fx.sv" if a.rel_profile == "fx"   # U11: fx only
+                                     else HERE / "tb/d2_v2_monitor.sv")] + ([HERE / "tb/d2_au_monitor.sv"] if au_like else []) + (
+        [ROOT / "experiments/U10-throughput/tb/u10_obs.sv", ROOT / "experiments/U10-throughput/tb/u13s_slack_obs.sv"] if a.rel_profile == "fx" else []) + [   # U10: fx only, simulation only; U13S: the render-slack observer
         HERE / "tb/d2_tb.sv"]
+    if a.rel_profile == "fx": sim.append(U1 / "tb/fx_pr_hold_chk.sv")   # PROF fx, SIMULATION list only: the request holder's checker (bind)
     t80_sim = Path(a.t80_sim).resolve() if a.t80_sim else None
     if t80_sim is not None:                   # au simulation: the GHDL T80s netlist before everything (module T80s)
         sim = [t80_sim] + sim
@@ -196,7 +207,7 @@ def main():
     tsha = {f: hashlib.sha256((T / f).read_bytes()).hexdigest() for f in ("core/core_bridge_cmd.v", "apf/common.v", "apf/apf_top.v", "ap_core.qsf")}
     (out / "sources.json").write_text(json.dumps({"upstream_s32": e1.sh("git", "-C", str(e1.S32), "rev-parse", "HEAD"),
         "n_synth": len(synth), "n_sim": len(sim), "macros": macros, "template": str(T), "template_sha256": tsha,
-        "config": a.config, "core": str(dcore.relative_to(HERE)), "soundsys": str(dsnd), "sprite": str(dspr),
+        "config": a.config, "core": os.path.relpath(dcore, HERE), "soundsys": str(dsnd), "sprite": str(dspr),
         "eeprom_model": "upstream (s32_io.sv)" if eep_upstream else "mame (WC-sim s32_io_eep_mame.sv)",
         **({"t80_sim": str(t80_sim) if t80_sim else None} if au_like else {}),
         **({"rel_profile": a.rel_profile, "top": str(topf.relative_to(ROOT))} if a.rel_profile != "univ" else {})}, indent=2))   # PROF: recorded only for a profile (univ: unchanged)

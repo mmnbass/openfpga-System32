@@ -1,0 +1,38 @@
+{
+  "set": "brivalj",
+  "title": "Burning Rival (Japan)",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/_alternatives/_Burning Rival/Burning Rival (Japan).mra",
+  "descriptor": "20000283000000000000000000000000",
+  "descriptor_note": "as brival",
+  "input_profile": 3,
+  "input_profile_note": "as brival",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "00000000",
+    "fl0": "00000000",
+    "sum1": "00000000",
+    "fl1": "00000000",
+    "sum2": "00000000",
+    "fl2": "00000000"
+  },
+  "expected_sums_source": "not recorded (band off, not consumed)",
+  "status": "NOT SIMULATED: ROM set obtained 2026-12-14; census + bench classification only (12,453 addresses, all supported)",
+  "hiscore": {
+    "wram_offset": "8300",
+    "bytes": 74,
+    "first_byte": "42",
+    "marker_byte": "04",
+    "marker_offset": "49",
+    "tag": "000b"
+  },
+  "hiscore_note": "ranking (attract): 5 entries x 16 bytes at work RAM 0x208300; block = MAME hiscore.dat (208300, 0x4A bytes, start 0x42, end 0x04); headless MAME: block cleared at frame 1, defaults written at frame 14 ending with byte 0x49 = 0x04 (private hwtest-fx/hs_rc). EEPROM holds settings only. Same layout and default table as the World set (work-RAM dumps compared 2026-12-15); own tag.",
+  "hiscore_status": "CONFIGURED 2026-12-15 from MAME evidence; NOT yet shown in simulation (marker / restore / re-init after operator menu) nor on hardware",
+  "coin_chute": {
+    "eeprom_word": 11,
+    "bit": 8,
+    "individual_value": 1
+  },
+  "coin_chute_note": "COIN CHUTE TYPE = EEPROM word 11 bit 8 (0 = COMMON, the factory default; 1 = INDIVIDUAL); mirrored in word 43; same layout as brival. Measured 2026-12-15 in headless MAME 0.289 (private fx2/p2dir): COIN ASSIGNMENTS > COIN CHUTE TYPE changed in the game's own test menu, EEPROM diffed against an unchanged run and against a run that entered the menu without changes (word 5 is a settings-change counter, word 4 the checksum, so neither is the setting). With INDIVIDUAL the game credits COIN2 (SERVICE12 b3) to player 1 and COIN1 (b2) to player 2 (Coin 1 alone and Coin 2 alone, screenshots); fx_controls routes each controller's coin to its own player's line from this bit."
+}

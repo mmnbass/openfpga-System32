@@ -1,4 +1,4 @@
-Sega System 32 for Analogue Pocket (mmnbass.System32), v0.3.0: put your own ROM files here. No ROM files are supplied with this core.
+Sega System 32 for Analogue Pocket (mmnbass.System32), v0.4.0: put your own ROM files here. No ROM files are supplied with this core.
 Each set has its own files, named by its Game file in Assets/segas32/mmnbass.System32/. Every set below is verified on hardware
 unless marked.
   Golden Axe: The Revenge of Death Adder (World, Rev B) (MAME set ga2), Game file "Golden Axe - The Revenge of Death Adder (World, Rev B).json":
@@ -56,8 +56,60 @@ unless marked.
     alien3j_tiles.bin      4,194,304 bytes   tile ROM image
     alien3j_sprites.bin   16,777,216 bytes   sprite ROM image
     alien3j_sound.bin      4,194,304 bytes   sound ROM image
+  Super Visual Football: European Sega Cup (Rev A) (MAME set svf), Game file "Super Visual Football - European Sega Cup (Rev A).json":
+    svf_main.bin            2,097,152 bytes   program ROM image
+    svf_tiles.bin           2,097,152 bytes   tile ROM image
+    svf_sprites.bin        16,777,216 bytes   sprite ROM image
+    svf_sound.bin           4,194,304 bytes   sound ROM image
+  Super Visual Football: European Sega Cup (MAME set svfo), Game file "Super Visual Football - European Sega Cup.json":
+    svfo_main.bin           2,097,152 bytes   program ROM image
+    svfo_tiles.bin          2,097,152 bytes   tile ROM image
+    svfo_sprites.bin       16,777,216 bytes   sprite ROM image
+    svfo_sound.bin          4,194,304 bytes   sound ROM image
+  Super Visual Soccer: Sega Cup (US, Rev A) (MAME set svs), Game file "Super Visual Soccer - Sega Cup (US, Rev A).json":
+    svs_main.bin            2,097,152 bytes   program ROM image
+    svs_tiles.bin           2,097,152 bytes   tile ROM image
+    svs_sprites.bin        16,777,216 bytes   sprite ROM image
+    svs_sound.bin           4,194,304 bytes   sound ROM image
+  The J.League 1994 (Japan, Rev A) (MAME set jleague), Game file "The J.League 1994 (Japan, Rev A).json":
+    jleague_main.bin        2,097,152 bytes   program ROM image
+    jleague_tiles.bin       2,097,152 bytes   tile ROM image
+    jleague_sprites.bin    16,777,216 bytes   sprite ROM image
+    jleague_sound.bin       4,194,304 bytes   sound ROM image
+  The J.League 1994 (Japan) (MAME set jleagueo), Game file "The J.League 1994 (Japan).json":
+    jleagueo_main.bin       2,097,152 bytes   program ROM image
+    jleagueo_tiles.bin      2,097,152 bytes   tile ROM image
+    jleagueo_sprites.bin   16,777,216 bytes   sprite ROM image
+    jleagueo_sound.bin      4,194,304 bytes   sound ROM image
+  Dark Edge (World) (MAME set darkedge), Game file "Dark Edge (World).json":
+    darkedge_main.bin       2,097,152 bytes   program ROM image
+    darkedge_tiles.bin      1,048,576 bytes   tile ROM image
+    darkedge_sprites.bin   16,777,216 bytes   sprite ROM image
+    darkedge_sound.bin      4,194,304 bytes   sound ROM image
+  Dark Edge (Japan) (MAME set darkedgej), Game file "Dark Edge (Japan).json":
+    darkedgej_main.bin      2,097,152 bytes   program ROM image
+    darkedgej_tiles.bin     1,048,576 bytes   tile ROM image
+    darkedgej_sprites.bin  16,777,216 bytes   sprite ROM image
+    darkedgej_sound.bin     4,194,304 bytes   sound ROM image
+  Burning Rival (World) (MAME set brival), Game file "Burning Rival (World).json":
+    brival_main.bin         2,097,152 bytes   program ROM image
+    brival_tiles.bin        4,194,304 bytes   tile ROM image
+    brival_sprites.bin     16,777,216 bytes   sprite ROM image
+    brival_sound.bin        4,194,304 bytes   sound ROM image
+  Burning Rival (Japan) (MAME set brivalj), Game file "Burning Rival (Japan).json":
+    brivalj_main.bin        2,097,152 bytes   program ROM image
+    brivalj_tiles.bin       4,194,304 bytes   tile ROM image
+    brivalj_sprites.bin    16,777,216 bytes   sprite ROM image
+    brivalj_sound.bin       4,194,304 bytes   sound ROM image
+  Dragon Ball Z: V.R. V.S. (Japan, Rev A) (MAME set dbzvrvs), Game file "Dragon Ball Z - V.R. V.S. (Japan, Rev A).json":
+    dbzvrvs_main.bin        2,097,152 bytes   program ROM image
+    dbzvrvs_tiles.bin       2,097,152 bytes   tile ROM image
+    dbzvrvs_sprites.bin    16,777,216 bytes   sprite ROM image
+    dbzvrvs_sound.bin       4,194,304 bytes   sound ROM image
   The regional sets of a game share its tile and sprite images, and its sound image except Alien3 Japan (its own sound program);
   each set still has its own four files, its own configuration file and its own save.
+  New in v0.4.0 (third bitstream, fx.rbf_r): Super Visual Football / Soccer, The J.League 1994, Dark Edge, Burning Rival and
+  Dragon Ball Z: V.R. V.S. Their images are made the same way.
   Optional: spidman_eeprom.bin / spidmanu_eeprom.bin / spidmanj_eeprom.bin (128 bytes), Spider-Man's factory-default EEPROM for
   that set, used only when it has no save yet. Without it the game writes its own regional defaults on first start.
   Alien3: The Gun: alien3_eeprom.bin / alien3u_eeprom.bin / alien3j_eeprom.bin (128 bytes), the set's factory EEPROM (the dump
@@ -89,6 +141,17 @@ Saves: written by the Pocket on exit, one per Game file, named after it ("Golden
 Golden Axe and the SegaSonic prototype keep none). Older 128-byte saves still load. A save belongs to ONE set: do not copy or rename a save
 from one regional set to another (the settings differ between regions; with the World settings the US Spider-Man accepts no
 coins). A set with no save starts from its own defaults.
+
+New in v0.4.0: Super Visual Football / Super Visual Soccer / The J.League 1994, Dark Edge, Burning Rival, Dragon Ball Z: V.R. V.S.
+  Two players (controller 1 = player 1, controller 2 = player 2). Buttons 1-6 = A, B, X, Y, L, R in the game's own order
+  (Dark Edge uses 1-5, Burning Rival 1-6; the other games use as many as their cabinet had). Select = coin, Start = start / join.
+  Operator buttons OFF (the default at every launch): L and R are game buttons. Operator buttons ON: controller 1's L = SERVICE,
+  R = TEST (controller 2's L / R stay game buttons). The core menu also has "Operator: SERVICE" and "Operator: TEST", which
+  work in these games only (they do nothing in the other games).
+  Coin slots and cabinet settings: each set starts with its own factory settings; change them in the game's own test menu.
+  The coin slots follow the game's own coin chute setting (COMMON / INDIVIDUAL) where it has one; settings are kept in the set's save.
+  High scores: Dark Edge and Burning Rival keep their ranking in the save (verified in simulation; not yet observed on hardware).
+  No ranking table has been found in the soccer games or Dragon Ball Z.
 
 Players and coin slots: every set starts with its own factory settings, exactly as the arcade board did; the core changes
 nothing. To play with more players, or with one coin slot per player, change the game's own settings in its operator (test) menu.

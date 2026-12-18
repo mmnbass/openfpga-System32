@@ -1,0 +1,32 @@
+{
+  "instance": {
+    "magic": "APF_VER_1",
+    "data_path": "",
+    "core_select": {
+      "id": 2,
+      "select": true
+    },
+    "data_slots": [
+      {
+        "id": 1,
+        "filename": "darkedgej_main.bin"
+      },
+      {
+        "id": 2,
+        "filename": "darkedgej_tiles.bin"
+      },
+      {
+        "id": 3,
+        "filename": "darkedgej_sprites.bin"
+      },
+      {
+        "id": 7,
+        "filename": "darkedgej_sound.bin"
+      },
+      {
+        "id": 6,
+        "filename": "darkedgej_u1cfg.bin"
+      }
+    ]
+  }
+}

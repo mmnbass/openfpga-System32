@@ -130,12 +130,140 @@ UNIV_FRAGMENT_CODE = (
     'post_message -type info "U1: fitter hold margin request +0.050 ns on clk_sys -> clk_ram (A12)"',
     '}',
 )
+# lib/xfit HOLD_MULDIV (2026-12-08): the approved code of the fx-only fragment A13 (prep.PROFILE_SDC_FRAGMENT["fx"],
+# experiments/FX-profile/fx_fit_hold.sdc), line for line, comments and blank lines aside; its ASSUMPTION id is a row of FX_README.
+FX_FRAGMENT_CODE = (
+    'if {$::TimeQuestInfo(nameofexecutable) eq "quartus_fit"} {',
+    'set fx_md_dst [get_registers -nowarn {*|s32_v60_fx:v60|v2_core_fx:core|v2_muldiv:md|ma[*] *|s32_v60_fx:v60|v2_core_fx:core|v2_muldiv:md|mb[*]}]',
+    'd2_require [expr {[get_collection_size $sys_clk] == 1 && [get_collection_size $fx_md_dst] > 0}] "clk_sys and the fx v2_muldiv operand registers ma / mb (FX A13)"',
+    'set_min_delay -from $sys_clk -to $fx_md_dst 0.250',
+    'post_message -type info "FX: fitter hold target 0.250 ns min delay clk_sys -> v2_muldiv ma / mb ([get_collection_size $fx_md_dst] registers) (A13)"',
+    '}',
+)
+FX_README = ROOT / "experiments/FX-profile/XFIT.md"
 U1_README = ROOT / "experiments/U1-universal/README.md"
 # PROF (prof/a3-spec): the build profile of the rel configuration (main() sets it from --rel-profile; univ = the universal release top)
 REL_PROFILE = "univ"
 REL_TOPS = {"univ": "d2_core_top_rel.sv", "a3": "d2_core_top_a3.sv", "std": "d2_core_top_std.sv"}
 REL_CFG_INST = {"univ": r"\bu1_board_cfg\s+cfg\s*\(", "a3": r"\bu1_board_cfg\s+#\(\.SCOPE_ONLY\(32'h83000C08\)\)\s+cfg\s*\(",
-                "std": r"\bu1_board_cfg\s+#\(\.SCOPE_GUN\(1'b0\),\s*\.SCOPE_SEXT\(1'b0\)\)\s+cfg\s*\("}
+                "std": r"\bu1_board_cfg\s+#\(\.SCOPE_GUN\(1'b0\),\s*\.SCOPE_SEXT\(1'b0\)\)\s+cfg\s*\(",
+                "fx": r"\bu1_board_cfg_fx\s+cfg\s*\("}   # lib/xfit: fx = the generated u1_board_cfg_fx (defined at the end of the fx top)
+# lib/xfit (profile fx, measurement-only fit job xfit): the fx top. Kept OUT of REL_TOPS on purpose: REL_TOPS is iterated for the "never
+# another profile's top" list of univ / a3 / std, whose project-check output must stay byte-identical (experiments/FX-profile/XFIT.md).
+REL_TOPS_ALL = dict(REL_TOPS, fx="d2_core_top_fx.sv")
+FX_CORE = "U1-universal/rtl/derived/s32_core_d2_fx.sv"
+FX_V60 = "U1-universal/rtl/derived/s32_v60_fx.sv"          # lib/xfit (U11): the generated CPU wrapper the fx core instantiates as v60
+FX_CORE_V2 = "U1-universal/rtl/derived/v2_core_fx.sv"      # lib/xfit (U12): the generated V2 core the wrapper instantiates as core
+FX_SDRAM = "U1-universal/rtl/derived/sp_sdram_fx.sv"      # lib/xfit (U13S): sp_sdram + the render guard; sp_sdram.sv stays compiled (unused) in fx
+FX_USEQ = "U1-universal/rtl/derived/v2_useq_fx.sv"         # lib/xfit (U12): its sequencer (useq), the split control store
+
+
+def fx_cs_pair(proj, exp_sha, depth, lo=None):
+    """lib/xfit (fx, U12 M10K) -> (ok, detail): the split store's two project files reproduce the pinned control-store image (sha256
+    exp_sha). Both files: one LF-terminated hex word of one width per line; v2_cstore_hi.hex exactly depth - lo lines. An image of at
+    most lo words: v2_cstore.hex IS the image (byte for byte) and every hi word is zero. A longer one: v2_cstore.hex has exactly lo
+    words, and v2_cstore.hex followed by the first k hi words is the image for the k after which every hi word is zero (padding)."""
+    lo = prep.CS_LO if lo is None else lo
+    a_p, b_p = proj / "v2_cstore.hex", proj / prep.CS_HI_FILE
+    if not a_p.is_file() or not b_p.is_file():
+        return False, f"{'v2_cstore.hex' if not a_p.is_file() else prep.CS_HI_FILE} missing"
+    A, B = a_p.read_bytes(), b_p.read_bytes()
+    try:
+        a, b = A.decode("ascii").split("\n"), B.decode("ascii").split("\n")
+    except UnicodeDecodeError:
+        return False, "not ASCII"
+    if a[-1] != "" or b[-1] != "":
+        return False, "a file does not end with a line feed"
+    a, b = a[:-1], b[:-1]
+    w = len(a[0]) if a else 0
+    if not a or any(len(x) != w or not re.fullmatch(r"[0-9a-fA-F]+", x) for x in a + b):
+        return False, f"not one hex word of width {w} per line in both files"
+    if len(b) != depth - lo:
+        return False, f"{prep.CS_HI_FILE} has {len(b)} lines, want {depth - lo}"
+    if len(a) > lo:
+        return False, f"v2_cstore.hex has {len(a)} lines > {lo}"
+    zero = "0" * w
+    if len(a) < lo:
+        if any(x != zero for x in b):
+            return False, f"image of {len(a)} words <= {lo} but {sum(x != zero for x in b)} non-zero word(s) in {prep.CS_HI_FILE}"
+        if hashlib.sha256(A).hexdigest() != exp_sha:
+            return False, "v2_cstore.hex != the pinned image"
+        return True, f"image {len(a)} words <= {lo}: v2_cstore.hex == the pinned image, {len(b)} zero words in {prep.CS_HI_FILE}"
+    kmin = len(b)
+    while kmin and b[kmin - 1] == zero:
+        kmin -= 1
+    for k in range(kmin, len(b) + 1):
+        if hashlib.sha256(A + "".join(x + "\n" for x in b[:k]).encode()).hexdigest() == exp_sha:
+            return True, f"image {lo + k} words: v2_cstore.hex + the first {k} words of {prep.CS_HI_FILE} == the pinned image, {len(b) - k} zero words of padding"
+    return False, f"v2_cstore.hex + {prep.CS_HI_FILE} (minus zero padding) != the pinned image"
+
+
+def fx_seq_ok(words, seq):
+    """lib/xfit U12 (LIB-U12 review r1 #2), independent of u11_image_check.py -> (ok, detail): the control-store words (hex strings) match
+    the compiled sequencer form. Microword layout: NXT = bits 2:0, JADDR = bits 19:8. SEQ_FX 1: at least one dispatch word (NXT 5)
+    and every one carries a non-zero JADDR (its interrupt target; an image without sq has 0 and hangs on the first interrupt).
+    SEQ_FX 0: every dispatch word has JADDR 0 (the shared sequencer ignores it; an sq image there would lose its interrupt entry)."""
+    ws = [int(x, 16) for x in words]
+    d5 = [i for i, w in enumerate(ws) if w & 7 == 5]
+    tg = [(ws[i] >> 8) & 0xFFF for i in d5]
+    if seq == 1:
+        ok = bool(d5) and all(tg)
+    elif seq == 0:
+        ok = bool(d5) and not any(tg)
+    else:
+        return False, f"SEQ_FX {seq!r} is not 0 / 1"
+    return ok, (f"SEQ_FX {seq}: {len(d5)} dispatch word(s), {sum(1 for t in tg if t)} with an interrupt target"
+                + ("" if ok else " (MISMATCH: " + ("an image without sq under SEQ_FX 1" if seq else "an sq image under SEQ_FX 0") + ")"))
+
+
+def fx_sdc_ok(got, shared, profile):
+    """lib/xfit: True iff got == shared with exactly the profile's counted replacements (prepare_quartus_d2.PROFILE_SDC_SUBST), checked
+    independently of prepare's own function: every replacement's source text occurs exactly its count in shared and not at all in got,
+    its target occurs exactly its count in got (and nowhere in shared), and undoing the replacements gives shared back byte for byte."""
+    subst = prep.PROFILE_SDC_SUBST.get(profile)
+    if not subst:
+        return False
+    back = got
+    for a, b, n in subst:
+        a, b = a.encode(), b.encode()
+        if shared.count(a) != n or shared.count(b) or got.count(b) != n or got.count(a):
+            return False
+        back = back.replace(b, a)
+    return back == shared   # fx: prof_derive.py's core variant (the univ core + fx_pr_hold), instead of the univ core
+
+
+# lib/xfit U13S (LIB-U13S r1 #1): the fx top instantiates the generated sp_sdram_fx (sp_sdram + the render guard) as sdram, with the
+# guard parameters from the top's U13S_* defines and two extra connections; everything else is the sp top's instance (p3 tied off).
+FX_SDRAM_HDR = re.compile(r"\bsp_sdram_fx\s*#\(\s*\.RG_EN\(`U13S_RG_EN\),\s*\.RG_BUDGET\(`U13S_RG_BUDGET\),\s*\.RG_AGE\(`U13S_RG_AGE\)\s*\)\s*sdram\s*\(")
+FX_RG_CONN = ".rg_busy(tm_busy), .rg_lstart(tm_lstart)"
+FX_RG_DEFAULTS = {"U13S_RG_EN": "1'b1", "U13S_RG_BUDGET": "1024", "U13S_RG_AGE": "1024"}
+
+
+def fx_sdram_inst(at, spt):
+    """(ok, detail): the fx top text at (comments stripped) holds exactly one sp_sdram_fx #(RG_EN/RG_BUDGET/RG_AGE from the U13S_*
+    defines) sdram instance and no plain sp_sdram sdram instance; its connections minus FX_RG_CONN equal the sp top spt's sp_sdram
+    instance (whitespace-normalised; p3 tied off); the defines' defaults are FX_RG_DEFAULTS."""
+    norm = lambda t: re.sub(r"\s+", " ", t).strip()
+    hdrs = list(FX_SDRAM_HDR.finditer(at))
+    plain = re.findall(r"\bsp_sdram\s+sdram\s*\(", at)
+    sp = re.search(r"\bsp_sdram\s+sdram\s*\((.*?)\n\);", spt, re.S)
+    if len(hdrs) != 1 or plain or not sp:
+        return False, f"{len(hdrs)} sp_sdram_fx sdram instance(s) with the U13S parameters, {len(plain)} plain sp_sdram sdram instance(s)"
+    body = re.match(r"(.*?)\n\);", at[hdrs[0].end():], re.S)
+    if not body:
+        return False, "sp_sdram_fx instance not closed"
+    b = norm(body.group(1))
+    want_b = norm(sp.group(1))
+    if not b.endswith(", " + FX_RG_CONN) or b.count(".rg_") != 2:
+        return False, f"the render-guard connections are not exactly {FX_RG_CONN!r} at the end"
+    if b[:-len(", " + FX_RG_CONN)] != want_b:
+        return False, "the connections other than the render guard's differ from the sp top's sp_sdram instance"
+    if ".p3_req(1'b0), .p3_addr(24'd0), .p3_dout(), .p3_ack()," not in norm(body.group(1)) + ",":
+        return False, "p3 not tied off"
+    bad = [k for k, v in FX_RG_DEFAULTS.items() if not re.search(r"`ifndef\s+" + k + r"\s+`define\s+" + k + r"\s+" + re.escape(v) + r"\s+`endif", at)]
+    if bad:
+        return False, f"guard default(s) not {FX_RG_DEFAULTS}: {bad}"
+    return True, f"sp_sdram_fx sdram (RG_EN {FX_RG_DEFAULTS['U13S_RG_EN']}, RG_BUDGET {FX_RG_DEFAULTS['U13S_RG_BUDGET']}, RG_AGE {FX_RG_DEFAULTS['U13S_RG_AGE']}) == the sp top's instance + {FX_RG_CONN}"
 
 
 def sdc_code(text):
@@ -269,9 +397,18 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         base_b, app_b, app3_b = src_sdc.read_bytes(), (HERE / "d2_au_constraints.sdc").read_bytes(), (HERE / "d2_au3_constraints.sdc").read_bytes()
         fr_b = frag_p.read_bytes() if config == "rel" and frag_p.is_file() else b""
         got_b = core_sdc.read_bytes() if core_sdc.is_file() else b""
-        check("C4", got_b == base_b + app_b + app3_b + fr_b and got_b.startswith(base_b + app_b) and (config != "rel" or frag_p.is_file()),
-              f"C4 {config}: core/core_constraints.sdc == pocket/d2_core_constraints.sdc + pocket/d2_au_constraints.sdc + pocket/d2_au3_constraints.sdc"
-              + (f" + {prep.UNIV_SDC_FRAGMENT}" if config == "rel" else "") + " (byte for byte)")
+        if config == "rel" and REL_PROFILE in prep.PROFILE_SDC_SUBST:   # lib/xfit (fx): exactly the counted replacements of prepare_quartus_d2.py, nothing else
+            pf = prep.PROFILE_SDC_FRAGMENT.get(REL_PROFILE)             # HOLD_MULDIV: then exactly the profile fragment (A13), byte for byte
+            pf_b = (ROOT / pf).read_bytes() if pf and (ROOT / pf).is_file() else None
+            body = got_b[:-len(pf_b)] if pf_b and got_b.endswith(pf_b) else (None if pf else got_b)
+            check("C4", body is not None and fx_sdc_ok(body, base_b + app_b + app3_b + fr_b, REL_PROFILE) and frag_p.is_file(),
+                  f"C4 rel {REL_PROFILE}: core/core_constraints.sdc == the rel SDC (base + au + au3 + {prep.UNIV_SDC_FRAGMENT}) with exactly "
+                  + "; ".join(f"{n} x {a!r} -> {b!r}" for a, b, n in prep.PROFILE_SDC_SUBST[REL_PROFILE]) + " and no other byte changed"
+                  + (f", then {pf} byte for byte" if pf else ""))
+        else:
+            check("C4", got_b == base_b + app_b + app3_b + fr_b and got_b.startswith(base_b + app_b) and (config != "rel" or frag_p.is_file()),
+                  f"C4 {config}: core/core_constraints.sdc == pocket/d2_core_constraints.sdc + pocket/d2_au_constraints.sdc + pocket/d2_au3_constraints.sdc"
+                  + (f" + {prep.UNIV_SDC_FRAGMENT}" if config == "rel" else "") + " (byte for byte)")
         app_t = re.sub(r"#[^\n]*", "", (app_b + app3_b).decode(errors="replace"))
         check("C4", not re.search(r"\b(create_clock|create_generated_clock|derive_pll_clocks|read_sdc|set_clock_groups|set_false_path|set_clock_uncertainty|set_max_delay|set_min_delay|remove_\w+|reset_\w+)\b", app_t),
               f"C4 {config}: the two appendices create / remove no clock, clock group, false path, delay override or fitter-only setting")
@@ -363,10 +500,27 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     sh = lambda f: hashlib.sha256((proj / f).read_bytes()).hexdigest() if (proj / f).is_file() else None
     got = {"m1_cstore.hex": sh("v2_cstore.hex"), "m1_dispatch.hex": sh("v2_dispatch.hex"), "m1_mode.hex": sh("v2_mode.hex"),
            "microcode.bin": sh("microcode.bin")}
+    fx8 = config == "rel" and REL_PROFILE == "fx"      # lib/xfit U12: fx's store is two files (v2_cstore.hex + v2_cstore_hi.hex)
+    hi8 = (proj / prep.CS_HI_FILE).exists()
     if exp is not None:
-        check("C8", all(got[k] == exp[k] for k in got),
-              f"C8 v2_cstore/dispatch/mode.hex and microcode.bin sha256 == {'BASELINE_S2.md section 9' if pin is None else 'the pin (microcode.bin: BASELINE_S2.md)'}" +
-              "".join(f"; {k} MISMATCH" for k in got if got[k] != exp[k]))
+        k8 = [k for k in got if not (fx8 and k == "m1_cstore.hex")]
+        check("C8", all(got[k] == exp[k] for k in k8) and (fx8 or not hi8),
+              f"C8 {'v2_dispatch/mode.hex' if fx8 else 'v2_cstore/dispatch/mode.hex'} and microcode.bin sha256 == {'BASELINE_S2.md section 9' if pin is None else 'the pin (microcode.bin: BASELINE_S2.md)'}" +
+              "".join(f"; {k} MISMATCH" for k in k8 if got[k] != exp[k]) + (f"; {prep.CS_HI_FILE} present (fx only)" if hi8 and not fx8 else ""))
+        if fx8:
+            try:
+                depth8 = prep.fx_store_shape(macros)[0]
+                ok8, det8 = fx_cs_pair(proj, exp["m1_cstore.hex"], depth8)
+            except SystemExit as e:
+                ok8, det8 = False, str(e)
+            check("C8", ok8, f"C8 fx: v2_cstore.hex + {prep.CS_HI_FILE} reproduce the pinned m1_cstore.hex ({det8})")
+            try:   # LIB-U12 r1 #2: the image against the project's sequencer form (QSF macro, else the wrapper default)
+                seq8, src8 = prep.fx_seq(macros)
+                img8 = [x for f in ("v2_cstore.hex", prep.CS_HI_FILE) if (proj / f).is_file() for x in (proj / f).read_text().split()]
+                okq, detq = fx_seq_ok(img8, seq8)
+            except (SystemExit, ValueError) as e:
+                okq, detq, src8 = False, str(e), "?"
+            check("C8", okq, f"C8 fx: the image matches the compiled sequencer form ({src8}; {detq})")
 
     # ---- C9 configuration
     listed = [str(p) for n, p in files if n in ALLOWED_QIP_NAMES and p.exists()]
@@ -407,8 +561,8 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         check("C9", all(au_struct.values()), "C9 au top structure: " + ", ".join(au_struct) + "".join(f"; MISSING {k}" for k, v in au_struct.items() if not v))
     elif config in ("au3", "rel"):   # au3 r4: the sprite engine is s32_sprite_d2_au3.sv (r3 + r4), never s32_sprite_d2.sv
         rel = config == "rel"   # rel: the univ core / rel top replace the sp core / au3 top; + the universal files
-        CORE_F = "U1-universal/rtl/derived/s32_core_d2_univ.sv" if rel else "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"
-        TOP_F = "U1-universal/rtl/derived/" + REL_TOPS[REL_PROFILE] if rel else "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"
+        CORE_F = (FX_CORE if REL_PROFILE == "fx" else "U1-universal/rtl/derived/s32_core_d2_univ.sv") if rel else "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"
+        TOP_F = "U1-universal/rtl/derived/" + REL_TOPS_ALL[REL_PROFILE] if rel else "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"
         SPR_F = "U1-universal/rtl/derived/s32_sprite_u1.sv" if rel else "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv"   # A3-SR: + the external fetch gate
         want1 = (CORE_F, "D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv", SPR_F,
                  "SP-sprite-path/rtl/derived/sp_sdram.sv", "SP-sprite-path/rtl/sp_fb_sdram.sv", "SP-sprite-path/rtl/sp_spriteram_win.sv",
@@ -424,11 +578,18 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                  "t80s_ghdl.v", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv")
         if rel:
             want1 = want1 + ("U1-universal/rtl/u1_board_cfg.sv", "U1-universal/rtl/u1_wram_pr.sv", "U1-universal/rtl/u1_hiscore.sv", "U1-universal/rtl/u1_video.sv", "U1-universal/rtl/u1_save_rd.sv", "SM1-spidman/rtl/sm_eep_bridge_rd.sv", "references/s32/rtl/io/s32_io.sv",   # SN: + u1_wram_pr
-                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "U1-universal/rtl/u1_analog.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G; SNA: u1_analog
+                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G
             want0 = want0 + ("D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv",
                              "U1-universal/rtl/derived/d2_core_top_univ.sv", "SM1-spidman/rtl/derived/d2_core_top_spid.sv",
                              "WC-sim/rtl/sim_variants/s32_io_eep_mame.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv")   # A3-SR: never the ungated engine
             want0 = want0 + tuple("U1-universal/rtl/derived/" + f for k, f in REL_TOPS.items() if k != REL_PROFILE)   # PROF: never another profile's top
+            if REL_PROFILE == "fx":   # lib/xfit: + the fx-only files; never the univ core (the fx core variant replaces it)
+                want1 = want1 + ("U1-universal/rtl/fx_controls.sv", "U1-universal/rtl/fx_pr_hold.sv", "U1-universal/rtl/fx_opreq.sv",   # FX2
+                                 "U1-universal/rtl/derived/s32_v60_bus_fm.sv", FX_V60,   # U10 bus adapter, U11 CPU wrapper
+                                 FX_CORE_V2, FX_USEQ,                                     # U12: the fx core / sequencer
+                                 "U1-universal/rtl/derived/v2_decode_fx.sv", FX_SDRAM)    # U13: the fx decoder; U13S: the guarded SDRAM controller
+                want0 = want0 + ("U1-universal/rtl/derived/s32_core_d2_univ.sv",
+                                 "U10-throughput/tb/u13s_slack_obs.sv", "U10-throughput/tb/u10_obs.sv")   # U13S: the simulation-only observers
         check("C9", all(has(w) == 1 for w in want1) and all(has(w) == 0 for w in want0),
               f"C9 {config} compiled once each: " + ", ".join(Path(w).name for w in want1) + "; not compiled: " + ", ".join(Path(w).name for w in want0)
               + "".join(f"; {Path(w).name} x{has(w)}" for w in want1 if has(w) != 1) + "".join(f"; {Path(w).name} x{has(w)} (must be 0)" for w in want0 if has(w)))
@@ -453,7 +614,8 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
             "slot-4 words to rmps, not to the SDRAM queue": ".ld_en(l4_en), .ld_addr(l4_addr), .ld_data(l4_data)" in at and ".d_en(" not in at and ".d_base(" not in at
                                                             and re.search(r"\bd2_load_wq3\s+wq\s*\(", at) is not None,
             "core p3 = rmps": ".sdr_p3_req(au_p3_req)" in at and re.search(r"\bd2_rom_psram\s+rmps\s*\([^;]*\.sdr_p3_req\(au_p3_req\)", at, re.S) is not None,
-            "sp_sdram instance == the sp top's (p3 tied off)": sdr(at) is not None and sdr(at) == sdr(spt) and ".p3_req(1'b0), .p3_addr(24'd0), .p3_dout(), .p3_ack()," in sdr(at),
+            **({"fx: " + fx_sdram_inst(at, spt)[1]: fx_sdram_inst(at, spt)[0]} if rel and REL_PROFILE == "fx" else   # lib/xfit U13S
+               {"sp_sdram instance == the sp top's (p3 tied off)": sdr(at) is not None and sdr(at) == sdr(spt) and ".p3_req(1'b0), .p3_addr(24'd0), .p3_dout(), .p3_ack()," in sdr(at)}),
             "no ack stub on p3 / p4 / wave": not re.search(r"d2_ack_stub[^;]*\bst_(p3|p4|wv)\b", at),
             "cram1 driven by rmps (no tie-off)": "assign cram1_ce0_n=1;" not in at and ".cram_ce0_n(cram1_ce0_n)" in at,
             "rst_r waits for rp_vf_done": ("|| !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1;" if rel else "|| !rp_vf_done) begin rst_r <= 1'b1;") in at,   # rel: + the valid configuration; WC: + the work-RAM clear
@@ -461,7 +623,13 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                     and ".rst(pp_rst), .addr(pp_addr), .wdata(pp_wdata), .be(pp_be), .we(pp_we)," in at and ".rd(pp_rd), .q(lp_q), .rdy(lp_rdy)," in at
                     and ".w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done)," in at} if rel else {}),
         }
-        if rel:
+        if rel and REL_PROFILE == "fx":   # lib/xfit: the generated u1_board_cfg_fx (defined once, in the top) and fx_controls with the guard
+            au3_struct["rel: u1_board_cfg_fx cfg (profile fx scope, defined once in the top), fx_controls ctl with the guard"] = (re.search(REL_CFG_INST["fx"], at) is not None
+                                                                              and len(re.findall(r"\bu1_board_cfg(?:_fx)?\b[^;]*?\bcfg\s*\(", at)) == 1
+                                                                              and len(re.findall(r"^\s*module\s+u1_board_cfg_fx\b", at, re.M)) == 1
+                                                                              and re.search(r"\bfx_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None
+                                                                              and re.search(r"\bu1_controls\s+\w+\s*\(", at) is None)
+        elif rel:
             au3_struct[f"rel: u1_board_cfg cfg (profile {REL_PROFILE} scope parameters), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST[REL_PROFILE], at) is not None
                                                                               and len(re.findall(r"\bu1_board_cfg\b[^;]*?\bcfg\s*\(", at)) == 1
                                                                               and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None)
@@ -469,6 +637,11 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
             a3_consts = ("run_board.has_v25 = 1'b0;", "run_board.has_ppi = 1'b0;", "run_board.analog_profile = 2'd0;", "run_board.prot_sel = PROT_NONE;")
             sq = re.sub(r"[ \t]+", " ", at)
             code = re.sub(r"//[^\n]*", "", sq)   # without line comments: the identifier counts below are of code only
+            keep_ok = ("reg v25_clk_tgl = 1'b0;" in sq and "(* noprune *) reg v25_clk_tgl" not in sq and "always @(posedge clk_v25) v25_clk_tgl <= ~v25_clk_tgl;" in sq
+                    and "reg [1:0] v25_keep_s = 2'b00;" in sq and "always @(posedge clk_sys) v25_keep_s <= {v25_keep_s[0], v25_clk_tgl};" in sq
+                    and "(* noprune *) reg v25_keep_r = 1'b0;" in sq and "always @(posedge clk_ram) v25_keep_r <= v25_keep_s[1];" in sq
+                    and len(re.findall(r"\bv25_clk_tgl\b", code)) == 4 and len(re.findall(r"\bv25_keep_s\b", code)) == 4 and len(re.findall(r"\bv25_keep_r\b", code)) == 2
+                    and code.count("noprune") == 1 and "v25_clk_keep" not in sq)   # the a3 expression below, shared with fx (lib/xfit)
             if REL_PROFILE == "a3":   # PROF: the Alien3 profile's constants and the clk_v25 keep register (prof_derive.py a3)
                 au3_struct["PROF a3: run_board has_v25 / has_ppi / analog_profile / prot_sel constant off, u1_controls .trackball(1'b0)"] = (
                     all(c in sq for c in a3_consts) and not any(x in sq for x in ("run_board.has_v25 = u1_", "run_board.has_ppi = u1_", "run_board.analog_profile = u1_", "run_board.prot_sel = u1_"))
@@ -480,6 +653,12 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                     and "(* noprune *) reg v25_keep_r = 1'b0;" in sq and "always @(posedge clk_ram) v25_keep_r <= v25_keep_s[1];" in sq
                     and len(re.findall(r"\bv25_clk_tgl\b", code)) == 4 and len(re.findall(r"\bv25_keep_s\b", code)) == 4 and len(re.findall(r"\bv25_keep_r\b", code)) == 2
                     and code.count("noprune") == 1 and "v25_clk_keep" not in sq)
+            elif REL_PROFILE == "fx":   # lib/xfit: no V25 (constant), the a3 profile's clk_v25 keep register (prof_derive.py fx); i8255 / protection / A/D / flip run-time
+                au3_struct["PROF fx: run_board has_v25 constant off, has_ppi / prot_sel / has_adc / flip_y from the configuration, no u1_v25_text instance"] = (
+                    "run_board.has_v25 = 1'b0;" in sq and "run_board.has_v25 = u1_" not in sq and "run_board.has_ppi = u1_" in sq
+                    and "run_board.has_adc = u1_adc;" in sq and "run_board.flip_y = u1_flip;" in sq and re.search(r"run_board\.prot_sel = \(u1_psel", sq) is not None
+                    and re.search(r"\bu1_v25_text\s+\w+\s*\(", at) is None)
+                au3_struct["PROF fx: clk_v25 toggle observed through clk_sys by one noprune clk_ram register, read by nothing else"] = keep_ok
             else:                     # univ / std: the descriptor's V25 / i8255 / trackball / protection fields are run-time, no keep register
                 au3_struct[f"PROF {REL_PROFILE}: run_board has_v25 / has_ppi / analog_profile / prot_sel from the configuration, no clk_v25 keep register"] = (
                     not any(c in sq for c in a3_consts) and "run_board.has_v25 = u1_has_v25;" in sq and not any(x in sq for x in ("v25_clk_keep", "v25_clk_tgl", "v25_keep_s", "v25_keep_r", "noprune")))
@@ -564,7 +743,8 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         check("C11", "synth_set" not in run, "C11 run.json carries no synth_set (the production settings)" if "synth_set" not in run
               else f"C11 run.json carries synth_set {run.get('synth_set')!r}: a synthesis-settings EXPERIMENT, not a release configuration")
         check("C11", run.get("config") == config and run.get("template", {}).get("rev") == prep.TEMPLATE_REV
-              and run.get("microcode", {}).get("images_sha256") == run.get("microcode", {}).get("baseline_s2_expected"),
+              and run.get("microcode", {}).get("images_sha256") == run.get("microcode", {}).get("baseline_s2_expected")
+              and ("cs_split" in run) == fx8,                                  # lib/xfit U12: recorded for fx only
               f"C11 run.json: config {config} (is {run.get('config')!r}), template rev == pinned, microcode images == BASELINE_S2.md")
         mc = run.get("microcode", {})
         if pin is None:
@@ -582,6 +762,25 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                 ok = False
                 print(f"info  pin: {e}")
             check("C11", ok, "C11 run.json: microcode recorded against the pin (pin_sha256, verified_against, builder, builder_args if the pin has them, images, V25)")
+        if fx8:   # lib/xfit U12: the split store's record (tool, shape, image length, hi file hash)
+            try:
+                wc = prep.microcode_pin.load_pin(pin)["word_counts"]["m1_cstore.hex"] if pin is not None else None
+                seq11, src11 = prep.fx_seq(macros)
+                want11 = {"tool": prep.CS_SPLIT_TOOL, "tool_sha256": prep.sha(prep.ROOT / prep.CS_SPLIT_TOOL), "lo": prep.CS_LO,
+                          "depth": prep.fx_store_shape(macros)[0], "image_words": wc,
+                          prep.CS_HI_FILE: hashlib.sha256((proj / prep.CS_HI_FILE).read_bytes()).hexdigest() if hi8 else None,
+                          "split": True, "seq_fx": seq11,
+                          "form_from": "QSF macro" if src11 == "QSF macro" or any(m.startswith(("U11_CS_DEPTH=", "U12_CS_SPLIT=")) for m in macros)
+                          else "wrapper default"}
+                ic = (run.get("cs_split") or {}).get("image_check") or {}
+                summ = ic.get("summary", "")                 # u11_image_check.py's line: must be a pass for this depth / form
+                if (ic.get("tool") == prep.FX_IMAGE_CHECK and ic.get("tool_sha256") == prep.sha(prep.ROOT / prep.FX_IMAGE_CHECK)
+                        and summ.startswith(f"U11IMG depth={want11['depth']} seq_fx={seq11} ") and summ.endswith(" offenders=0")
+                        and f" image_words={wc} " in summ):
+                    want11["image_check"] = ic
+            except SystemExit as e:
+                want11 = {"error": str(e)}
+            check("C11", run.get("cs_split") == want11, f"C11 run.json cs_split {run.get('cs_split')} == {want11}")
         bad = [f for f, h in run.get("project_files", {}).items()
                if not (proj / f).is_file() or hashlib.sha256((proj / f).read_bytes()).hexdigest() != h]
         extra = [p.relative_to(proj).as_posix() for p in proj.rglob("*") if p.is_file()
@@ -598,8 +797,11 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     rd = (D2 / "README.md").read_text()
     readme_ids = set(re.findall(r"^\| (A\d+) \|", rd, re.M))
     u1_ids = set(re.findall(r"^\| (A\d+) \|", U1_README.read_text(), re.M)) if config in ("univ", "rel") else set()
-    check("C12", sdc_ids and sdc_ids == readme_ids | u1_ids and not (readme_ids & u1_ids),
-          f"C12 SDC ASSUMPTION ids {sorted(sdc_ids)} == README table ids {sorted(readme_ids)}" + (f" + univ-only {sorted(u1_ids)}" if u1_ids else ""))
+    fx_ids = (set(re.findall(r"^\| (A\d+) \|", FX_README.read_text(), re.M))
+              if config == "rel" and REL_PROFILE in prep.PROFILE_SDC_FRAGMENT else set())   # lib/xfit HOLD_MULDIV: fx-only A13
+    check("C12", sdc_ids and sdc_ids == readme_ids | u1_ids | fx_ids and not (readme_ids & u1_ids) and not (fx_ids & (readme_ids | u1_ids)),
+          f"C12 SDC ASSUMPTION ids {sorted(sdc_ids)} == README table ids {sorted(readme_ids)}" + (f" + univ-only {sorted(u1_ids)}" if u1_ids else "")
+          + (f" + {REL_PROFILE}-only {sorted(fx_ids)}" if fx_ids else ""))
     au_sdc_ids = set(re.findall(r"ASSUMPTION: (AU\d+)\b", sdc_t))
     au_readme_ids = set(re.findall(r"^\| (AU\d+) \|", rd, re.M))
     if config in ("au", "au3", "rel"):
@@ -623,12 +825,16 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         return strip_c(p.read_text(errors="replace"))
     top = txt({"sp": "experiments/D2-pocket-top/rtl/derived/d2_core_top_sp.sv", "spid": "experiments/SM1-spidman/rtl/derived/d2_core_top_spid.sv",
                "univ": "experiments/U1-universal/rtl/derived/d2_core_top_univ.sv", "au": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au.sv",
-               "au3": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "rel": "experiments/U1-universal/rtl/derived/" + REL_TOPS[REL_PROFILE]}
+               "au3": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "rel": "experiments/U1-universal/rtl/derived/" + REL_TOPS_ALL[REL_PROFILE]}
               .get(config, "experiments/D2-pocket-top/rtl/d2_core_top.sv"))
     apf_top = (tpl / "apf/apf_top.v").read_text()
-    core_v = txt("experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv" if config in ("univ", "rel") else
+    core_v = txt("experiments/" + FX_CORE if config == "rel" and REL_PROFILE == "fx" else   # lib/xfit
+                 "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv" if config in ("univ", "rel") else
                  "experiments/D2-pocket-top/rtl/derived/" + ("s32_core_d2_sp.sv" if config in ("sp", "spid", "au", "au3") else "s32_core_d2_fit.sv"))
     v60 = txt("experiments/D2-pocket-top/rtl/d2_v60_hw.sv")
+    FXV = config == "rel" and REL_PROFILE == "fx"   # lib/xfit (U11)
+    fxv60 = txt("experiments/" + FX_V60) if FXV else ""
+    fxv2 = txt("experiments/" + FX_CORE_V2) if FXV else ""
     sram = txt("experiments/D2-pocket-top/rtl/derived/d2_sram_port.sv")
     pll = txt("experiments/D2-pocket-top/rtl/mf_pll_ga2.v")
     sprite_ok = re.search(r"\bs32_sprite\b[^;]*?\)\s*sprite\s*\(", core_v, re.S) is not None
@@ -639,8 +845,22 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         "core_top: altddio_out sdramclk_ddr": re.search(r"\)\s*sdramclk_ddr\s*\(", top) is not None,
         "core_top: d2_sram_port sram_port": re.search(r"\bd2_sram_port\s+sram_port\s*\(", top) is not None,
         "d2_sram_port: reg q": re.search(r"output\s+reg\s+\[15:0\]\s+q\b", sram) is not None,
-        "s32_core: s32_v60 v60": re.search(r"\bs32_v60\b[^;]*?\)\s*v60\s*\(", core_v, re.S) is not None,
-        "s32_v60: v2_core core": re.search(r"\bv2_core\b[^;]*?\)\s*core\s*\(", v60, re.S) is not None,
+        **({"s32_core: s32_v60 v60": re.search(r"\bs32_v60\b[^;]*?\)\s*v60\s*\(", core_v, re.S) is not None,
+            "s32_v60: v2_core core": re.search(r"\bv2_core\b[^;]*?\)\s*core\s*\(", v60, re.S) is not None} if not FXV else {
+            # lib/xfit (fx, U11 / U12): the fx core instantiates the generated wrapper s32_v60_fx as v60 (never s32_v60), the wrapper
+            # v2_core_fx as core directly (no level between; never v2_core), v2_core_fx v2_useq_fx as useq (the post-map gate's store path), and
+            # the project SDC names that hierarchy (s32_v60_fx:v60|v2_core_fx:core), never s32_v60:v60
+            "s32_core: s32_v60_fx v60 (fx)": re.search(r"\bs32_v60_fx\b[^;]*?\)\s*v60\s*\(", core_v, re.S) is not None
+                                              and re.search(r"\bs32_v60\b[^;]*?\)\s*v60\s*\(", core_v, re.S) is None,
+            "s32_v60_fx: v2_core_fx core (fx)": re.search(r"\bmodule\s+s32_v60_fx\b", fxv60) is not None
+                                              and len(re.findall(r"\bv2_core_fx\b[^;]*?\)\s*core\s*\(", fxv60, re.S)) == 1
+                                              and re.search(r"\bv2_core\b[^;]*?\)\s*core\s*\(", fxv60, re.S) is None
+                                              and len(re.findall(r"^\s*[A-Za-z_]\w*\s+(?:#\s*\(.*?\)\s*)?[A-Za-z_]\w*\s*\(", re.sub(r"\bmodule\b.*?\);", "", fxv60, count=1, flags=re.S), re.M | re.S)) == 1,
+            "v2_core_fx: v2_useq_fx useq (fx)": re.search(r"\bmodule\s+v2_core_fx\b", fxv2) is not None
+                                                 and len(re.findall(r"\bv2_useq_fx\b[^;]*?\)\s*useq\s*\(", fxv2, re.S)) == 1
+                                                 and re.search(r"\bv2_useq\b[^;]*?\)\s*useq\s*\(", fxv2, re.S) is None,
+            "core SDC: s32_v60_fx:v60|v2_core_fx:core (fx)": "s32_v60_fx:v60|v2_core_fx:core" in sdc_t and "s32_v60:v60|v2_core:core" not in sdc_t
+                                                            and "s32_v60_fx:v60|v2_core:core" not in sdc_t}),
         "s32_core: s32_sprite sprite": sprite_ok,
         "core_top ports dram_clk / sram_dq": re.search(r"output[^;,]*\bdram_clk\b", top + apf_top) is not None and "sram_dq" in top,
     }
@@ -682,7 +902,24 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     # ---- C17 the univ-only SDC fragment (A12)
     if config in ("univ", "rel"):
         shared = src_sdc.read_bytes() + ((HERE / "d2_au_constraints.sdc").read_bytes() + (HERE / "d2_au3_constraints.sdc").read_bytes() if config == "rel" else b"")
+        if config == "rel" and REL_PROFILE in prep.PROFILE_SDC_SUBST:   # lib/xfit (fx): the shared bytes as the profile's project has them (C4 checks the replacement)
+            shared = prep.profile_sdc(shared, REL_PROFILE)
         got = core_sdc.read_bytes() if core_sdc.is_file() else b""
+        pf = prep.PROFILE_SDC_FRAGMENT.get(REL_PROFILE) if config == "rel" else None   # lib/xfit HOLD_MULDIV (fx): A12, then A13 last
+        if pf:
+            pft = (ROOT / pf).read_text(errors="replace") if (ROOT / pf).is_file() else ""
+            pf_b = pft.encode()
+            ptail = got[len(got) - len(pf_b):] if pf_b and got.endswith(pf_b) else b""
+            for label, text in (("repository profile fragment", pft), ("project core SDC, its last bytes", ptail.decode(errors="replace"))):
+                code, cont = sdc_code(text)
+                check("C17", tuple(code) == FX_FRAGMENT_CODE and not cont,
+                      f"C17 {label}: code is exactly the approved {REL_PROFILE} A13 block ({len(FX_FRAGMENT_CODE)} lines)"
+                      + (f"; comment continued by a backslash: {cont[:2]}" if cont else ""))
+            wpf = {"path": pf, "sha256": sha(ROOT / pf) if (ROOT / pf).is_file() else None}
+            check("C17", run.get("sdc_profile_fragment") == wpf, f"C17 run.json sdc_profile_fragment {run.get('sdc_profile_fragment')} == {wpf}")
+            got = got[:len(got) - len(pf_b)] if ptail else got
+        else:
+            check("C17", "sdc_profile_fragment" not in run, f"C17 run.json records no profile SDC fragment (--config {config}, profile {REL_PROFILE})")
         tail = got[len(shared):] if got.startswith(shared) else got
         for label, text in (("repository fragment", frag_p.read_text(errors="replace") if frag_p.is_file() else ""),
                             ("project core SDC after the shared bytes", tail.decode(errors="replace"))):
@@ -692,9 +929,14 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                   f"C17 {label}: code is exactly the approved A12 block ({len(UNIV_FRAGMENT_CODE)} lines)"
                   + (f"; differs at {[x[:70] for x in extra[:3]]}" if extra else "") + (f"; comment continued by a backslash: {cont[:2]}" if cont else ""))
         want = {"path": prep.UNIV_SDC_FRAGMENT, "sha256": sha(frag_p) if frag_p.is_file() else None}
-        check("C17", run.get("sdc_univ_fragment") == want, f"C17 run.json sdc_univ_fragment {run.get('sdc_univ_fragment')} == {want}")
+        check("C17", run.get("sdc_univ_fragment") == want and (config == "rel" and REL_PROFILE in prep.PROFILE_SDC_SUBST or "sdc_profile_subst" not in run),
+              f"C17 run.json sdc_univ_fragment {run.get('sdc_univ_fragment')} == {want}")
+        if config == "rel" and REL_PROFILE in prep.PROFILE_SDC_SUBST:   # lib/xfit (fx): the replacement is recorded
+            wsub = [{"from": a, "to": b, "count": n} for a, b, n in prep.PROFILE_SDC_SUBST[REL_PROFILE]]
+            check("C17", run.get("sdc_profile_subst") == wsub, f"C17 run.json sdc_profile_subst {run.get('sdc_profile_subst')} == {wsub}")
     else:
-        check("C17", "sdc_univ_fragment" not in run, f"C17 run.json records no univ-only SDC fragment (--config {config})")
+        check("C17", "sdc_univ_fragment" not in run and "sdc_profile_subst" not in run and "sdc_profile_fragment" not in run,
+              f"C17 run.json records no univ-only or profile SDC fragment (--config {config})")
     return res
 
 
@@ -789,9 +1031,10 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         return edit("d2_core.qip", lambda q: (_ for _ in ()).throw(AssertionError(a)) if a not in q else q.replace(a, b))
     if config == "rel":   # release/s32-v1: au3's controls re-targeted to the rel top / univ core, + univ's
         U = "U1-universal/rtl/derived/"
-        neg("s2-core", "C9", qip_sub(U + "s32_core_d2_univ.sv", "D2-pocket-top/rtl/derived/s32_core_d2.sv"))
-        neg("fit-core", "C9", qip_sub(U + "s32_core_d2_univ.sv", "D2-pocket-top/rtl/derived/s32_core_d2_fit.sv"))
-        neg("sp-core", "C9", qip_sub(U + "s32_core_d2_univ.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"))
+        CORE_Q = FX_CORE if REL_PROFILE == "fx" else U + "s32_core_d2_univ.sv"   # lib/xfit: fx compiles its core variant instead
+        neg("s2-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2.sv"))
+        neg("fit-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2_fit.sv"))
+        neg("sp-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"))
         neg("window-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "sp_spriteram_win" not in l) + "\n"))
         neg("upstream-sdram", "C9", qip_sub("SP-sprite-path/rtl/derived/sp_sdram.sv", "references/s32/rtl/mem/sdram.sv"))
         neg("upstream-sprite", "C9", qip_sub("U1-universal/rtl/derived/s32_sprite_u1.sv", "references/s32/rtl/video/s32_sprite.sv"))
@@ -800,7 +1043,7 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         neg("sram-arb-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_sram_arb.sv" not in l) + "\n"))
         neg("eng-if-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_spr_eng_if.sv" not in l) + "\n"))
         neg("gun-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_gun.sv" not in l) + "\n"))
-        RT = U + REL_TOPS[REL_PROFILE]   # PROF: the profile's top
+        RT = U + REL_TOPS_ALL[REL_PROFILE]   # PROF: the profile's top
         neg("fit-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/d2_core_top.sv"))
         neg("au3-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"))
         neg("univ-top", "C9", qip_sub(RT, U + "d2_core_top_univ.sv"))
@@ -809,6 +1052,65 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
             neg("prof-other-top", "C9", qip_sub(RT, U + REL_TOPS["std" if REL_PROFILE == "a3" else "a3"]))
             neg("prof-run-json-profile-dropped", "C11", edit("run.json", lambda t: re.sub(r'\s*"rel_profile": "[a-z0-9]+",?', "", t, count=1)))
             neg("prof-run-json-profile-univ", "C11", edit("run.json", lambda t: t.replace(f'"rel_profile": "{REL_PROFILE}"', '"rel_profile": "univ"', 1)))
+        if REL_PROFILE == "fx":     # lib/xfit: the fx-only files and the core variant
+            neg("fx-univ-core", "C9", qip_sub(FX_CORE, U + "s32_core_d2_univ.sv"))
+            neg("fx-controls-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_controls.sv" not in l) + "\n"))
+            neg("fx-pr-hold-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_pr_hold.sv" not in l) + "\n"))
+            neg("fx-opreq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_opreq.sv" not in l) + "\n"))   # FX2
+            neg("fx-sdc-wrong-entity", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60_fy:v60|v2_core_fx:core", 1)))
+            neg("fx-sdc-u11-core-name", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60_fx:v60|v2_core:core")))
+            neg("fx-sdc-not-replaced", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60:v60|v2_core:core")))
+            neg("fx-sdc-extra-replacement", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60:v60|*", "s32_v60_fx:v60|*", 1)))
+            neg("fx-sdc-one-of-two", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60:v60|v2_core:core", 1)))
+            neg("fx-sdc-subst-run-json", "C17", edit("run.json", lambda s: re.sub(r'\s*"sdc_profile_subst": \[[^\]]*\],?', "", s, count=1)))
+            # HOLD_MULDIV: the fx-only fitter hold target A13 (C4 / C12 / C17)
+            A13V = "set_min_delay -from $sys_clk -to $fx_md_dst 0.250"
+            neg("fx-a13-missing", "C4", edit("core/core_constraints.sdc", lambda s: s[:s.rindex("# ---- xfit, profile fx only")]))
+            neg("fx-a13-value", "C4", edit("core/core_constraints.sdc", lambda s: s.replace(A13V, A13V[:-5] + "0.050", 1)))
+            neg("fx-a13-sta-too", "C4", edit("core/core_constraints.sdc", lambda s: s.replace('if {$::TimeQuestInfo(nameofexecutable) eq "quartus_fit"} {\n    set fx_md_dst', 'if {1} {\n    set fx_md_dst', 1)))
+            neg("fx-a13-tag-removed", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("ASSUMPTION: A13", "NOTE: A13", 1)))
+            neg("fx-a13-before-a12", "C4", edit("core/core_constraints.sdc", lambda s: (lambda i, j: s[:j] + s[i:] + s[j:i])(s.rindex("# ---- xfit, profile fx only"), s.rindex("# ---- U1b, univ configuration only"))))
+            neg("fx-a13-run-json", "C17", edit("run.json", lambda s: re.sub(r'\s*"sdc_profile_fragment": \{[^}]*\},?', "", s, count=1)))
+            neg("fx-a13-run-json-sha", "C17", edit("run.json", lambda s: re.sub(r'("sdc_profile_fragment": \{\s*"path": "[^"]+",\s*"sha256": ")(.)', lambda m: m.group(1) + ("0" if m.group(2) != "0" else "1"), s, count=1)))
+            neg("fx-v60-qip-swap", "C9", qip_sub(FX_V60, "D2-pocket-top/rtl/derived/s32_core_d2.sv"))
+            neg("fx-core-v2-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "v2_core_fx.sv" not in l) + "\n"))
+            neg("fx-sdram-fx-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "sp_sdram_fx.sv" not in l) + "\n"))   # U13S
+            neg("fx-sdram-fx-twice", "C9", edit("d2_core.qip", lambda q: q + next(l for l in q.splitlines() if "sp_sdram_fx.sv" in l) + "\n"))
+            neg("fx-decoder-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "v2_decode_fx.sv" not in l) + "\n"))
+            def fx_obs_add(d):   # the simulation-only render-slack observer added to the synthesis list
+                r_ = os.path.relpath(ROOT / "experiments/U10-throughput/tb/u13s_slack_obs.sv", d).replace(os.sep, "/")
+                edit("d2_core.qip", lambda q: q + f"set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) {r_}]\n")(d)
+            neg("fx-slack-observer-synth", "C9", fx_obs_add)
+            neg("fx-cs-hi-missing", "C8", lambda d: (d / prep.CS_HI_FILE).unlink())
+            def cs_shift(d):     # the boundary moved by one word: the image's last word becomes the hi file's first, the hi file keeps its length
+                lo_w, hi_w = (d / "v2_cstore.hex").read_text().split(), (d / prep.CS_HI_FILE).read_text().split()
+                (d / "v2_cstore.hex").write_text("".join(x + "\n" for x in lo_w[:-1]))
+                (d / prep.CS_HI_FILE).write_text("".join(x + "\n" for x in lo_w[-1:] + hi_w[:-1]))
+            neg("fx-cs-hi-shifted", "C8", cs_shift)
+            neg("fx-cs-hi-nonzero-padding", "C8", edit(prep.CS_HI_FILE, lambda t: t[:-2] + "1\n"))
+            neg("fx-cs-hi-line-count", "C8", edit(prep.CS_HI_FILE, lambda t: t[:t.rindex("\n", 0, len(t) - 1) + 1]))
+            def seq_image(d):    # LIB-U12 r1 #2: an image without sq (every dispatch word's JADDR zeroed) under SEQ_FX 1, with a pin
+                lines = (d / "v2_cstore.hex").read_text().split()       # that matches it (so only the form check can catch it)
+                out = []
+                for x in lines:
+                    w = int(x, 16)
+                    out.append(f"{(w & ~(0xFFF << 8)) if w & 7 == 5 else w:0{len(x)}x}")
+                (d / "v2_cstore.hex").write_text("".join(x + "\n" for x in out))
+                pj = json.loads(Path(pin).read_text())
+                pj["images_sha256"]["m1_cstore.hex"] = hashlib.sha256((d / "v2_cstore.hex").read_bytes()).hexdigest()
+                q = d.parent / (d.name + ".pin.json")
+                q.write_text(json.dumps(pj, indent=1, sort_keys=True) + "\n")
+                return q
+            if pin is not None:
+                neg("fx-seq-image-without-sq", "C8", seq_image)
+            neg("fx-seq-form-0", "C8", qsf_sub('set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+                                               'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"\r\nset_global_assignment -name VERILOG_MACRO "U12_SEQ_FX=1\'b0"'))
+            neg("fx-seq-run-json", "C11", edit("run.json", lambda t: t.replace('"seq_fx": 1', '"seq_fx": 0', 1)))
+            neg("fx-image-check-run-json", "C11", edit("run.json", lambda t: t.replace(" offenders=0", " offenders=1", 1)))
+            neg("fx-cs-run-json", "C11", edit("run.json", lambda t: re.sub(r'\s*"cs_split": \{[^}]*\},?', "", t, count=1)))
+            neg("fx-useq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "v2_useq_fx.sv" not in l) + "\n"))
+            neg("fx-std-top-beside", "C9", edit("d2_core.qip", lambda q: "".join(l + "\n" + (l.replace("d2_core_top_fx.sv", "d2_core_top_std.sv") + "\n" if "d2_core_top_fx.sv" in l else "")
+                                                                      for l in q.splitlines())))
         neg("wq4-queue", "C9", qip_sub("rtl/derived/d2_load_wq3.sv", "rtl/derived/d2_load_wq4.sv"))
         neg("rom-psram-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "d2_rom_psram" not in l) + "\n"))
         neg("wave-psram-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "d2_wave_psram" not in l) + "\n"))
@@ -1010,7 +1312,7 @@ def main():
     ap.add_argument("--seed", type=int, help="the request seed (checked against ci_request.py's allowed set and run.json)")
     ap.add_argument("--microcode-pin", type=Path, help="expected microcode hashes from this pin (tools/microcode_pin.py) instead of BASELINE_S2.md section 9")
     ap.add_argument("--config", choices=("fit", "sp", "spid", "univ", "au", "au3", "rel"), default="fit", help="the configuration the project must be (default fit)")
-    ap.add_argument("--rel-profile", choices=tuple(REL_TOPS), default="univ", help="--config rel only (PROF): the build profile the project must be (default univ = the universal release top)")
+    ap.add_argument("--rel-profile", choices=tuple(REL_TOPS_ALL), default="univ", help="--config rel only (PROF): the build profile the project must be (default univ = the universal release top)")
     a = ap.parse_args()
     if a.rel_profile != "univ" and a.config != "rel":
         ap.error("--rel-profile is for --config rel only")

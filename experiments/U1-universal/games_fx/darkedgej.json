@@ -1,0 +1,38 @@
+{
+  "set": "darkedgej",
+  "title": "Dark Edge (Japan)",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/_alternatives/_Dark Edge/Dark Edge (Japan).mra",
+  "descriptor": "20000383000000000000000000000000",
+  "descriptor_note": "as darkedge",
+  "input_profile": 2,
+  "input_profile_note": "as darkedge",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "374fc058",
+    "fl0": "02ae48c6",
+    "sum1": "f4fc894d",
+    "fl1": "d49fe7d1",
+    "sum2": "96fcc974",
+    "fl2": "2d665b6c"
+  },
+  "expected_sums_source": "checksums of the slot files built privately from this ROM set with the upstream MRA layout (not ROM data); band off, not consumed",
+  "status": "NOT SIMULATED to gameplay: census + bench classification only (2026-12-14: 8,957 addresses, all supported)",
+  "hiscore": {
+    "wram_offset": "a180",
+    "bytes": 40,
+    "first_byte": "00",
+    "marker_byte": "01",
+    "marker_offset": "27",
+    "tag": "0009"
+  },
+  "hiscore_note": "FIGHTERS ON EDGE ranking (attract): 5 entries x 8 bytes (score, initials, stage) at work RAM 0x20A180; default table written once in ascending word order at frame 24 (headless MAME, private hwtest-fx/hs_rc), so m0 = byte 0 (0x00) and m1 = byte 0x27 (stage of entry 5, 0x01) are the first and last bytes of the initialisation; bytes 0x28-0x2B after the block are display scratch rewritten during attract and are excluded. EEPROM holds settings only. No MAME hiscore.dat entry. Same layout and default table as the World set (work-RAM dumps compared 2026-12-15); own tag.",
+  "hiscore_status": "CONFIGURED 2026-12-15 from MAME evidence; NOT yet shown in simulation (marker / restore / re-init after operator menu) nor on hardware",
+  "coin_chute": {
+    "eeprom_word": 10,
+    "bit": 8,
+    "individual_value": 1
+  },
+  "coin_chute_note": "COIN CHUTE TYPE = EEPROM word 10 bit 8 (0 = COMMON, the factory default; 1 = INDIVIDUAL); same layout as darkedge. Measured 2026-12-15 in headless MAME 0.289 (private fx2/p2dir): COIN ASSIGNMENTS > COIN CHUTE TYPE changed in the game's own test menu, EEPROM diffed against an unchanged run and against a run that entered the menu without changes (word 5 is a settings-change counter, word 4 the checksum, so neither is the setting). With INDIVIDUAL the game credits COIN2 (SERVICE12 b3) to player 1 and COIN1 (b2) to player 2 (Coin 1 alone and Coin 2 alone, screenshots); fx_controls routes each controller's coin to its own player's line from this bit."
+}

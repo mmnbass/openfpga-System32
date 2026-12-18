@@ -1,30 +1,34 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""verify_release_inputs.py: show that a Quartus project prepared from this public repository has exactly the build inputs of one of
-the released v0.3.1 std bitstream, using that build's own configuration reference:
+"""verify_release_inputs.py: show that a Quartus project prepared from this public repository has exactly the build inputs of the
+v0.4.0 fx bitstream, using that build's own configuration reference:
 
-    std (bitstream.rbf_r: Golden Axe, Spider-Man, SegaSonic): CI run 49198660564, seed 3,
-        experiments/D2-pocket-top/reference/d2_rel_std_seed3_config_reference.json
-    a3  (a3.rbf_r: Alien3: The Gun): UNCHANGED from v0.3.0 (byte-identical). Its corresponding source is the v0.3.0 tree, so it is
-        verified there: `git checkout v0.3.0` (then update the submodule) and run this tool with --profile a3. On this tree
-        --profile a3 only prints that and exits 2.
+    fx  (fx.rbf_r, new in v0.4.0: Super Visual Football / Soccer, The J.League 1994, Dark Edge, Burning Rival, Dragon Ball Z V.R. V.S.):
+        CI run 49971668781, seed 2, experiments/D2-pocket-top/reference/d2_rel_fx_seed2_config_reference.json (made from that run's
+        preserved evidence: its run.json, QSF, SDC and source hashes; the artifact digests are recorded in the reference)
+    std (bitstream.rbf_r: Golden Axe, Spider-Man, SegaSonic): UNCHANGED from v0.3.1 (byte-identical). Its corresponding source is the
+        v0.3.1 tree: `git checkout v0.3.1` (then update the submodule) and run this tool with --profile std there.
+    a3  (a3.rbf_r: Alien3: The Gun): UNCHANGED from v0.3.0 (byte-identical); verified at tag v0.3.0 in the same way.
+    On this tree --profile std / a3 only print where their source is and exit 2.
 
-    python3 tools/verify_release_inputs.py --profile std   (a3: at tag v0.3.0) [--project build/D2REL/seed<N>] [--ci-root /home/runner/work/ga2-pocket-research/ga2-pocket-research]
+    python3 tools/verify_release_inputs.py --profile fx [--project build/XFIT/seed2] [--ci-root /home/runner/work/ga2-pocket-research/ga2-pocket-research]
 
-Run it after the build steps in README.md for that profile (gen_d2.py --config rel --rel-profile <profile>, then
-prepare_quartus_d2.py --seed 3 with experiments/D2-pocket-top/reference/microcode_pin_rel_public.json). It runs
-tools/d2rbf_identity.py config against the profile's reference (the fitted build's reference, unchanged) and requires:
-  - C2 / C3 / C4 identical: the 5 recorded source hashes, the .qsf / .sdc, all 189 source files and 22 project files
-    (std v0.3.1: 190 source files, the QIP lists 183; path-embedding files compared after rebasing this checkout's root onto the
-    CI root), including the three V2 microcode images;
+Run it after the build steps in README.md for that profile, in build/XFIT as the fit did (gen_d2.py build/XFIT/gen --config rel
+--rel-profile fx, then prepare_quartus_d2.py build/XFIT/gen build/XFIT/seed2 --seed 2
+with experiments/D2-pocket-top/reference/microcode_pin_fx_public.json). It runs tools/d2rbf_identity.py config
+against the profile's reference and requires:
+  - C2 / C3 / C4 identical: the 6 recorded source hashes (the five D2 inputs and the fitted microcode pin), the .qsf / .sdc (the
+    project SDC with its appended fragments), all 198 source files and 23 project files (path-embedding files compared after
+    rebasing this checkout's root onto the CI root), including the three V2 microcode images; the QIP's every file is hashed;
   - every other difference to be one of the documented public-repository differences, each checked here:
-      1. C1 microcode.pin_sha256 / microcode.verified_against: the public pin microcode_pin_rel_public.json is used instead of the
-         fitted pin. Checked: both pins are equal in every field except `source` (same builder sha256, arguments, command and the
-         three image hashes).
-      2. C5 experiments/M1-functional tree: the public tree differs from the fitted one (21f9109b) only in research files that the
-         build does not read. Checked: against fitted_m1_functional_tree.txt, only the listed sanitized files differ; the builder
+      0. C1 microcode.pin_sha256 / microcode.verified_against: the public pin microcode_pin_fx_public.json is used instead of the
+         fitted pin microcode_pin_fx.json (kept in this tree: the fit's sixth source_sha256 line hashes it). Checked: the fitted pin's
+         path and sha256 are the ones the fit's run.json records, and both pins are equal in every field except `source` (same
+         builder sha256, arguments, command and the three image hashes; `source` names this repository's M1-functional tree).
+      1. C5 experiments/M1-functional tree: the public tree differs from the fitted one (82967e06) only in research files that the
+         build does not read. Checked: against fitted_m1_functional_tree_fx.txt, only the listed sanitized files differ; the builder
          m1_m11_microcode.py and mc_pack.py are byte-identical.
-      3. references/s32 is not the upstream commit the release was built from (b90ce892 = accd644 plus the documented O5 change,
+      2. references/s32 is not the upstream commit the release was built from (b90ce892 = accd644 plus the documented O5 change,
          references-patches/s32/README.md) but its public snapshot: commit e967d72d, the single child of the history-free snapshot
          2b9c265d (accd644's tree minus the diagnostic screenshot verif/modelsim_romboot/dump80.png, which no build, simulation or
          check reads) with the same O5 change. Accepted only when ALL of these hold: the submodule's HEAD is e967d72d and its only
@@ -38,20 +42,17 @@ tools/d2rbf_identity.py config against the profile's reference (the fitted build
            - C1 run.json gen_dir_files.sources.json: after the same path rebase the identity tool uses, the file must contain the
              snapshot commit exactly once, as its "upstream_s32" line; with that one line set back to b90ce892 its sha256 must equal
              the reference's. Any other change to sources.json is refused.
-      4. C5 experiments/WC-sim/rtl tree: the public tree is the fitted tree without wc_v25_stub.sv, a research simulation stub that
+      3. C5 experiments/WC-sim/rtl tree: the public tree is the fitted tree without wc_v25_stub.sv, a research simulation stub that
          quotes the V25 handshake text (O5) and that the release build does not read. Checked: against
          fitted_wc_sim_rtl_tree.txt, exactly that one file differs (absent here), and the tree is WC_RTL_PUBLIC.
-      5. C5 experiments/U1-universal/rtl tree (v0.3.1): the public tree is the fitted tree without u1_in_diag.sv, a private input
-         readout used only in separate diagnostic builds (never in a release build: it is in no synthesis list, and the release
-         guard refuses it). Checked: the file is absent here, the tree is U1_RTL_PUBLIC, and this tree with that one file's blob
-         added (git mktree --missing) has exactly the fitted tree's hash, so nothing else differs.
+      (v0.4.0: experiments/U1-universal/rtl is the fitted tree exactly; v0.3.1's item 5, its readout removal, no longer applies.)
 It also requires:
   - a fresh report from this run (in a private directory per invocation; an identity tool that does not complete is a failure) with the
-    C2, C3 (qsf, sdc) and C4 (QIP coverage, 189 + 22 files re-hashed) results;
+    C2, C3 (qsf, sdc) and C4 (QIP coverage, 198 + 23 files re-hashed) results;
   - the files on disk under every path whose git object the reference pins (C5) to be exactly HEAD's: each file is hashed as a git
     blob and compared with HEAD's tree, independent of the index and its flags (assume-unchanged / skip-worktree); an added or
     deleted file counts too (only Python bytecode caches are allowed), so an `include`d header is covered;
-  - exactly the ten expected FAIL lines, with their values pinned here (the public pin's sha256 and path, the M1-functional tree
+  - exactly the ten expected FAIL lines, with their values pinned here (the XFIT.md research notes' blob, the M1-functional tree
     object and the sanitized log's blob, the UPSTREAM.lock blob, the snapshot commit, the WC-sim/rtl tree, the rebased sources.json digest): any other
     FAIL line, or a missing expected one, is a difference.
 Prints RELEASE INPUTS IDENTICAL (exit 0) or the unexplained differences (exit 1)."""
@@ -60,14 +61,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / "experiments/D2-pocket-top/reference"
-PROFILES = {"std": ("d2_rel_std_seed3_config_reference.json", "49198660564", 3, 183, 190)}   # bitstream.rbf_r (v0.3.1): reference, run, seed, QIP files, source files
-A3_NOTE = ("a3.rbf_r is unchanged from v0.3.0 (byte-identical). Its corresponding source is the v0.3.0 tree: run `git checkout v0.3.0`, "
-           "`git submodule update`, then this tool with --profile a3 there.")
+PROFILES = {"fx": ("d2_rel_fx_seed2_config_reference.json", "49971668781", 2, None, 198, 23, "build/XFIT")}   # fx.rbf_r (v0.4.0): reference, run, seed, QIP files (None = report), source files, project files, build directory (the CI job's: its paths are recorded)
+NOTES = {"std": ("bitstream.rbf_r is unchanged from v0.3.1 (byte-identical). Its corresponding source is the v0.3.1 tree: run `git checkout v0.3.1`, "
+                 "`git submodule update`, then this tool with --profile std there."),
+         "a3": ("a3.rbf_r is unchanged from v0.3.0 (byte-identical). Its corresponding source is the v0.3.0 tree: run `git checkout v0.3.0`, "
+                "`git submodule update`, then this tool with --profile a3 there.")}
+FX_PIN = "experiments/D2-pocket-top/reference/microcode_pin_fx.json"   # fx: the fitted pin (the sixth source_sha256 line)
+FX_PIN_PUBLIC = "experiments/D2-pocket-top/reference/microcode_pin_fx_public.json"   # the pin a public checkout builds with (`source` = this tree)
 SANITIZED = {"results/r4b_identity_2026-11-04.json"}
 SANITIZED_BLOB = "9926f4b65f28e4787828eeaa5067a39fcdc15509"          # its published blob (a local home path replaced by <repo>)
-M1_TREE_PUBLIC = "704ceb5a1cf3e853b6c8d8888d1117628dc6e21c"          # experiments/M1-functional in this repository = the fitted tree 21f9109b with that one blob
 UPSTREAM_LOCK_BLOB = "9fb14261c1c1ae604d0eb3fd6039b062b0463bf2"      # UPSTREAM.lock: the single snapshot row (O5 child e967d72d)
-PUBLIC_PIN_SHA = "825cc3c0a10f8a5c804fbf51f0ba148c7d66c094bc9324e4cc204960cd05f418"  # microcode_pin_rel_public.json     # relative to experiments/M1-functional   # a research log: a local home path replaced by <repo>
 ACCD644 = "accd644d139eb74110668b004abe2b48d8e4b07c"          # the upstream commit (meathax/s32)
 FIT_UPSTREAM = "b90ce892041a0ae80855476bf38a024de6ebc64d"     # the upstream commit the release was built from: accd644 + the O5 change
 FIT_UPSTREAM_TREE = "7a7d94e7d0453c4d529568d0ab9ffffa5c711e1b"  # its git tree: the content hash of every upstream file and mode
@@ -77,8 +80,8 @@ SNAPSHOT_TREE = "d567ec30adab329240fae176859d6b801b8d3225"    # = FIT_UPSTREAM_T
 SNAPSHOT = "e967d72d408d3ac4ec1b1343ed6bd116337bc671"         # SNAPSHOT_BASE's single child with the O5 change (references-patches/s32/README.md)
 WC_RTL_REMOVED = {"wc_v25_stub.sv"}                           # experiments/WC-sim/rtl: the research simulation stub that quotes the V25 text,
 WC_RTL_PUBLIC = "2ecbccb9a73ca40882099a95cd10a7fef309cda8"    # not published (O5); the public tree = the fitted tree minus it
-U1_RTL_REMOVED = {"u1_in_diag.sv": "5324eee41cac861188bad5d3249f9c54d5559e4c"}   # experiments/U1-universal/rtl (v0.3.1): the private input readout (diagnostic builds only) and its blob,
-U1_RTL_PUBLIC = "ffab60efa0b00bbef8a0667ef5cd391fd743a440"    # not published; the public tree = the fitted tree minus it
+XFIT_MD_PUBLIC = "05ded2f467c688ac10e9993e86266d0c287fe4f3"   # v0.4.0: experiments/FX-profile/XFIT.md (research notes, read by no build step) with five private evidence paths removed
+M1_TREE_PUBLIC = "d0f6729ea210367c31f1f021bb28d496ff43d0b5"          # v0.4.0: experiments/M1-functional = the fx fitted tree 82967e06 with the sanitized blob
 PUBLIC_URL = "https://github.com/mmnbass/openfpga-System32.git"
 
 
@@ -104,17 +107,17 @@ def snapshot_problems():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--profile", required=True, choices=sorted(PROFILES) + ["a3"])
-    ap.add_argument("--project", default=None, help="default build/D2REL/seed<N>, N = the profile's fitted seed")
+    ap.add_argument("--profile", required=True, choices=sorted(PROFILES) + sorted(NOTES))
+    ap.add_argument("--project", default=None, help="default build/XFIT/seed2 (the fx fit's directory)")
     ap.add_argument("--ci-root", default="/home/runner/work/ga2-pocket-research/ga2-pocket-research")
     a = ap.parse_args()
-    if a.profile == "a3": print(A3_NOTE); return 2
-    if a.project is None: a.project = f"build/D2REL/seed{PROFILES[a.profile][2]}"
+    if a.profile in NOTES: print(NOTES[a.profile]); return 2
+    if a.project is None: a.project = f"{PROFILES[a.profile][6]}/seed{PROFILES[a.profile][2]}"
     REFFILE = REF / PROFILES[a.profile][0]
     bad = []
     ref = json.loads(REFFILE.read_text())
     P = "experiments/D2-pocket-top"
-    src = [f"{P}/rtl/mf_pll_ga2.v", f"{P}/pocket/d2_pocket_io.py", f"{P}/pll_plan.py", f"{P}/pocket/d2_core_constraints.sdc", f"{P}/pocket/d2_timing.tcl"]
+    src = [f"{P}/rtl/mf_pll_ga2.v", f"{P}/pocket/d2_pocket_io.py", f"{P}/pll_plan.py", f"{P}/pocket/d2_core_constraints.sdc", f"{P}/pocket/d2_timing.tcl", FX_PIN]   # fx: the xfit job records the pin as a sixth line
     import hashlib
     sha_txt = ROOT / "build/verify_source_sha256.txt"; sha_txt.parent.mkdir(exist_ok=True)
     sha_txt.write_text("".join(f"{hashlib.sha256((ROOT / s).read_bytes()).hexdigest()}  {s}\n" for s in src))
@@ -127,9 +130,9 @@ def main():
     if r.returncode not in (0, 1) or not out_txt.is_file() or not out_json.is_file():
         print(r.stdout + r.stderr); print(f"identity tool did not complete (exit {r.returncode}, no fresh report)"); print("RELEASE INPUTS DIFFER"); return 1
     text = out_txt.read_text()
-    for need in ("C2 source_sha256.txt: 5 lines identical", f"C3 qsf sha256 {ref['qsf_sha256'][:16]}... identical",
-                 f"C3 sdc sha256 {ref['sdc_sha256'][:16]}... identical", f"C4 the QIP lists {PROFILES[a.profile][3]} files, each one hashed in the reference",
-                 f"C4 {PROFILES[a.profile][4]} source files and 22 project files re-hashed from disk: identical"):
+    for need in ("C2 source_sha256.txt: 6 lines identical", f"C3 qsf sha256 {ref['qsf_sha256'][:16]}... identical",
+                 f"C3 sdc sha256 {ref['sdc_sha256'][:16]}... identical", "files, each one hashed in the reference",
+                 f"C4 {PROFILES[a.profile][4]} source files and {PROFILES[a.profile][5]} project files re-hashed from disk: identical"):
         if need not in text: bad.append(f"missing: {need}")
 
     # Every git object the reference pins is compared by its HEAD object (C5); require the files on disk to be exactly HEAD's,
@@ -155,12 +158,14 @@ def main():
     fails = sorted(l.strip() for l in text.splitlines() if l.strip().startswith("FAIL"))
     snap = snapshot_problems()
     if snap: bad.append("upstream snapshot: " + "; ".join(snap))
-    pin_sha = hashlib.sha256((REF / "microcode_pin_rel_public.json").read_bytes()).hexdigest()
-    if pin_sha != PUBLIC_PIN_SHA: bad.append(f"microcode_pin_rel_public.json sha256 {pin_sha}, expected {PUBLIC_PIN_SHA}")
-    fp = json.loads((REF / "microcode_pin_rel.json").read_text()); pp = json.loads((REF / "microcode_pin_rel_public.json").read_text())
+    rpin = ref["run_json"]["microcode"]
+    if rpin.get("verified_against") != FX_PIN or rpin.get("pin_sha256") != hashlib.sha256((ROOT / FX_PIN).read_bytes()).hexdigest():
+        bad.append(f"{FX_PIN} is not the pin the fx fit verified its microcode against")
+    fp = json.loads((ROOT / FX_PIN).read_text()); pp = json.loads((ROOT / FX_PIN_PUBLIC).read_text())
     if {k: v for k, v in fp.items() if k != "source"} != {k: v for k, v in pp.items() if k != "source"}: bad.append("public pin differs from the fitted pin beyond `source`")
-    if ref["microcode_pin"]["sha256"] != hashlib.sha256((REF / "microcode_pin_rel.json").read_bytes()).hexdigest(): bad.append("microcode_pin_rel.json is not the fitted pin")
-    fitted = {l.split("\t")[1]: l.split("\t")[0] for l in (REF / "fitted_m1_functional_tree.txt").read_text().splitlines() if l.strip()}
+    if pp.get("source", {}).get("m1_functional_tree") != M1_TREE_PUBLIC: bad.append("the public pin's source tree is not this repository's M1-functional tree")
+    pub_pin_sha = hashlib.sha256((ROOT / FX_PIN_PUBLIC).read_bytes()).hexdigest()
+    fitted = {l.split("\t")[1]: l.split("\t")[0] for l in (REF / "fitted_m1_functional_tree_fx.txt").read_text().splitlines() if l.strip()}
     now = {l.split("\t")[1]: l.split("\t")[0] for l in git("ls-tree", "-r", "HEAD:experiments/M1-functional").splitlines() if l.strip()}
     diff = {p for p in set(fitted) | set(now) if fitted.get(p) != now.get(p)}          # mode, type and blob
     if diff != SANITIZED: bad.append(f"experiments/M1-functional differs from the fitted tree in {sorted(diff)}, expected exactly {sorted(SANITIZED)}")
@@ -170,14 +175,7 @@ def main():
     if {p for p in set(wfit) | set(wnow) if wfit.get(p) != wnow.get(p)} != WC_RTL_REMOVED or set(wnow) & WC_RTL_REMOVED:
         bad.append(f"experiments/WC-sim/rtl differs from the fitted tree other than by the removal of {sorted(WC_RTL_REMOVED)}")
     if git("rev-parse", "HEAD:experiments/WC-sim/rtl").strip() != WC_RTL_PUBLIC: bad.append("experiments/WC-sim/rtl is not the published tree")
-    if "experiments/U1-universal/rtl" in ref["git_objects"]:
-        top = [l for l in git("ls-tree", "HEAD:experiments/U1-universal/rtl").splitlines() if l.strip()]
-        if any(l.split("\t")[1] in U1_RTL_REMOVED for l in top): bad.append(f"experiments/U1-universal/rtl contains {sorted(U1_RTL_REMOVED)}")
-        rebuilt = subprocess.run(["git", "-C", str(ROOT), "mktree", "--missing"], input="".join(l + "\n" for l in top) +
-                                 "".join(f"100644 blob {b}\t{n}\n" for n, b in U1_RTL_REMOVED.items()), capture_output=True, text=True, check=True).stdout.strip()
-        if rebuilt != ref["git_objects"]["experiments/U1-universal/rtl"]:
-            bad.append(f"experiments/U1-universal/rtl plus {sorted(U1_RTL_REMOVED)} is {rebuilt}, not the fitted tree")
-    if git("rev-parse", "HEAD:experiments/U1-universal/rtl").strip() != U1_RTL_PUBLIC: bad.append("experiments/U1-universal/rtl is not the published tree")
+    # fx: experiments/U1-universal/rtl is the fitted tree exactly (C5 compares it; no documented difference)
     ref_sources = ref["run_json"]["gen_dir_files"]["sources.json"]
     proj = Path(a.project) if Path(a.project).is_absolute() else ROOT / a.project
     b = (proj.parent / "gen" / "sources.json").read_bytes().replace(str(ROOT).encode(), a.ci_root.encode())   # where d2rbf_identity.py reads it
@@ -187,16 +185,15 @@ def main():
         bad.append("sources.json differs beyond the upstream_s32 commit line")
     go = ref["git_objects"]
     expected = sorted([
+        f"FAIL: C1 run.json differs at microcode.pin_sha256: reference '{rpin['pin_sha256']}', got '{pub_pin_sha}'",
+        f"FAIL: C1 run.json differs at microcode.verified_against: reference '{FX_PIN}', got '{FX_PIN_PUBLIC}'",
         f"FAIL: C1 run.json differs at gen_dir_files.sources.json: reference '{ref_sources}', got '{hashlib.sha256(b).hexdigest()}'",
-        f"FAIL: C1 run.json differs at microcode.pin_sha256: reference '{ref['microcode_pin']['sha256']}', got '{PUBLIC_PIN_SHA}'",
-        "FAIL: C1 run.json differs at microcode.verified_against: reference 'experiments/D2-pocket-top/reference/microcode_pin_rel.json', "
-        "got 'experiments/D2-pocket-top/reference/microcode_pin_rel_public.json'",
         f"FAIL: C1 run.json differs at upstream_s32.commit: reference '{FIT_UPSTREAM}', got '{SNAPSHOT}'",
         f"FAIL: C1 run.json differs at upstream_s32.pin: reference '{FIT_UPSTREAM}', got '{SNAPSHOT}'",
         f"FAIL: C5 git object UPSTREAM.lock: HEAD has {UPSTREAM_LOCK_BLOB}, reference {go['UPSTREAM.lock']}",
         f"FAIL: C5 git object experiments/M1-functional: HEAD has {M1_TREE_PUBLIC}, reference {go['experiments/M1-functional']}",
         f"FAIL: C5 git object experiments/WC-sim/rtl: HEAD has {WC_RTL_PUBLIC}, reference {go['experiments/WC-sim/rtl']}",
-        f"FAIL: C5 git object experiments/U1-universal/rtl: HEAD has {U1_RTL_PUBLIC}, reference {go['experiments/U1-universal/rtl']}",
+        f"FAIL: C5 git object experiments/FX-profile/XFIT.md: HEAD has {XFIT_MD_PUBLIC}, reference {go['experiments/FX-profile/XFIT.md']}",
         f"FAIL: C5 git object references/s32: HEAD has {SNAPSHOT}, reference {FIT_UPSTREAM}"])
     for f in fails:
         if f not in expected: bad.append(f)
@@ -208,7 +205,7 @@ def main():
     print(f"upstream: references/s32 = snapshot {SNAPSHOT[:8]} (child of {SNAPSHOT_BASE[:8]}), tree {SNAPSHOT_TREE[:8]} == the fitted upstream "
           f"{FIT_UPSTREAM[:8]}'s {FIT_UPSTREAM_TREE[:8]} (accd644 + O5) minus {sorted(EXCLUDED)} (every other upstream file byte-identical)")
     print(f"documented public-repository differences: exactly the {len(expected)} expected (public pin identity, experiments/M1-functional research file(s) {sorted(SANITIZED)}, "
-          f"experiments/WC-sim/rtl without {sorted(WC_RTL_REMOVED)}, experiments/U1-universal/rtl without {sorted(U1_RTL_REMOVED)}, upstream snapshot commit in the gitlink, UPSTREAM.lock, run.json upstream_s32 and sources.json)")
+          f"experiments/WC-sim/rtl without {sorted(WC_RTL_REMOVED)}, experiments/FX-profile/XFIT.md without private evidence paths, upstream snapshot commit in the gitlink, UPSTREAM.lock, run.json upstream_s32 and sources.json)")
     print(f"profile {a.profile}: CI run {PROFILES[a.profile][1]}, seed {PROFILES[a.profile][2]}, reference {REFFILE.name}")
     print("RELEASE INPUTS IDENTICAL"); return 0
 

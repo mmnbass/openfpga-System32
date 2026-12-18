@@ -1,0 +1,32 @@
+{
+  "instance": {
+    "magic": "APF_VER_1",
+    "data_path": "",
+    "core_select": {
+      "id": 2,
+      "select": true
+    },
+    "data_slots": [
+      {
+        "id": 1,
+        "filename": "brival_main.bin"
+      },
+      {
+        "id": 2,
+        "filename": "brival_tiles.bin"
+      },
+      {
+        "id": 3,
+        "filename": "brival_sprites.bin"
+      },
+      {
+        "id": 7,
+        "filename": "brival_sound.bin"
+      },
+      {
+        "id": 6,
+        "filename": "brival_u1cfg.bin"
+      }
+    ]
+  }
+}

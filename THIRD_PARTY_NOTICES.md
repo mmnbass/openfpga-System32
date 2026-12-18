@@ -14,6 +14,12 @@ bytes), taken from a MAME dump; the core answers the main CPU with them in place
 own files. The upstream snapshot keeps three small test items of its own (SegaSonic stage order, a Golden Axe V25 trace with its
 handshake text redacted, a 4-byte MRA patch); none is compiled.
 
+In `a3.rbf_r` and `fx.rbf_r` the Golden Axe block is disabled (`has_v25` is a constant 0); its 18 bytes may still be present there.
+The protection responders of the games added in v0.4.0 (upstream `references/s32/rtl/prot/s32_prot.sv`, compiled into `fx.rbf_r`)
+are behavioural: the Burning Rival and The J.League 1994 responders read their tables from the user's own ROM at run time, and the
+Dark Edge and Dragon Ball Z: V.R. V.S. responders move or update values in the game's work RAM using work-RAM addresses and a few
+small constants. None holds game data.
+
 ## Upstream System 32 core (`references/s32`, git submodule, modified)
 
 | | |

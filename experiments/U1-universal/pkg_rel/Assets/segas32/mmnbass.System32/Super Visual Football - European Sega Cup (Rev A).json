@@ -1,0 +1,32 @@
+{
+  "instance": {
+    "magic": "APF_VER_1",
+    "data_path": "",
+    "core_select": {
+      "id": 2,
+      "select": true
+    },
+    "data_slots": [
+      {
+        "id": 1,
+        "filename": "svf_main.bin"
+      },
+      {
+        "id": 2,
+        "filename": "svf_tiles.bin"
+      },
+      {
+        "id": 3,
+        "filename": "svf_sprites.bin"
+      },
+      {
+        "id": 7,
+        "filename": "svf_sound.bin"
+      },
+      {
+        "id": 6,
+        "filename": "svf_u1cfg.bin"
+      }
+    ]
+  }
+}

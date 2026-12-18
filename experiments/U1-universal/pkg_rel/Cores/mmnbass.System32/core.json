@@ -6,11 +6,11 @@
         "segas32"
       ],
       "shortname": "System32",
-      "description": "Sega System 32 for the Analogue Pocket. One core for Golden Axe: The Revenge of Death Adder, Spider-Man: The Videogame, SegaSonic The Hedgehog and Alien3: The Gun, in their World, US and Japanese versions, chosen by a Game file at launch. Saved high scores for Spider-Man, SegaSonic and Alien3, Dock USB mouse aiming for Alien3, Dock analog sticks and USB mouse or trackball control for SegaSonic, multiplayer with the Analogue Dock, pauses while the Pocket menu is open. Needs your own ROM files (not included).",
+      "description": "Sega System 32 for the Analogue Pocket. One core for Golden Axe: The Revenge of Death Adder, Spider-Man: The Videogame, SegaSonic The Hedgehog, Alien3: The Gun, Super Visual Football, Super Visual Soccer and The J.League 1994, Dark Edge, Burning Rival and Dragon Ball Z: V.R. V.S., in their regional versions, chosen by a Game file at launch. Saved settings and high scores, multiplayer with the Analogue Dock, Dock USB mouse aiming for Alien3, analog sticks and mouse or trackball for SegaSonic, pauses while the Pocket menu is open. Needs your own ROM files (not included).",
       "author": "mmnbass",
       "url": "https://github.com/mmnbass/openfpga-System32",
-      "version": "0.3.1",
-      "date_release": "2026-12-14"
+      "version": "0.4.0",
+      "date_release": "2026-12-17"
     },
     "framework": {
       "target_product": "Analogue Pocket",
@@ -35,6 +35,11 @@
         "name": "alien3",
         "id": 1,
         "filename": "a3.rbf_r"
+      },
+      {
+        "name": "fx",
+        "id": 2,
+        "filename": "fx.rbf_r"
       }
     ]
   }

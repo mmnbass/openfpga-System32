@@ -661,8 +661,7 @@ A3G = [
      "    .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)\n"
      "    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)\n"
      "    .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),\n"
-     "    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12),\n"
-     "    .ten(1'b0), .mtk(), .mux(), .muy(), .mbq(), .mco());   // SNA: the trackball mouse off (prof_derive.py std connects it)\n", 1),
+     "    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));\n", 1),
     # A3 (fit rel-a3-1, area): u1_controls exports its guarded keys of players 1 / 2 for u1_gun (an added output; the others unchanged)
     ("    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc\n);\n",
      "    output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc,\n    output wire [15:0] q1o, q2o     // A3: the guarded keys of players 1 / 2 (u1_gun)\n);\n", 1),

@@ -55,10 +55,22 @@ DEFAULT_ARGS = ["--reset-native"]
 # CC (2026-11-24): + cc = CMPC.B / CMPC.H (research/v60-cc); ceiling 2,000 words (Michael).
 GEN_SONIC = "var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc"
 GEN_ALIEN3 = GEN_SONIC + ",a3"   # dev/s32-alien3: + the Alien3 census forms (a3)
+# lib/xfit (profile fx, measurement-only fit; experiments/FX-profile/README.md section 4): the release groups WITHOUT bs, + fx (SKPCD.H, SCHCU.H,
+# CALL, RET). lib/u10 U12 (fx sequencer v2_core_fx SEQ_FX = 1, fused operand-1 paths): + sq, fu; 2,036 words (cstore 8534f44d...). The
+# U11 list without sq / fu (2,046 words, 584b46f9...) is no longer accepted: the fx wrapper's SEQ_FX = 1 needs sq (u11_image_check refuses
+# an image without it). Used only by reference/microcode_pin_fx.json.
+# LIB-U12 r1 #11 (2026-12-07): the fit image that measures the split store holds more than 2,048 words, so bs is back (the 3,072-word
+# store has room): the release groups + fx, sq, fu; reset-native 2,121 words (cstore 13f91579...).
+# lib/u13 merge (2026-12-08): + ff, fs (U13 fast forms, stages 2b + 2c; the fx wrapper's U13_SEQ_FF = 1 needs them, u11_image_check
+# --ff 1); reset-native 2,293 words (cstore 6ad91b7e..., = image rn_fs of experiments/U10-throughput/README.md 16.11). The 2,121-word list
+# without ff / fs is no longer accepted.
+GEN_FX = GEN_ALIEN3 + ",fx,sq,fu,ff,fs"
+assert GEN_FX == "var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,a3,fx,sq,fu,ff,fs"
 ALLOWED_ARGS = (["--reset-native"], ["--reset-native", "--mc-pack=tail,zero"],
                 ["--reset-native", "--mc-pack=tail,zero", "--arith=mul,div"],
                 ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_SONIC}", "--pack-budget=20000"],
-                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ALIEN3}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ALIEN3}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_FX}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
 # release/s32-v1-ro2: the third list selects the S1 multiply / divide routine (research/v60-s1md); the builder honours no environment switch for it.
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -255,7 +267,7 @@ def main(argv=None):
     m.add_argument("--repo", default=str(ROOT))
     m.add_argument("--scratch")
     m.add_argument("--mc-pack", help="MC-compact packing mode passed to the builder (allowed: tail,zero); recorded in the pin's `args`")
-    m.add_argument("--gen", help="switch list passed to the builder as --gen=<v> (allowed: GEN_SONIC; with --mc-pack tail,zero --pack-budget 20000)")
+    m.add_argument("--gen", help="switch list passed to the builder as --gen=<v> (allowed: GEN_SONIC, GEN_ALIEN3, GEN_FX; with --mc-pack tail,zero --pack-budget 20000)")
     m.add_argument("--pack-budget", help="pack search budget passed to the builder as --pack-budget=<n> (allowed: 20000, with --gen)")
     m.add_argument("--arith", help="arithmetic routine selector passed to the builder as --arith=<v> (allowed: mul,div; with --mc-pack tail,zero)")
     c = sub.add_parser("check")

@@ -1,0 +1,27 @@
+{
+  "set": "dbzvrvs",
+  "title": "Dragon Ball Z: V.R. V.S. (Japan, Rev A)",
+  "build_profile": "fx",
+  "mra": "references/s32/releases/Dragon Ball Z V.R. V.S. (Japan, Rev A).mra",
+  "descriptor": "08200583000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc (MSM6253 present, every channel reads FF: MAME ANALOG1-3 = FF); byte 1 = 0x20: analog_profile = 2 (ANALOG_ALL_FF); byte 2 = 0x05: prot_sel = PROT_DBZVRVS (MAME dbzvrvs_protection_w)",
+  "input_profile": 1,
+  "input_profile_note": "1 = generic System 32 wiring (MAME system32_generic): buttons 1-3 on P1_A / P2_A bits 0-2, COIN1 / COIN2 on SERVICE12 bits 2 / 3, START1 / START2 on bits 4 / 5 (fx_controls)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "the fx profile keeps the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), as Alien3: svf was measured at 20-23 sprite-RAM pages against the 11-page on-chip window (docs/g1-svf-census.md)",
+  "expected_sums": {
+    "sum0": "32512e97",
+    "fl0": "f0f31d9e",
+    "sum1": "a33b9711",
+    "fl1": "765c7696",
+    "sum2": "4c0a12e7",
+    "fl2": "04b07068"
+  },
+  "expected_sums_source": "checksums of the slot files built privately from this ROM set with the upstream MRA layout (not ROM data); band off, not consumed",
+  "coin_chute": {
+    "eeprom_word": 23,
+    "bit": 0,
+    "individual_value": 0
+  },
+  "coin_chute_note": "COIN CHUTE TYPE = EEPROM word 23 bit 0 (1 = COMMON, the factory default; 0 = INDIVIDUAL); mirrored in word 53. GAME ASSIGNMENTS > CABINET TYPE is word 14 (0x00 UPRIGHT, 0xFF DELUXE) and does not change the coin routing (measured: DELUXE + INDIVIDUAL credits as UPRIGHT + INDIVIDUAL). Measured 2026-12-15 in headless MAME 0.289 (private fx2/p2dir): COIN ASSIGNMENTS > COIN CHUTE TYPE changed in the game's own test menu, EEPROM diffed against an unchanged run and against a run that entered the menu without changes (word 5 is a settings-change counter, word 4 the checksum, so neither is the setting). With INDIVIDUAL the game credits COIN2 (SERVICE12 b3) to player 1 and COIN1 (b2) to player 2 (Coin 1 alone and Coin 2 alone, screenshots); fx_controls routes each controller's coin to its own player's line from this bit."
+}

@@ -60,8 +60,50 @@ u1_*.sv, ...); a profile is this table plus u1_board_cfg's scope parameters (def
     of 1., so the SRAM never switches to the external sprite-RAM arbiter. The controller-type filter (v0.3.0 F3) is in u1_controls
     and stays.
 
-  prof_derive.py                    write both tops
-  prof_derive.py --check            exit 1 unless both committed tops equal the regenerated ones
+  rtl/derived/d2_core_top_fx.sv   profile fx (lib/fx, Michael 2026-12-06; SIMULATION bring-up, no fit, NOT qualified) = the two-player
+    digital boards that need an HLE protection responder, the screen flip or buttons on the i8255: svf / svfo / svs, jleague /
+    jleagueo, holo, darkedge / darkedgej, brival / brivalj, dbzvrvs. From rtl/derived/d2_core_top_rel.sv:
+    1. u1_board_cfg_fx (GENERATED below from the shared rtl/u1_board_cfg.sv by the exact replacements U1_CFG_FX and appended to the
+       fx top, as u1_gun_a3 is; rtl/u1_board_cfg.sv stays byte-identical): the compiled scope is EXACTLY the six board descriptors of
+       the target sets (FX_DESC: 00000083 svf / svs, 00000683 jleague, 00020081 holo, 20000383 darkedge, 20000283 brival, 08200583
+       dbzvrvs); every other descriptor is reason 4 and the CPU stays in reset. New outputs prot_sel (descriptor byte 2) and flip_y
+       (byte 1 bit 1). Input profile 1 / 2 / 3 (fx_controls), tied to the board (2 only with darkedge's, 3 only with brival's); no
+       coin-chute / cabinet fields (reason 5).
+    2. run_board: has_v25 = 0, gun_aim = coin_swap = 0, analog_profile = ANALOG_ALL_FF with the A/D board (dbzvrvs) else 0 (never the
+       trackball), prot_sel = the file's value when it is 2 / 3 / 5 / 6, else PROT_NONE (so PROT_SONIC is unreachable and the
+       SegaSonic responder leaves the core), flip_y run-time; has_ppi, has_adc and the sprite-bank field stay run-time.
+    3. fx_controls (rtl/fx_controls.sv, fx only) instead of u1_controls: two players, buttons 1-6 = A B X Y L R in each game's
+       native order, buttons 3-5 / 4-6 on 8255 port B for darkedge / brival; 8255 ports A and C read FF.
+    4. u1_gun removed: the A/D channels 0-3 read FF (MAME dbzvrvs ANALOG1-3 = FF; upstream's ANALOG_ALL_FF), the player ports and
+       SERVICE12 always come from fx_controls.
+    5. PLL output 2 kept as in a3 (no V25).
+    External sprite RAM as a3 (configuration word 13 bit 1; the fx game files set it).
+  rtl/derived/s32_core_d2_fx.sv   the fx profile's core = rtl/derived/s32_core_d2_univ.sv (unchanged, still compiled by std / a3) with the
+    exact replacements CORE_FX: fx_pr_hold (rtl/fx_pr_hold.sv, fx only) between the protection clients and the work RAM's protection
+    port, which keeps Dark Edge's one-clock last request and takes Burning Rival's byte port (dropped = MAME semantics by default).
+
+  rtl/derived/s32_v60_bus_fm.sv   (lib/u10, U10 stage 1) the pinned upstream references/s32/rtl/cpu/v60/s32_v60_bus.sv with the
+    exact replacements BUS_FM: module s32_v60_bus_fm, input `fast` (address class of the request c_addr, latched at acceptance) and
+    parameter FAST_EN (default 0). FAST_EN = 1 and a fast request: every transition upstream gates with `ce` happens on every clk
+    edge (acceptance included); otherwise upstream's behaviour. The fx core instantiates it (CORE_FX last replacement) with
+    FAST_EN = `U10_FAST_EN (default 1; a build with +define+U10_FAST_EN=1'b0 has the board cadence everywhere). Equivalence of
+    FAST_EN = 0 with upstream: experiments/U10-throughput/eq_bus_fm.sh.
+
+  rtl/derived/sp_sdram_fx.sv      (lib/u13s, U13S) experiments/SP-sprite-path/rtl/derived/sp_sdram.sv (unchanged; std / a3 compile it)
+    with the exact replacements SDRAM_FX: module sp_sdram_fx, parameters RG_EN (default 0 = sp_sdram's behaviour) and RG_BUDGET, input
+    rg_busy, and the RENDER GUARD: rg_d counts the clk_ram the tile renderer's p1 request spends blocked behind another transfer or a
+    refresh during the line in render (rg_busy = s32_tile_line_scheduler.busy); at RG_BUDGET the guard closes until the line completes:
+    no background read (p0, p2, p3, p4, p5, normal framebuffer job) is granted, p1's fairness block is lifted, and only p1, refresh,
+    the download port and an urgent scanout read are served. The line time is W + D (W the renderer's own work, D its blocking), and
+    the guard bounds D by RG_BUDGET + the post-closure terms (one transfer in service, aged p0 transfers (RG_AGE, review r1 #4),
+    refresh, urgent scanout reads), none of which
+    depends on the CPU (experiments/U10-throughput/README.md section 17). The fx top instantiates it with RG_EN = `U13S_RG_EN
+    (default 1), RG_BUDGET = `U13S_RG_BUDGET and RG_AGE = `U13S_RG_AGE (defaults 1,024); the fx core exports the scheduler's busy (tm_busy_o, CORE_FX).
+
+  prof_derive.py                    write the tops (and the fx core, and the fx bus adapter)
+  prof_derive.py --check            exit 1 unless every committed top (and the fx core) equals the regenerated one
+  prof_derive.py --emit-cfg-fx FILE [--drop N]   the generated u1_board_cfg_fx alone (unit test; --drop N = without replacement N of
+                                    U1_CFG_FX, a NEGATIVE CONTROL)
   prof_derive.py --mutant <a3_noscope|a3_v25on|a3_f1off|a3_f2mx|a3_f2ms> --out FILE   NEGATIVE CONTROL only (never committed or built for the device):
       a3_noscope  the a3 top without replacement 1 (the universal scope: other games' files accepted)
       a3_v25on    the a3 top with run_board.has_v25 left run-time (replacement 2's first line removed)
@@ -123,19 +165,574 @@ V25_CAP = (
     "    .clk(clk_sys), .locked(locked_s), .l_en(l1_en), .l_addr(l1_addr), .l_data(l1_data), .exp_sum0(u1_exp_sum0),\n"
     "    .ra(v25_ta), .text_b(v25_tb), .text_ok(v25_tok));\n")
 
-# PROF std SNA (input/sn-analog, 2026-12-06; docs/sn-analog-input.md): SegaSonic's trackball from Dock analog sticks (slots 1-3 ->
-# players 1-3) and the Dock mouse (player 1), through upstream's s32_trackball_adapter inputs that the release tied to 0. u1_trkin
-# (rtl/u1_analog.sv) passes the stick deflections and u1_gun's mouse reports (u1_gun's decoder alone, ten = the trackball profile;
-# every gun output still needs en = 0 here). Not trackball (Golden Axe, Spider-Man): ten = en = 0, every new value 0, the ports as before.
-SNA_DECL = ("    localparam bit SN_MOUSE = 1'b1;   // PROF std SNA: the Dock mouse as player 1's trackball (0: analog sticks only)\n"
-            "    wire        sn_mtk, sn_mstb; wire signed [8:0] sn_mux, sn_muy, sn_mdx, sn_mdy; wire [2:0] sn_mbq; wire sn_mco;   // PROF std SNA\n"
-            "    wire  [7:0] sn_sx1, sn_sy1, sn_sx2, sn_sy2, sn_sx3, sn_sy3;   // PROF std SNA\n")
-SNA_INST = ("u1_trkin #(.MOUSE(SN_MOUSE)) trkin (.clk(clk_sys), .en(u1_trk), .hold(pause_r),   // PROF std SNA: stick / mouse -> trackball adapter\n"
-            "    .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .ty3(cont3_key[31:28]),\n"
-            "    .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]), .joy3(cont3_joy[15:0]),\n"
-            "    .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mspd(ms_s[3:2]),   // SNA3: menu Mouse speed (mouse only)\n"
-            "    .sx1(sn_sx1), .sy1(sn_sy1), .sx2(sn_sx2), .sy2(sn_sy2), .sx3(sn_sx3), .sy3(sn_sy3),\n"
-            "    .mdx(sn_mdx), .mdy(sn_mdy), .mstb(sn_mstb));\n")
+# ---------------------------------------------------------------------------------------------------------------- PROF fx (lib/fx)
+BCFG = HERE / "rtl/u1_board_cfg.sv"
+CORE_SRC = HERE / "rtl/derived/s32_core_d2_univ.sv"
+CORE_FX_OUT = HERE / "rtl/derived/s32_core_d2_fx.sv"
+# the compiled scope: descriptor bytes {3, 2, 1, 0} of games_fx/*.json
+FX_DESC = [("svf / svfo / svs", "32'h83000000"), ("jleague / jleagueo", "32'h83060000"), ("holo", "32'h81000200"),
+           ("darkedge / darkedgej", "32'h83030020"), ("brival / brivalj", "32'h83020020"), ("dbzvrvs", "32'h83052008")]
+# u1_board_cfg_fx = rtl/u1_board_cfg.sv's module with these exact replacements (each must match once); appended to the fx top
+U1_CFG_FX = [
+    ("module u1_board_cfg #(\n",
+     "module u1_board_cfg_fx #(   // PROF fx (lib/fx): GENERATED by prof_derive.py from rtl/u1_board_cfg.sv; edit the generator\n"),
+    ("    output wire         prot_sonic,        // SN: descriptor prot_sel = PROT_SONIC\n",
+     "    output wire         prot_sonic,        // SN: descriptor prot_sel = PROT_SONIC (PROF fx: constant 0)\n"
+     "    output wire  [2:0]  prot_sel,          // PROF fx: descriptor byte 2 = prot_sel (0, 2, 3, 5 or 6 in this scope)\n"
+     "    output wire         flip_y,            // PROF fx: descriptor byte 1 bit 1 (Holosseum's screen flip)\n"),
+    ("    wire       scope_u   = (d0 & ~8'h2A) == 8'h00 && (d1 == 8'h00 || d1 == 8'h30 || d1 == 8'h0C) && gun_ok && (d2 == 8'h00 || d2 == 8'h07) &&\n"
+     "                           (d3 == 8'h80 || d3 == 8'h81 || d3 == 8'h83) &&\n",
+     "    // PROF fx: the compiled scope is exactly these board descriptors (bytes {3, 2, 1, 0}); gun_ok is not used\n"
+     "    wire [31:0] dsc      = {d3, d2, d1, d0};\n"
+     "    wire       scope_u   = (" + " ||\n                            ".join(f"dsc == {v} /* {n} */" for n, v in FX_DESC) + ") &&\n"),
+    ("    wire       ch_ok     = w[3][15] ? (w[3][13:12] == 2'd0 && w[3][7:6] == 2'd0) : (w[3] == 16'd0);   // MP\n",
+     "    wire       ch_ok     = w[3][15] ? (w[3][13:12] == 2'd0 && w[3][7:6] == 2'd0) : (w[3] == 16'd0);   // MP; PROF fx (FX2): the coin-chute field\n"),
+    ("    wire       cb_ok     = w[12][15] ? (w[12][14] == 1'b0 && w[12][3:1] == 3'd0 && w[3][15] && w[12][7:4] != 4'd15)   // CB: needs the chute\n"
+     "                                    : (w[12][15:1] == 15'd0);                                                        // field; low bit <= 14\n",
+     "    // PROF fx: no cabinet field; input profile 1 (generic three-button), 2 (Dark Edge: only with its board, prot_sel 3) or\n"
+     "    // 3 (Burning Rival: only with its board, prot_sel 2)\n"
+     "    wire       cb_ok     = w[12][15:2] == 14'd0 && w[12][1:0] != 2'd0 &&\n"
+     "                           ((w[12][1:0] == 2'd2) == (d2 == 8'h03)) && ((w[12][1:0] == 2'd3) == (d2 == 8'h02));\n"),
+    ("assign has_v25           = cfg_ok && e0[1];\n", "assign has_v25           = 1'b0;   // PROF fx: no V25 board in scope\n"),
+    ("assign gun_aim           = SCOPE_GUN && cfg_ok && e1[2];\n", "assign gun_aim           = 1'b0;   // PROF fx\n"),
+    ("assign coin_swap         = SCOPE_GUN && cfg_ok && e1[3];\n", "assign coin_swap         = 1'b0;   // PROF fx\n"),
+    ("assign trackball         = cfg_ok && e1[5];\n",
+     "assign trackball         = 1'b0;   // PROF fx: byte 1 bit 5 is dbzvrvs's analog profile 2 (ALL_FF) here, never the trackball\n"),
+    ("assign prot_sonic        = cfg_ok && e2[0];\n",
+     "assign prot_sonic        = 1'b0;   // PROF fx\n"
+     "assign prot_sel          = cfg_ok ? e2[2:0] : 3'd0;   // PROF fx\n"
+     "assign flip_y            = cfg_ok && e1[1];   // PROF fx\n"),
+    ("assign chute_en   = cfg_ok && w[3][15];\n", "assign chute_en   = cfg_ok && w[3][15];   // PROF fx (FX2): the game's COIN CHUTE TYPE\n"),
+    ("assign cab_en     = cfg_ok && w[12][15];   // CB\n", "assign cab_en     = 1'b0;   // PROF fx\n"),
+]
+# the fx core = rtl/derived/s32_core_d2_univ.sv with these exact replacements (each must match once)
+CORE_FX = [
+    ("// SN: port B (protection, pr_*) shares that port through u1_wram_pr; Burning Rival's byte port (br_pram_we) is not provided.\n",
+     "// SN: port B (protection, pr_*) shares that port through u1_wram_pr.\n"
+     "// PROF fx: the protection clients' requests and Burning Rival's byte port (br_pram_*) go through fx_pr_hold (rtl/fx_pr_hold.sv),\n"
+     "// which holds a one-clock request until the port's acknowledge pulse.\n"),
+    ("u1_pr_mux pr_mux (.clk(clk_sys), .rst(rst),\n"
+     "    .a_req(pr_req), .a_we(pr_we), .a_addr(16'(pr_wram_a)), .a_wdata(pr_wdata), .a_be(pr_be), .a_ack(pr_ack),\n",
+     "wire        fh_req, fh_we, fh_ack; wire [15:0] fh_addr, fh_wdata; wire [1:0] fh_be;   // PROF fx\n"
+     "fx_pr_hold pr_hold (.clk(clk_sys), .rst(rst),\n"
+     "    .c_req(pr_req), .c_we(pr_we), .c_addr(16'(pr_wram_a)), .c_wdata(pr_wdata), .c_be(pr_be), .c_ack(pr_ack),\n"
+     "    .b_we(br_pram_we), .b_addr(br_pram_addr), .b_wdata(br_pram_wdata),\n"
+     "    .h_req(fh_req), .h_we(fh_we), .h_addr(fh_addr), .h_wdata(fh_wdata), .h_be(fh_be), .h_ack(fh_ack));\n"
+     "u1_pr_mux pr_mux (.clk(clk_sys), .rst(rst),\n"
+     "    .a_req(fh_req), .a_we(fh_we), .a_addr(fh_addr), .a_wdata(fh_wdata), .a_be(fh_be), .a_ack(fh_ack),   // PROF fx: via fx_pr_hold\n"),
+    ("`ifdef SIMULATION\n"
+     "always @(posedge clk_sys) if (br_pram_we) $display(\"P1 VARIANT ERROR: write to work-RAM byte port (Burning Rival), which this variant does not have\");\n"
+     "`endif\n",
+     "// PROF fx: the byte port is taken by fx_pr_hold (its simulation report counts the bytes)\n"),
+    # U10 stage 1 (lib/u10): fast memory cycles. Plain memories (main ROM incl. the F mirror, work RAM, tile / text VRAM, sprite RAM,
+    # palette RAM) at clk_sys rate; everything else at the board cadence (ce_cpu). Same boundaries as the sel_* decode below.
+    ("s32_v60_bus vbus (\n"
+     "    .clk(clk_sys), .ce(ce_cpu), .rst(rst),\n",
+     "// PROF fx (U10 stage 1): s32_v60_bus_fm (GENERATED from upstream s32_v60_bus.sv by prof_derive.py, BUS_FM). A request whose\n"
+     "// address class is a plain memory runs every bus-adapter transition on clk_sys; every other request keeps the board cadence.\n"
+     "// The class is decoded from c_addr[23:0] with the sel_* boundaries below and latched by the adapter at acceptance.\n"
+     "// LIB-U10 review r1: (#2) no fast acceptance while paused (RC1 freezes the V60 only through ce_cpu: a paused CPU must stop at its\n"
+     "// next access; an access already accepted fast finishes); (#3) work RAM is fast only on the handshaked external work path\n"
+     "// (spr_ext = u1_sext: u1_sram_work_if waits on w_busy); in the window mode d2_sram_port needs >= 3 clk_sys between 16-bit cycles,\n"
+     "// so work RAM keeps the board cadence there; (#4) every class boundary is 64 KB aligned and an access is at most 4 bytes, so an\n"
+     "// access starting in the last 4 bytes of a 64 KB block (c_addr[15:2] all ones) is slow: no access is fast unless all its bytes\n"
+     "// are in a fast class (u10_class_check.sh proves it on this text).\n"
+     "`ifndef U10_FAST_EN\n"
+     " `define U10_FAST_EN 1'b1\n"
+     "`endif\n"
+     "wire [23:0] u10_ca = c_addr[23:0];\n"
+     "wire u10_fast = (u10_ca < 24'h200000) || (u10_ca[23:20] == 4'hF)           // main ROM (sel_rom, sel_romhi)\n"
+     "             || ((u10_ca[23:20] == 4'h2) && spr_ext) || (u10_ca[23:20] == 4'h3)   // work RAM (external path only), tile / text VRAM\n"
+     "             || (u10_ca[23:20] == 4'h4)                                     // sprite RAM (window or external)\n"
+     "             || ((u10_ca[23:20] == 4'h6) && !u10_ca[16] && (!is_multi32 || !u10_ca[19]));   // palette RAM (is_pal0)\n"
+     "wire u10_fast_ok = u10_fast && !(&u10_ca[15:2]) && !pause;   // #4 no straddle, #2 not while paused\n"
+     "s32_v60_bus_fm #(.FAST_EN(`U10_FAST_EN)) vbus (\n"
+     "    .clk(clk_sys), .ce(ce_cpu), .rst(rst), .fast(u10_fast_ok),\n"),
+    # U11 (lib/u10): the fx CPU wrapper s32_v60_fx (CS_DEPTH 3072 by default (primary 2026-12-07; was 4096))
+    ("s32_v60 #(.START_PC(32'hFFFFFFF0), .FAST_IFETCH(`FAST_IFETCH_EN)) v60 (",
+     "s32_v60_fx #(.START_PC(32'hFFFFFFF0), .FAST_IFETCH(`FAST_IFETCH_EN)) v60 (   // PROF fx (U11): the fx wrapper, `U11_CS_DEPTH-word store (default 3,072)"),
+    # U13S (lib/u13s): the tile line scheduler's busy, exported for sp_sdram_fx's render guard (clk_ram domain, a register)
+    ("    output            sdr_p1_req,\n",
+     "    output            sdr_p1_req,\n"
+     "    output            tm_busy_o,     // PROF fx (U13S): s32_tile_line_scheduler busy (clk_ram), for sp_sdram_fx's render guard\n"
+     "    output            tm_lstart_o,   // PROF fx (U13S): s32_tile_line_scheduler line_start pulse (clk_ram), same\n"),
+    ("wire        tm_line_busy;\n",
+     "wire        tm_line_busy;\n"
+     "assign tm_busy_o = tm_line_busy;   // PROF fx (U13S)\n"
+     "assign tm_lstart_o = line_start_r;   // PROF fx (U13S, review r1 #2)\n"),
+]
+# U10 stage 1: the fx bus adapter = the pinned upstream s32_v60_bus.sv with these exact replacements (each must match once)
+BUS_SRC = HERE.parent.parent / "references/s32/rtl/cpu/v60/s32_v60_bus.sv"
+BUS_FM_OUT = HERE / "rtl/derived/s32_v60_bus_fm.sv"
+BUS_FM = [
+    ("module s32_v60_bus #(\n    parameter IS_V70 = 1'b0\n)(\n",
+     "module s32_v60_bus_fm #(\n    parameter IS_V70 = 1'b0,\n"
+     "    parameter FAST_EN = 1'b0      // U10: 1 = a fast request runs every transition on clk (see the header)\n)(\n"),
+    ("    input             rst,\n",
+     "    input             rst,\n"
+     "    input             fast,        // U10: address class of c_addr (1 = plain memory); latched at acceptance\n"),
+    ("reg        c_req_armed;\n",
+     "reg        c_req_armed;\n"
+     "// U10: the class of the access in service, latched at acceptance; ce_eff replaces ce for every transition. In I_IDLE the class\n"
+     "// of the presented request decides (a fast request may be accepted without ce); afterwards the latched class, for the whole\n"
+     "// multi-cycle access. FAST_EN = 0: ce_eff = ce (upstream).\n"
+     "// fast_r is read only outside I_IDLE and loaded on every edge that leaves I_IDLE; it is also reset with bst (review r1 #13).\n"
+     "reg        fast_r = 1'b0;\n"
+     "wire       ce_eff = ce | (FAST_EN & ((bst == I_IDLE) ? fast : fast_r));\n"),
+    ("        if (ce) begin\n        case (bst)\n",
+     "        if (ce_eff) begin   // U10: was ce\n        case (bst)\n"),
+    ("            c_req_armed <= 1'b0;\n            addr_r  <= c_addr;\n",
+     "            c_req_armed <= 1'b0;\n            fast_r  <= fast;   // U10\n            addr_r  <= c_addr;\n"),    ("        bst <= I_IDLE; m_req <= 0; c_ack <= 0; c_req_armed <= 1;\n",
+     "        bst <= I_IDLE; m_req <= 0; c_ack <= 0; c_req_armed <= 1;\n        fast_r <= 1'b0;   // U10 review r1 #13\n"),
+]
+
+
+# U11 (lib/u10): the fx CPU wrapper = experiments/D2-pocket-top/rtl/derived/d2_v60_hw.sv (compiled by std / a3, unchanged) with these
+# exact replacements: module s32_v60_fx, control-store depth `U11_CS_DEPTH (default 3072 (primary 2026-12-07); +define+U11_CS_DEPTH=4096 or +define+U11_CS_DEPTH=2048 = today's depth)
+WRAP_SRC = HERE.parent / "D2-pocket-top/rtl/derived/d2_v60_hw.sv"
+WRAP_FX_OUT = HERE / "rtl/derived/s32_v60_fx.sv"
+WRAP_FX = [
+    ("module s32_v60 #(\n",
+     "`ifndef U11_CS_DEPTH\n `define U11_CS_DEPTH 3072\n`endif\n"
+     "`ifndef U12_SEQ_FX\n `define U12_SEQ_FX 1'b1\n`endif\n"
+     "`ifndef U12_CS_SPLIT\n `define U12_CS_SPLIT 1'b1\n`endif\n"
+     "`ifndef U13_SEQ_FF\n `define U13_SEQ_FF 1'b1\n`endif\n"
+     "module s32_v60_fx #(   // PROF fx (U11): GENERATED by prof_derive.py from d2_v60_hw.sv; edit the generator\n"),
+    ("v2_core #(.CS_DEPTH(2048), .CS_ROM(1'b1),",
+     "v2_core_fx #(.SEQ_FX(`U12_SEQ_FX), .CS_SPLIT(`U12_CS_SPLIT), .SEQ_FF(`U13_SEQ_FF), .CS_DEPTH(`U11_CS_DEPTH), .CS_ROM(1'b1),   // PROF fx (U11): was 2048; U12: v2_core_fx; U12 M10K: CS_SPLIT\n        "),
+]
+
+
+# U11: the fx simulation monitor = experiments/D2-pocket-top/tb/d2_v2_monitor.sv (std / a3 compile it, unchanged) with its microcode
+# image check sized for a 4,096-word store (the shared file reads the image into 2,048 words: Verilator aborts on a longer file)
+MON_SRC = HERE.parent / "D2-pocket-top/tb/d2_v2_monitor.sv"
+MON_FX_OUT = HERE.parent / "U10-throughput/tb/derived/d2_v2_monitor_fx.sv"
+MON_FX = [
+    ("reg [`CW_W-1:0] prog [0:2047];\n", "reg [`CW_W-1:0] prog [0:4095];   // U11 (fx): was [0:2047]\n"),
+    ("reg      [23:0] dtab [0:255];\n", "reg      [39:0] dtab [0:255];   // U13 (fx): 40-bit dispatch entries (fast forms)\n"),
+    ("    for (ii = 0; ii < 2048; ii = ii + 1) prog[ii] = '0;\n", "    for (ii = 0; ii < 4096; ii = ii + 1) prog[ii] = '0;   // U11 (fx)\n"),
+    ("    for (ci = 0; ci < 2048; ci = ci + 1) if (`V2.useq.cstore[ci] !== prog[ci]) cm_cs = cm_cs + 1;\n",
+     "    for (ci = 0; ci < 4096; ci = ci + 1) if (ci < $size(`V2.useq.cstore) ? `V2.useq.cstore[ci] !== prog[ci] : ci < `V2.useq.CS_DEPTH ? `V2.useq.cstore_hi[ci - $size(`V2.useq.cstore)] !== prog[ci] : prog[ci] !== '0) cm_cs = cm_cs + 1;   // U11 (fx): whole store (U12 M10K: both ROMs); image words beyond it count\n"),
+    ("control_store_words=2048 mismatches=%0d dispatch_words=256 mismatches=%0d mode_words=512 mismatches=%0d\", cm_cs,",
+     "control_store_words=%0d mismatches=%0d dispatch_words=256 mismatches=%0d mode_words=512 mismatches=%0d\", `V2.useq.CS_DEPTH, cm_cs,"),
+]
+
+
+def mon_fx():
+    t = MON_SRC.read_text()
+    for a, b in MON_FX:
+        assert t.count(a) == 1, f"mon_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        t = t.replace(a, b)
+    return ("// *** U11 (lib/u10) fx SIMULATION MONITOR. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/D2-pocket-top/tb/d2_v2_monitor.sv (unchanged; std / a3 compile it) by the exact replacements MON_FX: the image check\n"
+            "// covers a 4,096-word store. TESTBENCH ONLY; compiled instead of the shared file only by gen_d2.py --rel-profile fx.\n" + t)
+
+
+def wrap_fx():
+    t = WRAP_SRC.read_text()
+    for a, b in WRAP_FX:
+        assert t.count(a) == 1, f"wrap_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        t = t.replace(a, b)
+    return ("// *** U11 (lib/u10) fx CPU WRAPPER. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/D2-pocket-top/rtl/derived/d2_v60_hw.sv (unchanged; std / a3 compile it) by the exact replacements WRAP_FX:\n"
+            "// module s32_v60_fx, CS_DEPTH = `U11_CS_DEPTH (default 3072). Compiled only by gen_d2.py --rel-profile fx.\n" + t)
+
+
+def bus_fm(skip=None):
+    t = BUS_SRC.read_text()
+    for i, (a, b) in enumerate(BUS_FM):
+        assert t.count(a) == 1, f"bus_fm: {a.strip()[:70]!r} found {t.count(a)}x"
+        if i != skip:
+            t = t.replace(a, b)
+    return ("// *** U10 stage 1 (lib/u10) DERIVED BUS ADAPTER. Generated by experiments/U1-universal/prof_derive.py from the pinned upstream\n"
+            "// references/s32/rtl/cpu/v60/s32_v60_bus.sv (read-only) by the exact replacements BUS_FM; edit the generator, never this file.\n"
+            "// Compiled only by the fx profile (gen_d2.py --rel-profile fx). FAST_EN = 0 is sequentially equivalent to upstream\n"
+            "// (experiments/U10-throughput/eq_bus_fm.sh).\n" + t)
+# U13S (lib/u13s): the fx SDRAM controller = experiments/SP-sprite-path/rtl/derived/sp_sdram.sv (std / a3 compile it, unchanged)
+# with these exact replacements (each must match once); see the header and experiments/U10-throughput/README.md section 17
+SDRAM_SRC = HERE.parent / "SP-sprite-path/rtl/derived/sp_sdram.sv"
+SDRAM_FX_OUT = HERE / "rtl/derived/sp_sdram_fx.sv"
+SDRAM_FX = [
+    ("module sp_sdram #(\n",
+     "module sp_sdram_fx #(   // PROF fx (U13S): GENERATED by prof_derive.py from experiments/SP-sprite-path/rtl/derived/sp_sdram.sv\n"),
+    ("    parameter bit     FB_PREEMPT = 1'b1 // SP: 0 = negative control only\n",
+     "    parameter bit     FB_PREEMPT = 1'b1, // SP: 0 = negative control only\n"
+     "    parameter bit     RG_EN      = 1'b0, // U13S: 1 = render guard; 0 = sp_sdram's behaviour (rg_gate constant 0)\n"
+     "    parameter integer RG_BUDGET  = 1024, // U13S: clk_ram of p1 blocking per rendered line before the guard closes (>= 1; the\n"
+     "                                         // counter is sized from it, so no value truncates: review r1 #9)\n"
+     "    parameter integer RG_AGE     = 1024  // U13S: p0 aging (review r1 #4): a p0 request that has waited RG_AGE clk_ram is admitted\n"
+     "                                         // through the closed guard (one transfer; >= 1, counter sized from it)\n"),
+    ("    output reg        fr_done\n);\n",
+     "    output reg        fr_done,\n"
+     "    // U13S: the tile renderer is rendering a line (s32_tile_line_scheduler.busy, clk_ram). busy can stay high from one line\n"
+     "    // into the next (done and an accepted kick on the same edge), so the guard also restarts on every line start (review r1 #2).\n"
+     "    input             rg_busy,\n"
+     "    input             rg_lstart          // U13S: s32_tile_line_scheduler.line_start (one-clock pulse, clk_ram)\n);\n"),
+    ("wire      background_pend = p0_pm | p2_pm | p3_pm | p4_pm | p5_pm | fb_pm;\n"
+     "wire      p1_fairness_block = p1_was_last & background_pend;\n"
+     "wire [6:0] rr_pend = {fb_pm, p5_pm, p4_pm, p3_pm, p2_pm,\n"
+     "                      p1_pm && !p1_fairness_block, p0_pm};\n",
+     "// U13S render guard. A rendered line takes W + D clk_ram: W the renderer's own work (states, emits and its own transfers), D the\n"
+     "// clk_ram its single outstanding p1 request spends blocked behind another transfer or a refresh (rg_blk). rg_d counts D for the\n"
+     "// line in render; when it reaches RG_BUDGET the guard closes (rg_gate) until rg_busy falls: no background read is granted (the\n"
+     "// rotation sees only p1; the registered decision of the closing edge may still start one), p1's fairness block is lifted (it\n"
+     "// would otherwise wait for a background grant that cannot come), and p1, refresh, the download port and an urgent scanout read\n"
+     "// are served as before, and so is a p0 (CPU) request that has waited RG_AGE clk_ram (p0 aging, review r1 #4: rg_age counts the\n"
+     "// current p0 request's wait, pending and not in service, and restarts when it is served, so at most one aged p0 transfer per\n"
+     "// RG_AGE of waiting; the CPU's wait while closed is <= RG_AGE + the transfers ahead of it). So D <= RG_BUDGET + (the transfer\n"
+     "// in service at closure) + (aged p0 transfers: <= 1 + closed time / RG_AGE) + (refreshes and urgent reads after it).\n"
+     "// RG_EN = 0: rg_gate = 0, sp_sdram exactly.\n"
+     "generate if (RG_EN && (RG_BUDGET < 1 || RG_AGE < 1)) begin : g_rg_param_check   // review r1 #9: elaboration-time check (any tool)\n"
+     "    sp_sdram_fx_ERROR_RG_BUDGET_and_RG_AGE_must_be_at_least_1 rg_param_check ();\n"
+     "end endgenerate\n"
+     "localparam integer RG_W = $clog2(RG_BUDGET + 1) + 1;   // rg_d reaches RG_BUDGET + 1 at most (it stops counting once closed)\n"
+     "reg        rg_gate_r = 1'b0;\n"
+     "reg [RG_W-1:0] rg_d = '0;\n"
+     "wire       rg_gate = RG_EN & rg_gate_r;\n"
+     "wire       bg_ok   = !rg_gate;\n"
+     "localparam integer RG_AW = $clog2(RG_AGE + 1) + 1;\n"
+     "reg [RG_AW-1:0] rg_age = '0;\n"
+     "reg        rg_p0aged = 1'b0;          // the waiting p0 request has waited RG_AGE clk_ram\n"
+     "always @(posedge clk) begin\n"
+     "    if (init || !p0_pm) begin rg_age <= '0; rg_p0aged <= 1'b0; end   // p0_pm falls when its transfer starts (in service)\n"
+     "    else begin\n"
+     "        if (!rg_p0aged) rg_age <= rg_age + 1'd1;\n"
+     "        if (rg_age >= RG_AGE - 1) rg_p0aged <= 1'b1;\n"
+     "    end\n"
+     "end\n"
+     "wire       p0_ok   = bg_ok | rg_p0aged;\n"
+     "wire      background_pend = (p0_pm & p0_ok) | ((p2_pm | p3_pm | p4_pm | p5_pm | fb_pm) & bg_ok);\n"
+     "wire      p1_fairness_block = p1_was_last & background_pend;\n"
+     "wire [6:0] rr_pend = {fb_pm & bg_ok, p5_pm & bg_ok, p4_pm & bg_ok, p3_pm & bg_ok, p2_pm & bg_ok,\n"
+     "                      p1_pm && !p1_fairness_block, p0_pm & p0_ok};\n"
+     "wire       rg_blk  = p1_pend && state != ST_IDLE && !(in_svc && grant == 3'd1);   // p1 waits behind another transfer / refresh\n"
+     "always @(posedge clk) begin\n"
+     "    if (init || !rg_busy || rg_lstart) begin   // per line: also on a line start that follows the previous done directly\n"
+     "        rg_d <= '0; rg_gate_r <= 1'b0;\n"
+     "    end\n"
+     "    else begin\n"
+     "        if (rg_blk && !rg_gate_r) rg_d <= rg_d + 1'd1;\n"
+     "        if (rg_d >= RG_BUDGET) rg_gate_r <= 1'b1;\n"
+     "    end\n"
+     "end\n"),
+    # review r1 #10: a decision taken while the guard is closed does not move the background round-robin pointer (a p1 grant made
+    # through the rotation would otherwise leave rr_next at p2, so the rotation restarts at the sprite / FB clients after closure)
+    ("reg       p1_priority_grant;\n",
+     "reg       p1_priority_grant;\n"
+     "reg       read_gated = 1'b0;         // U13S: the registered decision was taken with the guard closed (rr_next frozen)\n"),
+    ("    p1_priority_grant <= p1p_c;\n",
+     "    p1_priority_grant <= p1p_c;\n"
+     "    read_gated <= rg_gate;            // U13S (RG_EN = 0: constant 0)\n"),
+    ("                    if (!p1_priority_grant && !fb_urgent_grant)\n",
+     "                    if (!p1_priority_grant && !fb_urgent_grant && !read_gated)   // U13S: frozen while the guard is closed\n"),
+]
+
+
+def sdram_fx(skip=None):
+    t = SDRAM_SRC.read_text()
+    for i, (a, b) in enumerate(SDRAM_FX):
+        assert t.count(a) == 1, f"sdram_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        if i != skip:
+            t = t.replace(a, b)
+    return ("// *** U13S (lib/u13s) fx SDRAM CONTROLLER. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/SP-sprite-path/rtl/derived/sp_sdram.sv (unchanged; std / a3 compile it) by the exact replacements SDRAM_FX: the\n"
+            "// render guard (RG_EN, RG_BUDGET, rg_busy). Compiled only by gen_d2.py --rel-profile fx; edit the generator, never this file.\n" + t)
+
+
+# U12 step 1 (lib/u10): fx-only GENERATED copies of the CPU sequencer and core (shared v2_useq.sv / v2_core.sv unchanged) with the
+# instruction-boundary sequencing behind SEQ_FX (default 0 = the shared logic: experiments/U10-throughput/eq_seq_fx.sh proves it).
+#   SEQ_FX = 1:  (a) a dispatch word (NXT 5, CPOL 0) HOLDS (re-issues, as a poll) until fx_disp_ok; it then dispatches, or, with an interrupt
+#                    pending (ucond 10, the condition the per-routine stubs tested), jumps to its JADDR (the interrupt entry);
+#                (b) dispatch-on-exit: a jump with CPOL = 1 (NXT 1; CPOL is unused by NXT 1 in every older image) dispatches itself when
+#                    fx_exit_ok, otherwise it jumps to its JADDR (the dispatch word);
+#   fx_disp_ok = the decode-ready condition the removed poll tested (rdy_q[1]) AND the previous word had IMM_OFS 1 (as the poll) AND no word
+#                in E1 / E2 writes anything (WR_DST, FLAG_UPD, REDIRECT, BUS_OP, MAR_LD, MD_START, IRQ_ACK) AND no redirect or PSW write in E3 (review r1 #11 i): the next
+#                routine's first word then reads registers / PSW only after every write of the previous instruction has landed (the rule
+#                v2_sim_checks' hazard check states); fx_exit_ok additionally: the jump word itself does nothing of those, consumes
+#                nothing, and no interrupt is pending (an interrupt goes through the dispatch word).
+#   disp_go replaces `adv && NXT == 5` for every dispatch side effect (ipc, the decode latches); cw_obs = the control word as the
+#   simulation observers / checks must see it (a held dispatch word = a poll, an exiting jump = a dispatch word, a refused one = a jump).
+USEQ_SRC = HERE.parent / "V2-datapath-floor/rtl/v2_useq.sv"
+USEQ_FX_OUT = HERE / "rtl/derived/v2_useq_fx.sv"
+USEQ_FX = [
+    ("module v2_useq #(\n    parameter CS_DEPTH = 2048,\n",
+     "module v2_useq_fx #(   // U12: GENERATED by prof_derive.py from v2_useq.sv (module v2_useq only); edit the generator\n"
+     "    parameter SEQ_FX   = 1'b0,   // U12 step 1: instruction-boundary sequencing (see prof_derive.py USEQ_FX)\n"
+     "    parameter CS_DEPTH = 2048,\n"),
+    ("    input       [1:0] size,\n",
+     "    input       [1:0] size,\n"
+     "    input             disp_ok,        // U12: a dispatch word may dispatch now\n"
+     "    input             exit_ok,        // U12: a CPOL jump may dispatch now\n"
+     "    input             irq_take,       // U12: interrupt pending (ucond 10)\n"),
+    ("    if (stall || !ce) next = upc;                   // re-issue the same word\n",
+     "    if (SEQ_FX && nxt == 3'd5) next = !disp_ok ? upc : (irq_take ? jaddr : disp_uaddr);   // U12 (a)\n"
+     "    if (SEQ_FX && nxt == 3'd1 && cpol && exit_ok) next = disp_uaddr;                    // U12 (b)\n"
+     "    if (stall || !ce) next = upc;                   // re-issue the same word\n"),
+    # U12 M10K (lib/u10, after fit 47818262493 / 47818268071: Quartus mapped the inferred 3,072 x 101 store as ONE altsyncram of 51 M10K,
+    # 4K-deep x2 blocks): CS_SPLIT = 1 stores words 0 .. CS_LO-1 in `cstore` and CS_LO .. CS_DEPTH-1 in `cstore_hi`, two arrays each
+    # inferred on its own (own $readmemh file, own registered read); the address bit log2(CS_LO) is registered beside the two reads and
+    # selects their outputs, so `cw` keeps the store's one-clock read latency (no extra stage; a 2:1 mux after the read registers).
+    # CS_SPLIT = 0 or CS_DEPTH <= CS_LO: `cstore` is the whole store and `cstore_hi` a 2-word array nothing writes and nothing reads
+    # (cs_sel is constant 0): the shared logic (eq_seq_fx.sh P1 / P2). CS_SPLIT = 1 needs a power-of-two CS_LO and CS_DEPTH <= 2 CS_LO.
+    ("    parameter CS_INIT  = \"v2_cstore.hex\"\n",
+     "    parameter CS_INIT  = \"v2_cstore.hex\",\n"
+     "    parameter CS_SPLIT = 1'b0,                 // U12 M10K: the store as two ROMs (see prof_derive.py USEQ_FX)\n"
+     "    parameter CS_LO    = 2048,                 // U12 M10K: words in the first ROM (power of two; CS_DEPTH <= 2 CS_LO)\n"
+     "    parameter CS_INIT_HI = \"v2_cstore_hi.hex\"  // U12 M10K: words CS_LO .. CS_DEPTH-1 (CS_SPLIT = 1, CS_ROM = 1)\n"),
+    ("(* ramstyle = \"M10K\" *) reg [`CW_W-1:0] cstore [0:CS_DEPTH-1];\n"
+     "generate if (CS_ROM) begin : rom\n"
+     "    initial $readmemh(CS_INIT, cstore);\n"
+     "end endgenerate\n",
+     "localparam bit SPLIT = CS_SPLIT && (CS_DEPTH > CS_LO);   // U12 M10K\n"
+     "localparam int LO_D  = SPLIT ? CS_LO : CS_DEPTH;\n"
+     "localparam int HI_D  = SPLIT ? CS_DEPTH - CS_LO : 2;\n"
+     "localparam int LAW   = $clog2(LO_D);\n"
+     "localparam int HAW   = $clog2(HI_D);\n"
+     "localparam int SB    = SPLIT ? LAW : 0;                    // the select bit of an address (SPLIT only)\n"
+     "(* ramstyle = \"M10K\" *) reg [`CW_W-1:0] cstore [0:LO_D-1];\n"
+     "(* ramstyle = \"M10K\" *) reg [`CW_W-1:0] cstore_hi [0:HI_D-1];   // U12 M10K: SPLIT only (otherwise unused)\n"
+     "reg [`CW_W-1:0] cw_lo, cw_hi;\n"
+     "reg             cs_sel;\n"
+     "generate if (CS_ROM) begin : rom\n"
+     "    initial $readmemh(CS_INIT, cstore);\n"
+     "    if (SPLIT) begin : hi\n"
+     "        initial $readmemh(CS_INIT_HI, cstore_hi);\n"
+     "    end\n"
+     "end endgenerate\n"),
+    ("    if (!CS_ROM && cs_we) cstore[cs_waddr[CAW-1:0]] <= cs_wdata;\n",
+     "    if (!CS_ROM && cs_we && !(SPLIT && cs_waddr[SB])) cstore[cs_waddr[LAW-1:0]] <= cs_wdata;   // U12 M10K: was cs_waddr[CAW-1:0]\n"
+     "    if (!CS_ROM && cs_we && SPLIT && cs_waddr[SB] && cs_waddr[CAW-1:0] < CS_DEPTH) cstore_hi[cs_waddr[HAW-1:0]] <= cs_wdata;   // beyond the store: no write (as one array)\n"),
+    ("    cw <= cstore[next[CAW-1:0]];\nend\n",
+     "    cw_lo  <= cstore[next[LAW-1:0]];      // U12 M10K: was cw <= cstore[next[CAW-1:0]]\n"
+     "    cw_hi  <= cstore_hi[next[HAW-1:0]];\n"
+     "    cs_sel <= SPLIT && next[SB];\n"
+     "end\n"
+     "always @* cw = cs_sel ? cw_hi : cw_lo;   // U12 M10K: the store's output (one clock after `next`, as before)\n"),
+]
+V2CORE_SRC = HERE.parent / "D2-pocket-top/rtl/derived/v2_core.sv"   # the core std / a3 / fx compile (GA2Play5: + dbg_v2)
+CORE_V2FX_OUT = HERE / "rtl/derived/v2_core_fx.sv"
+CORE_V2FX = [
+    ("module v2_core #(\n",
+     "module v2_core_fx #(   // U12: GENERATED by prof_derive.py from v2_core.sv; edit the generator\n"
+     "    parameter SEQ_FX     = 1'b0,   // U12 step 1 (see prof_derive.py USEQ_FX)\n"
+     "    parameter CS_SPLIT   = 1'b0,   // U12 M10K: the control store as two ROMs (see prof_derive.py USEQ_FX)\n"
+     "    parameter SEQ_FF     = 1'b0,   // U13: fast forms (see prof_derive.py DECODE_FX)\n"),
+    ("wire adv    = ce & ~stall;\n",
+     "wire adv    = ce & ~stall;\n"
+     "// U12 step 1: instruction-boundary sequencing terms (unused when SEQ_FX = 0)\n"
+     "function automatic fx_nq(input [`CW_W-1:0] c);   // the word writes something / starts something\n"
+     "    fx_nq = (c[`CW_WR_DST] != 3'd0) || (c[`CW_FLAG_UPD] != 4'd0) || c[`CW_REDIRECT] || (c[`CW_BUS_OP] != 2'd0)\n"
+     "            || c[`CW_MAR_LD] || c[`CW_MD_START] || c[`CW_IRQ_ACK];\n"
+     "endfunction\n"
+     "reg  fx_ofs1_q = 1'b0;               // the previous cycle's word had IMM_OFS 1 (as the removed poll)\n"
+     "always @(posedge clk) fx_ofs1_q <= (cw[`CW_IMM_OFS] == 3'd1);\n"
+     "// LIB-U10 review r1 #11 (i): the interrupt decision must see the PSW the previous instruction wrote. psw_ie updates at the end of\n"
+     "// the writer's E3 (v2_psw psw_we = adv && cw3 WR_DST == 4), so the dispatch also waits while a PSW writer is in E3 (E1 / E2\n"
+     "// writers are already excluded by fx_nq). Today's microcode pads every PSW write by 3-4 words, so this interlock is not\n"
+     "// reached by the released routines; it makes the rule independent of the padding (u12_nopad.py directed test).\n"
+     "wire fx_psw3 = (cw3[`CW_WR_DST] == 3'd4);\n"
+     "// U13 (SEQ_FF): fast forms. v2_decode_fx gives ff_hit (this dispatch has a fast-form target) and ff_uaddr = {ffb, slot}; ff_any = the\n"
+     "// opcode has fast forms, so the dispatch also waits for window byte 2 (the slot reads it): the fast-or-general choice depends on the\n"
+     "// instruction bytes only, never on queue timing. SEQ_FF = 0: all three are constant 0 (the U12 logic).\n"
+     "wire        ff_hit, ff_any;\n"
+     "wire [11:0] ff_uaddr;\n"
+     "wire fx_disp_ok = rdy_q[1] && fx_ofs1_q && !fx_nq(cw1) && !fx_nq(cw2) && !cw3[`CW_REDIRECT] && !fx_psw3 && (!ff_any || rdy_q[2]);   // U13: + byte 2 for a key-0 fast-form opcode (ff_any is 0 under key 1: bytes 0-1 only)\n"
+     "wire fx_exit_ok = fx_disp_ok && !fx_nq(cw) && (consume_eff == 4'd0) && !irq_pending;\n"
+     "wire fx_d5      = cw[`CW_NXT] == 3'd5;\n"
+     "wire fx_xj      = SEQ_FX && cw[`CW_NXT] == 3'd1 && cw[`CW_CPOL];\n"
+     "wire disp_go    = adv && (SEQ_FX ? ((fx_d5 && fx_disp_ok) || (fx_xj && fx_exit_ok)) : fx_d5);\n"
+     "// observation view (simulation observers / checks only; nothing synthesizable reads it)\n"
+     "wire fx_hold    = SEQ_FX && fx_d5 && !fx_disp_ok;\n"
+     "reg  [`CW_W-1:0] cw_obs;\n"
+     "always @* begin\n"
+     "    cw_obs = cw;\n"
+     "    if (fx_hold) begin                // a poll on its own word: decode-ready (condition 27) when not ready, else always (condition 0)\n"
+     "        cw_obs[`CW_NXT] = 3'd2; cw_obs[`CW_JADDR] = upc;\n"
+     "        {cw_obs[`CW_COND_HI], cw_obs[`CW_COND]} = rdy_q[1] ? 5'd0 : 5'd27; cw_obs[`CW_CPOL] = !rdy_q[1];\n"
+     "    end else if (fx_xj && fx_exit_ok) begin cw_obs[`CW_NXT] = 3'd5; cw_obs[`CW_CPOL] = 1'b0; end\n"
+     "    else if (fx_xj) cw_obs[`CW_CPOL] = 1'b0;\n"
+     "end\n"),
+    ("v2_useq #(.CS_DEPTH(CS_DEPTH), .CS_ROM(CS_ROM)) useq (\n",
+     "v2_useq_fx #(.SEQ_FX(SEQ_FX), .CS_DEPTH(CS_DEPTH), .CS_ROM(CS_ROM), .CS_SPLIT(CS_SPLIT)) useq (   // U12\n"
+     "    .disp_ok(fx_disp_ok), .exit_ok(fx_exit_ok), .irq_take(irq_pending),\n"),
+    ("    .dispatch(adv && cw[`CW_NXT] == 3'd5), .mode_dispatch",
+     "    .dispatch(disp_go), .mode_dispatch"),
+    ("    else if (adv && cw[`CW_NXT] == 3'd5) ipc <= head_pc;\n",
+     "    else if (disp_go) ipc <= head_pc;   // U12: was adv && NXT == 5\n"),
+    # U13 (lib/u13): fast forms behind SEQ_FF (default 0 = the U12 core: experiments/U10-throughput/eq_ff.sh proves it)
+    ("    input      [23:0] tbl_wdata\n",
+     "    input      [(SEQ_FF ? 39 : 23):0] tbl_wdata   // U13: 40-bit dispatch entries with SEQ_FF\n"),
+    ("wire [23:0] disp_entry, mode_entry;\n",
+     "wire [(SEQ_FF ? 39 : 23):0] disp_entry;   // U13: {ffm, ffb, fmt, uaddr} with SEQ_FF\n"
+     "wire [23:0] mode_entry;\n"),
+    (".disp_uaddr(disp_entry[11:0]),",
+     ".disp_uaddr(ff_hit ? ff_uaddr : disp_entry[11:0]),   // U13: the fast-form target\n   "),
+    ("v2_decode #(.CS_ROM(CS_ROM)) dec (\n",
+     "v2_decode_fx #(.CS_ROM(CS_ROM), .FF(SEQ_FF)) dec (   // U13\n"
+     "    .ff_hit(ff_hit), .ff_any(ff_any), .ff_uaddr(ff_uaddr),\n"),
+]
+
+
+# U13 (lib/u13): the fx decoder = module v2_decode of experiments/V2-datapath-floor/rtl/v2_useq.sv (unchanged) with fast forms behind FF
+# (default 0 = the shared decoder: experiments/U10-throughput/eq_ff.sh proves it). FF = 1:
+#   - dispatch entries are 40 bits, {ffm[6:0], ffb[8:0], fmt[11:0], uaddr[11:0]}: ffb = an 8-word control-store block (address bits
+#     11:3), ffm[k] = slot k of that block holds a fast form for this opcode (builder group ff; README section 16);
+#   - ff_slot = the instruction's mode class, registered beside disp_entry from the same window (bytes 1-2): F2 (byte 1 bit 7 = 0)
+#     only: 0 D = 0 register direct (modm 1, mode byte 011rrrrr), 1 D = 1 register direct, 2 D = 1 #q (modm 0, 1110qqqq), and the D = 1
+#     memory sources (stage 2b): 3 [Rn+] (modm 1, 100rrrrr), 4 [-Rn] (modm 1, 101rrrrr), 5 d8[Rn] (modm 0, 000rrrrr), 6 d16[Rn] (modm 0,
+#     001rrrrr); else 7;
+#   - (2b) no extra readiness term for a displacement: a d8 / d16 template's first word loads it (IMM_LD) and consumes the whole instruction
+#     (CONSUME 4 / 5) in the same word, so the core's fetch_short stall holds that word until the bytes are queued (checked by the image gate;
+#     a separate `ff_need` hold was cycle-identical in every test and its mutants equivalent, README 16.2);
+#   - (2c, README 16.10) key 1 = opcode >= 0xC0 (every F1 / F2 opcode is below 0xC0; D0-FF are the one-operand short format): the
+#     class is taken from byte 1 = the mode byte with modm = opcode bit 0: 0 [Rn] (modm 0, 011rrrrr), 1 Rn (modm 1, 011rrrrr),
+#     3 [Rn+] (modm 1, 100), 4 [-Rn] (modm 1, 101), 5 d8[Rn] (modm 0, 000), 6 d16[Rn] (modm 0, 001), else 7 (never 2); ff_k1q is
+#     registered beside ff_slot;
+#   - ff_hit = ff_slot != 7 && ffm[ff_slot]; ff_uaddr = {ffb, ff_slot}; ff_any = ffm != 0 && !ff_k1q (the core then waits for byte 2:
+#     key 0 reads it, key 1 does not);
+#   - at an opcode dispatch with ff_hit, mreg <= byte 2 [4:0] (key 0) / byte 1 [4:0] (key 1) (a fast form has no mode dispatch);
+#     otherwise mreg as before.
+DECODE_FX_OUT = HERE / "rtl/derived/v2_decode_fx.sv"
+DECODE_FX = [
+    ("module v2_decode #(\n    parameter CS_ROM = 1'b0,\n",
+     "module v2_decode_fx #(   // U13: GENERATED by prof_derive.py from v2_useq.sv (module v2_decode only); edit the generator\n"
+     "    parameter FF = 1'b0,     // U13: fast forms (see prof_derive.py DECODE_FX)\n"
+     "    parameter CS_ROM = 1'b0,\n"),
+    ("    input      [23:0] tbl_wdata,\n",
+     "    input      [(FF ? 39 : 23):0] tbl_wdata,   // U13: 40-bit dispatch entries with FF\n"),
+    ("    output reg [23:0] disp_entry,     // {fmt[11:0], uaddr[11:0]} for window byte 0\n",
+     "    output reg [(FF ? 39 : 23):0] disp_entry,     // {fmt[11:0], uaddr[11:0]} for window byte 0 (U13 FF: {ffm, ffb, fmt, uaddr})\n"
+     "    output            ff_hit,         // U13: the fast-form target applies to this dispatch\n"
+     "    output            ff_any,         // U13: a key-0 opcode with fast forms (the dispatch waits for byte 2; 0 under key 1, which waits for bytes 0-1 only)\n"
+     "    output     [11:0] ff_uaddr,       // U13: {ffb, slot}\n"),
+    ("(* ramstyle = \"M10K\" *) reg [23:0] dtab [0:255];\n",
+     "(* ramstyle = \"M10K\" *) reg [(FF ? 39 : 23):0] dtab [0:255];   // U13: 256 x 40 with FF (one M10K either way)\n"),
+    ("wire [11:0] fmt = disp_entry[23:12];\n",
+     "wire [11:0] fmt = disp_entry[23:12];\n"
+     "// U13 fast forms (FF = 0: ff_slot constant 7, ffm 0, so ff_hit / ff_any are 0 and nothing below changes)\n"
+     "wire [39:0] de40 = 40'(disp_entry);\n"
+     "wire  [6:0] ffm  = FF ? de40[39:33] : 7'd0;\n"
+     "wire  [8:0] ffb  = de40[32:24];\n"
+     "reg   [2:0] ff_slot;\n"
+     "wire  [7:0] ffb1 = window[15:8], ffb2 = window[23:16];   // format byte, mode byte (F2)\n"
+     "wire        ff_rd = ffb1[6] && ffb2[7:5] == 3'b011;          // register direct\n"
+     "wire        ff_q  = !ffb1[6] && ffb2[7:4] == 4'b1110;        // immediate quick\n"
+     "wire        ff_m1 = ffb1[6] && ffb1[5], ff_m0 = !ffb1[6] && ffb1[5];   // 2b: D = 1 memory sources, by modm\n"
+     "wire  [2:0] ff_cls = ffb1[7] ? 3'd7 : ff_rd ? (ffb1[5] ? 3'd1 : 3'd0) : (ff_q && ffb1[5]) ? 3'd2 :\n"
+     "                     (ff_m1 && ffb2[7:5] == 3'b100) ? 3'd3 : (ff_m1 && ffb2[7:5] == 3'b101) ? 3'd4 :\n"
+     "                     (ff_m0 && ffb2[7:5] == 3'b000) ? 3'd5 : (ff_m0 && ffb2[7:5] == 3'b001) ? 3'd6 : 3'd7;\n"
+     "// 2c: key 1 = opcode >= 0xC0 (the one-operand short format D0-FF; no F1 / F2 opcode is >= 0xC0): mode byte = byte 1, modm = opcode bit 0\n"
+     "wire        ff_k1 = window[7] && window[6], ff_s1 = window[0];\n"
+     "wire  [2:0] ff_cls1 = (ff_s1 && ffb1[7:5] == 3'b011) ? 3'd1 : (ff_s1 && ffb1[7:5] == 3'b100) ? 3'd3 : (ff_s1 && ffb1[7:5] == 3'b101) ? 3'd4 :\n"
+     "                      (!ff_s1 && ffb1[7:5] == 3'b011) ? 3'd0 : (!ff_s1 && ffb1[7:5] == 3'b000) ? 3'd5 : (!ff_s1 && ffb1[7:5] == 3'b001) ? 3'd6 : 3'd7;\n"
+     "reg         ff_k1q;\n"
+     "assign ff_hit   = (ff_slot != 3'd7) && ffm[ff_slot];\n"
+     "assign ff_any   = (ffm != 7'd0) && !ff_k1q;   // 2c: a key-1 class reads bytes 0-1 only\n"
+     "assign ff_uaddr = FF ? {ffb, ff_slot} : 12'd0;\n"),
+    ("    mbyte_q    <= mode_byte;\n",
+     "    mbyte_q    <= mode_byte;\n"
+     "    ff_slot    <= FF ? (ff_k1 ? ff_cls1 : ff_cls) : 3'd7;   // U13: registered with disp_entry (the same window); 2c: the key\n"
+     "    ff_k1q     <= FF && ff_k1;\n"),
+    ("        if (tbl_sel) mtab[tbl_addr] <= tbl_wdata;\n",
+     "        if (tbl_sel) mtab[tbl_addr] <= tbl_wdata[23:0];\n"),
+    ("            dflags <= fmt[11:7];\n",
+     "            dflags <= fmt[11:7];\n"
+     "            if (FF && ff_hit) mreg <= ff_k1q ? ib[12:8] : ib[20:16];   // U13: the fast form's specifier register (byte 2; 2c key 1: byte 1; no two-byte opcode has ffm)\n"),
+]
+
+
+def decode_fx(skip=None):
+    t = USEQ_SRC.read_text()
+    t = t[t.index("module v2_decode #("):]
+    t = t[:t.index("endmodule") + len("endmodule")] + "\n"
+    for i, (a, b) in enumerate(DECODE_FX):
+        assert t.count(a) == 1, f"decode_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        if i != skip:
+            t = t.replace(a, b)
+    return ("// SPDX-License-Identifier: GPL-3.0-or-later\n"
+            "// *** U13 (lib/u13) fx DECODER. Generated by experiments/U1-universal/prof_derive.py from module v2_decode of\n"
+            "// experiments/V2-datapath-floor/rtl/v2_useq.sv (unchanged) by the exact replacements DECODE_FX. Compiled only by the fx profile.\n"
+            "`include \"v2_pkg.svh\"\n" + t)
+
+
+def useq_fx(skip=None):
+    t = USEQ_SRC.read_text()
+    t = t[t.index("module v2_useq #("):]
+    t = t[:t.index("endmodule", t.index("module v2_useq #(")) + len("endmodule")] + "\n"
+    for i, (a, b) in enumerate(USEQ_FX):
+        assert t.count(a) == 1, f"useq_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        if i != skip:
+            t = t.replace(a, b)
+    return ("// SPDX-License-Identifier: GPL-3.0-or-later\n"
+            "// *** U12 step 1 (lib/u10) fx SEQUENCER. Generated by experiments/U1-universal/prof_derive.py from module v2_useq of\n"
+            "// experiments/V2-datapath-floor/rtl/v2_useq.sv (unchanged) by the exact replacements USEQ_FX. Compiled only by the fx profile.\n"
+            "`include \"v2_pkg.svh\"\n" + t)
+
+
+def core_v2fx(skip=None):
+    t = V2CORE_SRC.read_text()
+    for i, (a, b) in enumerate(CORE_V2FX):
+        assert t.count(a) == 1, f"core_v2fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        if i != skip:
+            t = t.replace(a, b)
+    return ("// *** U12 step 1 (lib/u10) fx CPU CORE. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/D2-pocket-top/rtl/derived/v2_core.sv (unchanged; std / a3 compile it) by the exact replacements CORE_V2FX. Compiled only by the fx profile.\n" + t)
+
+
+# U12: the fx simulation binds = experiments/D2-pocket-top/tb/d2_v2_binds.sv bound to v2_core_fx with the observation view cw_obs
+BINDS_SRC = HERE.parent / "D2-pocket-top/tb/d2_v2_binds.sv"
+BINDS_FX_OUT = HERE.parent / "U10-throughput/tb/derived/d2_v2_binds_fx.sv"
+BINDS_FX = [
+    ("bind v2_core v2_sim_observer obs (\n", "bind v2_core_fx v2_sim_observer obs (   // U12\n"),
+    ("    .fetch_short(fetch_short), .cw(cw), .upc(upc),", "    .fetch_short(fetch_short), .cw(cw_obs), .upc(upc),"),
+    ("bind v2_core v2_sim_checks chk (\n", "bind v2_core_fx v2_sim_checks chk (   // U12\n"),
+    ("    .clk(clk), .rst(rst), .adv(adv), .cw(cw), .avail(avail),", "    .clk(clk), .rst(rst), .adv(adv), .cw(cw_obs), .avail(avail),"),
+]
+
+
+def binds_fx():
+    t = BINDS_SRC.read_text()
+    for a, b in BINDS_FX:
+        assert t.count(a) == 1, f"binds_fx: {a.strip()[:70]!r} found {t.count(a)}x"
+        t = t.replace(a, b)
+    return ("// *** U12 (lib/u10) fx SIMULATION BINDS. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/D2-pocket-top/tb/d2_v2_binds.sv (unchanged) by the exact replacements BINDS_FX: bound to v2_core_fx, control word =\n"
+            "// its observation view cw_obs. TESTBENCH ONLY; compiled instead of the shared file only by gen_d2.py --rel-profile fx.\n" + t)
+
+
+FX_GUN_OFF = (   # the u1_gun instance, whole
+    "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3\n"
+    "    .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),\n"
+    "    .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)\n"
+    "    .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)\n"
+    "    .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing\n"
+    "    .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),\n"
+    "    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));\n",
+    "// PROF fx: no gun board (u1_gun removed). The A/D channels 0-3 read FF: the only board in scope with the MSM6253 is dbzvrvs,\n"
+    "// whose inputs MAME leaves at FF (ANALOG1-3; upstream's ANALOG_ALL_FF); channels 4-7 stay 80 (g_adc above).\n"
+    "assign adc_ch[0] = 8'hff; assign adc_ch[1] = 8'hff; assign adc_ch[2] = 8'hff; assign adc_ch[3] = 8'hff;\n"
+    "assign gn_p1a = 8'hff; assign gn_p2a = 8'hff; assign gn_svc12 = 8'hff; assign g_q1 = 16'd0; assign g_q2 = 16'd0;\n"
+    "assign g_p1off = 1'b0; assign g_swap = 1'b0; assign g_pm = 1'b0; assign g_snp = 1'b0; assign g_gx = 1'b0;\n")
+FX_CTL = (   # the u1_controls instance, whole
+    "u1_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard\n"
+    "    .profile(u1_profile), .hold(pause_r), .trackball(u1_trk), .trk1(g_trk1), .trk2(g_trk2),   // SN\n"
+    "    .trk3(g_trk3), .op_en(op_en_s), .cshared(u1_cshared), .cab(u1_cab),   // MP; CB\n"
+    "    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing\n",
+    "// PROF fx (FX2): operator access from dedicated core-menu entries (rtl/fx_opreq.sv, design OP-M); one frame pulse per vblank\n"
+    "    reg         fx_vb_q = 1'b0; always @(posedge clk_sys) fx_vb_q <= vb;\n"
+    "    wire        fx_op_svc, fx_op_test, fx_dg_on; wire [127:0] fx_dg;\n"
+    "fx_opreq opreq (.clk_74a(clk_74a), .rst74_n(reset_n), .bridge_wr(bridge_wr), .bridge_addr(bridge_addr), .bridge_wr_data(bridge_wr_data),\n"
+    "    .clk(clk_sys), .init(!locked_s), .rst(rst_r), .frame(vb && !fx_vb_q), .hold(pause_r), .op_svc(fx_op_svc), .op_test(fx_op_test),\n"
+    "    .diag_on(fx_dg_on), .diag(fx_dg));\n"
+    "// PROF fx: fx_controls (rtl/fx_controls.sv) instead of u1_controls: two players, buttons 1-6 = A B X Y L R in the game's order\n"
+    "fx_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .profile(u1_profile), .hold(pause_r),\n"
+    "    .op_svc(fx_op_svc), .op_test(fx_op_test),   // FX2: SERVICE / TEST presses from fx_opreq (dedicated menu entries)\n"
+    "    .op_en(op_en_s),   // FX3: Operator buttons checkbox restored: controller 1 L = SERVICE, R = TEST while ON\n"
+    "    .two_btn(u1_flip),   // Holosseum (the only fx board with flip_y) has two buttons: MAME holo, P1_A / P2_A bits 2-3 unused\n"
+    "    .cshared(u1_cshared),   // FX2: the game's COIN CHUTE TYPE (u1_chute); COMMON when the game has no such setting\n"
+    "    .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc));\n"
+    "assign g_trk1 = 4'd0; assign g_trk2 = 4'd0; assign g_trk3 = 4'd0;   // PROF fx: no trackball\n")
+
 REPS = {
     "a3": [
         (CFG, f"u1_board_cfg #(.SCOPE_ONLY({A3_SCOPE})) cfg (   // PROF a3: only Alien3's board descriptor 08 0C 00 83 is in scope\n"),
@@ -161,42 +758,70 @@ REPS = {
         ("    run_board.gun_aim           = u1_gunm;\n", "    run_board.gun_aim           = 1'b0;      // PROF std\n"),
         ("    run_board.coin_swap         = u1_cswp;\n", "    run_board.coin_swap         = 1'b0;      // PROF std\n"),
         ("u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3\n",
-         SNA_DECL + "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled\n"),
-        ("    .ten(1'b0), .mtk(), .mux(), .muy(), .mbq(), .mco());   // SNA: the trackball mouse off (prof_derive.py std connects it)\n",
-         "    .ten(u1_trk && SN_MOUSE), .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mbq(sn_mbq), .mco(sn_mco));   // PROF std SNA: the trackball profile's Dock mouse\n" + SNA_INST),
+         "u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled\n"),
         ("    .in_p1a(u1_gunm ? gn_p1a : g_p1a), .in_p2a(u1_gunm ? gn_p2a : g_p2a), .in_portc(8'hff),",
-         "    .in_p1a(g_p1a & ~{7'd0, sn_mbq[0]}), .in_p2a(g_p2a), .in_portc(8'hff),"),   # SNA: + the trackball mouse's left button (P1 button)
-        ("    .track_p1_x(8'd0), .track_p1_y(8'd0), .track_p2_x(8'd0), .track_p2_y(8'd0),\n    .track_p3_x(8'd0), .track_p3_y(8'd0),\n",
-         "    .track_p1_x(sn_sx1), .track_p1_y(sn_sy1), .track_p2_x(sn_sx2), .track_p2_y(sn_sy2),   // PROF std SNA: analog sticks (u1_trkin)\n"
-         "    .track_p3_x(sn_sx3), .track_p3_y(sn_sy3),\n"),
-        ("    .track_mouse_dx(9'sd0), .track_mouse_dy(9'sd0), .track_mouse_strobe(1'b0),\n",
-         "    .track_mouse_dx(sn_mdx), .track_mouse_dy(sn_mdy), .track_mouse_strobe(sn_mstb),   // PROF std SNA: the Dock mouse (u1_trkin)\n"),
+         "    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),"),
         ("    .in_svc12(u1_gunm ? gn_svc12 : g_svc12), .in_svc34(8'hff),   // A3\n",
-         "    .in_svc12(g_svc12 & ~{1'b0, sn_mco & ~u1_cshared, 1'b0, sn_mbq[1], 1'b0, sn_mco & u1_cshared, 2'b00}), .in_svc34(8'hff),   // PROF std: u1_controls; SNA2: + the mouse's middle click as player 1's coin (SegaSonic: b6 INDIVIDUAL, b2 COMMON, as controller 1 Select); SNA4: + the right button as player 1's START1 (b4, as controller 1 Start)\n"),
+         "    .in_svc12(g_svc12), .in_svc34(8'hff),   // PROF std: always u1_controls\n"),
+    ],
+    "fx": [
+        (CFG, "u1_board_cfg_fx cfg (   // PROF fx: the generated u1_board_cfg_fx (end of file): only the six fx board descriptors are in scope\n"),
+        ("wire u1c_trk, u1_trk, u1c_prot, u1_prot;   // SN\n",
+         "wire u1c_trk, u1_trk, u1c_prot, u1_prot;   // SN\n"
+         "wire [2:0] u1c_psel; wire u1c_flip; reg [2:0] u1_psel = 3'd0; reg u1_flip = 1'b0;   // PROF fx: prot_sel, flip_y (registered in clk_sys below)\n"),
+        (".coin_swap(u1c_cswp), .trackball(u1c_trk), .prot_sonic(u1c_prot),\n",
+         ".coin_swap(u1c_cswp), .trackball(u1c_trk), .prot_sonic(u1c_prot),\n"
+         "    .prot_sel(u1c_psel), .flip_y(u1c_flip),   // PROF fx\n"),
+        ("always @(posedge clk_sys) begin u1_adc <= u1c_adc; u1_gunm <= u1c_gun; u1_cswp <= u1c_cswp; end   // A3\n",
+         "always @(posedge clk_sys) begin u1_adc <= u1c_adc; u1_gunm <= u1c_gun; u1_cswp <= u1c_cswp; end   // A3\n"
+         "always @(posedge clk_sys) begin u1_psel <= u1c_psel; u1_flip <= u1c_flip; end   // PROF fx\n"),
+        ("    run_board.has_v25           = u1_has_v25;\n",
+         "    run_board.has_v25           = 1'b0;                  // PROF fx: no V25\n"),
+        ("    run_board.analog_profile    = u1_trk ? ANALOG_TRACKBALL : 2'd0;   // SN\n",
+         "    run_board.analog_profile    = u1_adc ? ANALOG_ALL_FF : 2'd0;   // PROF fx: dbzvrvs's A/D board reads FF; no trackball\n"),
+        ("    run_board.prot_sel          = u1_prot ? PROT_SONIC : PROT_NONE;   // SN\n",
+         "    run_board.prot_sel          = (u1_psel == 3'd2 || u1_psel == 3'd3 || u1_psel == 3'd5 || u1_psel == 3'd6) ? {4'd0, u1_psel} : PROT_NONE;   // PROF fx: BRIVAL 2, DARKEDGE 3, DBZVRVS 5, JLEAGUE 6; never PROT_SONIC\n"),
+        ("    run_board.gun_aim           = u1_gunm;\n", "    run_board.gun_aim           = 1'b0;      // PROF fx\n"),
+        ("    run_board.coin_swap         = u1_cswp;\n",
+         "    run_board.coin_swap         = 1'b0;      // PROF fx\n"
+         "    run_board.flip_y            = u1_flip;   // PROF fx: Holosseum\n"),
+        FX_CTL,
+        ("    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb;   // GA2Play5: ga2_video -> d2_diag_band -> d2_freeze_band -> pins\n",
+         "    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb;   // GA2Play5: ga2_video -> d2_diag_band -> d2_freeze_band -> pins\n"
+         "    wire [23:0] fx_ro_rgb; wire fx_dg_px;   // PROF fx (FX2): d2_freeze_band -> fx_opdiag -> pins\n"),
+        ("    .rgb_in(diag_rgb), .de(vid_de), .skip(vid_skip), .vs(vid_vs), .rgb_out(video_rgb), .in_ro(ro_px), .frame_tgl(ro_tgl),\n",
+         "    .rgb_in(diag_rgb), .de(vid_de), .skip(vid_skip), .vs(vid_vs), .rgb_out(fx_ro_rgb), .in_ro(ro_px), .frame_tgl(ro_tgl),   // PROF fx (FX2): -> fx_opdiag\n"),
+        ("assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n",
+         "    // PROF fx (FX2): the operator diagnostic line (fx_opdiag), shown only while its menu checkbox is on\n"
+         "fx_opdiag #(.ROW0(2)) opdiag (.clk_vid(clk_vid), .on_en(fx_dg_on), .cnt(fx_dg), .keys({cont1_key[15:0], cont2_key[15:0]}),\n"
+         "    .rgb_in(fx_ro_rgb), .de(vid_de), .skip(vid_skip), .vs(vid_vs), .rgb_out(video_rgb), .in_dg(fx_dg_px));\n"
+         "assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n"),
+        ("u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bit), .word(u1c_ch_word), .dflt_shared(u1_profile[0]),\n",
+         "u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bit), .word(u1c_ch_word), .dflt_shared(1'b1),   // PROF fx (FX2): no field = COMMON\n"),
+        FX_GUN_OFF,
+        ("    .in_p1a(u1_gunm ? gn_p1a : g_p1a), .in_p2a(u1_gunm ? gn_p2a : g_p2a), .in_portc(8'hff),",
+         "    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),"),
+        ("    .in_svc12(u1_gunm ? gn_svc12 : g_svc12), .in_svc34(8'hff),   // A3\n",
+         "    .in_svc12(g_svc12), .in_svc34(8'hff),   // PROF fx: always fx_controls\n"),
+        PLL_KEEP,
+        # U13S (lib/u13s): sp_sdram_fx with the render guard, fed by the core's tile line scheduler busy
+        ("sp_sdram sdram (   // SP: experiments/SP-sprite-path/rtl/derived/sp_sdram.sv = upstream sdram.sv + sp_sdram.diff\n",
+         "`ifndef U13S_RG_EN\n `define U13S_RG_EN 1'b1\n`endif\n"
+         "`ifndef U13S_RG_BUDGET\n `define U13S_RG_BUDGET 1024\n`endif\n"
+         "`ifndef U13S_RG_AGE\n `define U13S_RG_AGE 1024\n`endif\n"
+         "    wire        tm_busy, tm_lstart;   // PROF fx (U13S): the core's tile line scheduler busy / line start (clk_ram)\n"
+         "sp_sdram_fx #(.RG_EN(`U13S_RG_EN), .RG_BUDGET(`U13S_RG_BUDGET), .RG_AGE(`U13S_RG_AGE)) sdram (   // PROF fx (U13S): rtl/derived/sp_sdram_fx.sv = sp_sdram + the render guard (prof_derive.py)\n"),
+        ("    .fr_dv(fr_dv), .fr_dcol(fr_dcol), .fr_dout(fr_dout), .fr_done(fr_done)\n);\n// SDRAM clock pin",
+         "    .fr_dv(fr_dv), .fr_dcol(fr_dcol), .fr_dout(fr_dout), .fr_done(fr_done),\n"
+         "    .rg_busy(tm_busy), .rg_lstart(tm_lstart)   // PROF fx (U13S)\n);\n// SDRAM clock pin"),
+        ("    .sdr_p1_req(p1_req), .sdr_p1_addr(p1_addr), .sdr_p1_dout(p1_dout), .sdr_p1_ack(p1_ack),\n",
+         "    .sdr_p1_req(p1_req), .sdr_p1_addr(p1_addr), .sdr_p1_dout(p1_dout), .sdr_p1_ack(p1_ack),\n"
+         "    .tm_busy_o(tm_busy), .tm_lstart_o(tm_lstart),   // PROF fx (U13S): to sp_sdram_fx's render guard\n"),
     ],
 }
-# DG (PRIVATE INPUT READOUT, docs/platform-assumption-gate.md R5; input/sn-analog 2026-12-06). INDIAG is True only on the private
-# diagnostic branch diag/sn-anread, never on a release or candidate branch. u1_in_diag (rtl/u1_in_diag.sv, the generalised a3_mx_diag)
-# draws one hex line over the picture (DE lines 2-10): the four slot types, the RAW left sticks of slots 1-3, the RAW keys of slots
-# 1-3 and the slot-4 report counter, straight from the APF ports. Observation only: the video path gains one overlay after the
-# (disabled) freeze readout; nothing the game, the controls or the trackball compute changes. Always drawn, so it also proves the
-# diagnostic bitstream is the one loaded. The file list gains rtl/u1_in_diag.sv on that branch only.
-INDIAG = False
-DG_STD = [
-    ("    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb;",
-     "    wire band_px, diag_px, ro_px; wire [23:0] diag_rgb, ro_rgb;   // DIAG: + ro_rgb (freeze readout -> u1_in_diag)\n   "),
-    (".rgb_out(video_rgb), .in_ro(ro_px)", ".rgb_out(ro_rgb), .in_ro(ro_px)"),
-    ("assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n",
-     "assign band_px = diag_px | ro_px;   // observation: band or readout pixel\n"
-     "// DIAG (diag/sn-anread): the private input readout, always drawn\n"
-     "u1_in_diag #(.ROW0(2)) indiag (\n"
-     "    .clk_vid(clk_vid), .on_en(1'b1), .t1(cont1_key[31:28]), .t2(cont2_key[31:28]), .t3(cont3_key[31:28]), .t4(cont4_key[31:28]),\n"
-     "    .j1(cont1_joy[15:0]), .j2(cont2_joy[15:0]), .j3(cont3_joy[15:0]), .k1(cont1_key[15:0]), .k2(cont2_key[15:0]),\n"
-     "    .k3(cont3_key[15:0]), .c4(cont4_key[7:0]),\n"
-     "    .rgb_in(ro_rgb), .de(vid_de), .skip(vid_skip), .vs(vid_vs), .rgb_out(video_rgb), .in_dg());\n"),
-]
 OUT = {p: HERE / f"rtl/derived/d2_core_top_{p}.sv" for p in REPS}
-TITLE = {"a3": "ALIEN3 LIGHT-GUN BUILD PROFILE (a3)", "std": "STANDARD-BOARD BUILD PROFILE (std; derivation and lint only, NOT qualified)"}
+TITLE = {"a3": "ALIEN3 LIGHT-GUN BUILD PROFILE (a3)", "std": "STANDARD-BOARD BUILD PROFILE (std; derivation and lint only, NOT qualified)",
+         "fx": "DIGITAL-BOARD BUILD PROFILE (fx: HLE protection / flip / 8255 buttons; lib/fx, SIMULATION bring-up, NOT qualified)"}
 NF = len(F_REPS)
 # name -> (profile, index of the top replacement left out, index of the u1_gun_a3 replacement left out)
 MUTANTS = {"a3_noscope": ("a3", 0, None), "a3_v25on": ("a3", 1, None), "a3_f1off": ("a3", None, 1),
@@ -217,6 +842,30 @@ def gun_a3(skip=None):
             "// so its rc3 commentary on p1off and on the Plays P2 default is superseded here by prof_derive.py notes 5 and 7).\n" + g)
 
 
+def cfg_fx():
+    g = BCFG.read_text()
+    m0, m1 = g.index("`default_nettype none\nmodule u1_board_cfg #(\n"), g.index("endmodule\n`default_nettype wire\n")
+    g = g[m0:m1] + "endmodule\n`default_nettype wire\n"
+    for a, b in U1_CFG_FX:
+        assert g.count(a) == 1, f"u1_board_cfg_fx: {a.strip()[:70]!r} found {g.count(a)}x"
+        g = g.replace(a, b)
+    return ("\n// ==================================================================================== PROF fx: u1_board_cfg_fx\n"
+            "// GENERATED by experiments/U1-universal/prof_derive.py from experiments/U1-universal/rtl/u1_board_cfg.sv (its module, the\n"
+            "// replacements U1_CFG_FX: the module name, the compiled scope, the input-profile check, prot_sel / flip_y outputs, the\n"
+            "// features outside this profile constant 0; every other line is rtl/u1_board_cfg.sv's). Format and reason codes: that file's\n"
+            "// header; reference decode: u1_cfg.py scope fx.\n" + g)
+
+
+def core_fx():
+    t = CORE_SRC.read_text()
+    for a, b in CORE_FX:
+        assert t.count(a) == 1, f"fx core: {a.strip()[:70]!r} found {t.count(a)}x"
+        t = t.replace(a, b)
+    return ("// *** PROF fx (lib/fx) CORE VARIANT. Generated by experiments/U1-universal/prof_derive.py from\n"
+            "// experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv (unchanged; the published profiles compile that file) by the exact\n"
+            "// replacements CORE_FX; edit the generator, never this file. Compiled only by gen_d2.py --rel-profile fx.\n" + t)
+
+
 def gen(prof, skip=None, gskip=None):
     t = SRC.read_text()
     for i, (a, b) in enumerate(REPS[prof]):
@@ -225,19 +874,21 @@ def gen(prof, skip=None, gskip=None):
             t = t.replace(a, b)
     if prof == "a3":
         t += gun_a3(gskip)
-    if prof == "std" and INDIAG:   # DG: private input readout (diag/sn-anread only)
-        for a, b in DG_STD:
-            assert t.count(a) == 1, f"DG: {a.strip()[:70]!r} found {t.count(a)}x"
-            t = t.replace(a, b)
-    hdr = (f"// *** {TITLE[prof]}, prof/a3-spec. Generated by experiments/U1-universal/prof_derive.py from\n"
+    if prof == "fx":
+        t += cfg_fx()
+    hdr = (f"// *** {TITLE[prof]}{'' if prof == 'fx' else ', prof/a3-spec'}. Generated by experiments/U1-universal/prof_derive.py from\n"
            "// experiments/U1-universal/rtl/derived/d2_core_top_rel.sv (the universal release top, unchanged); edit the generator, never\n"
            "// this file. The shared RTL is not forked: only this top and u1_board_cfg's scope parameters differ.\n")
-    if prof == "std" and INDIAG:
-        hdr = "// *** PRIVATE DIAGNOSTIC BUILD (diag/sn-anread: u1_in_diag input readout, never released) ***\n" + hdr
     return hdr + t
 
 
 if __name__ == "__main__":
+    if "--emit-cfg-fx" in sys.argv:   # PROF fx: the generated u1_board_cfg_fx alone (unit test tb/run_tb_u1_cfg_fx.sh); --drop N leaves
+        # replacement N of U1_CFG_FX out (NEGATIVE CONTROL: the unit test must fail on it)
+        out = Path(sys.argv[sys.argv.index("--emit-cfg-fx") + 1]); assert out.resolve() not in [o.resolve() for o in OUT.values()]
+        if "--drop" in sys.argv:
+            n = int(sys.argv[sys.argv.index("--drop") + 1]); a, b = U1_CFG_FX[n]; U1_CFG_FX[n] = (a, a)
+        out.write_text(cfg_fx()); print("wrote", out); sys.exit(0)
     if "--mutant" in sys.argv:
         prof, skip, gskip = MUTANTS[sys.argv[sys.argv.index("--mutant") + 1]]
         out = Path(sys.argv[sys.argv.index("--out") + 1]); assert out.resolve() not in [o.resolve() for o in OUT.values()]
@@ -250,4 +901,35 @@ if __name__ == "__main__":
             print(f"{prof} top equals regenerated:", same); ok &= same
         else:
             OUT[prof].write_text(g); print("wrote", OUT[prof])
+    g = core_fx()   # PROF fx: the core variant
+    if "--check" in sys.argv:
+        same = CORE_FX_OUT.is_file() and CORE_FX_OUT.read_text() == g
+        print("fx core equals regenerated:", same); ok &= same
+    else:
+        CORE_FX_OUT.write_text(g); print("wrote", CORE_FX_OUT)
+    g = mon_fx()   # U11: the fx simulation monitor
+    if "--check" in sys.argv:
+        same = MON_FX_OUT.is_file() and MON_FX_OUT.read_text() == g
+        print("fx monitor equals regenerated:", same); ok &= same
+    else:
+        MON_FX_OUT.parent.mkdir(exist_ok=True); MON_FX_OUT.write_text(g); print("wrote", MON_FX_OUT)
+    g = wrap_fx()   # U11: the fx CPU wrapper
+    if "--check" in sys.argv:
+        same = WRAP_FX_OUT.is_file() and WRAP_FX_OUT.read_text() == g
+        print("fx CPU wrapper equals regenerated:", same); ok &= same
+    else:
+        WRAP_FX_OUT.write_text(g); print("wrote", WRAP_FX_OUT)
+    g = bus_fm()   # U10: the fx bus adapter
+    if "--check" in sys.argv:
+        same = BUS_FM_OUT.is_file() and BUS_FM_OUT.read_text() == g
+        print("fx bus adapter equals regenerated:", same); ok &= same
+    else:
+        BUS_FM_OUT.write_text(g); print("wrote", BUS_FM_OUT)
+    for nm, fn, out in (("fx sequencer", useq_fx, USEQ_FX_OUT), ("fx CPU core", core_v2fx, CORE_V2FX_OUT), ("fx sim binds", binds_fx, BINDS_FX_OUT), ("fx decoder", decode_fx, DECODE_FX_OUT), ("fx SDRAM controller", sdram_fx, SDRAM_FX_OUT)):   # U12; U13: the decoder; U13S: the SDRAM controller
+        g = fn()
+        if "--check" in sys.argv:
+            same = out.is_file() and out.read_text() == g
+            print(f"{nm} equals regenerated:", same); ok &= same
+        else:
+            out.write_text(g); print("wrote", out)
     sys.exit(0 if ok else 1)
