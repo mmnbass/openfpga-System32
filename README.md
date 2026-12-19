@@ -20,7 +20,7 @@ An openFPGA core for the Analogue Pocket that runs the following Sega System 32 
 You choose the game at launch with its Game file, named by its full title and version, for example
 `Golden Axe - The Revenge of Death Adder (US, Rev A).json`.
 
-**Current release: v0.4.0.**
+**Current release: v0.4.1.**
 
 ## Status
 
@@ -40,6 +40,16 @@ You choose the game at launch with its Game file, named by its full title and ve
   The J.League 1994 (one version each); the operator menu and coin chute settings in Dark Edge, Burning Rival, Dragon Ball Z and the
   soccer games; operator settings kept across a power cycle in Dark Edge (World), Burning Rival (World), Dragon Ball Z and one soccer
   game. Golden Axe and Alien3 were re-checked with the released build.
+  
+- **SegaSonic the Hedgehog English Restoration (new in v0.4.1):** two optional entries, *SegaSonic the Hedgehog (English
+  Restoration)* and *(English Restoration, SatAM Robotnik)*, next to the unchanged Japanese ones. The ROM builder makes their program
+  images from your own rev. C set by switching on the English dialogue (and, in the second, the Western Robotnik graphics) left
+  unused in that ROM (see Credits). They are restored localization variants, not dumps of an official international release. The
+  original Japanese voice audio is retained. Each entry keeps its own save; tiles, sprites, sound and bitstream are rev. C's. Sonic,
+  Ray and Mighty, their animations and the gameplay are unchanged. The SatAM entry shows Robotnik instead of Eggman (booth,
+  cutscenes, game over, island map, ending) and its water-explosion line names Robotnik. Both entries boot and play on hardware;
+  controls, multiplayer and the operator settings are rev. C's, with the same configuration. Not observed in testing: the ending's
+  text boxes, the final control room and the island map.
   
 - **Three or four players:** three-player SegaSonic the Hedgehog has been played on hardware (v0.3.1); other three- and
   four-player set-ups are validated in simulation, not yet on hardware. Community testing is welcome.
@@ -61,7 +71,7 @@ You choose the game at launch with its Game file, named by its full title and ve
    **With pupdate or Pocket Sync:** install or update Sega System 32 (`mmnbass.System32`) from the
    openFPGA Library like any other core, then continue with step 2.
 
-   **By hand:** unzip `mmnbass.System32_0.4.0.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
+   **By hand:** unzip `mmnbass.System32_0.4.1.zip`, then copy the folders inside it (`Cores`, `Platforms`, `Assets`)
    onto the root of the SD card, **merging** them with the folders already there. Never replace the existing `Cores`,
    `Platforms` or `Assets` folders: that deletes your other cores and their files. On macOS, hold Option while you drag the
    folders onto the card and choose **Merge** (never **Replace**). On Windows and Linux, the file manager merges folders when
@@ -91,10 +101,10 @@ You choose the game at launch with its Game file, named by its full title and ve
       - **pupdate:** open **Plugins**, choose **Install from GitHub...** and enter `mmnbass/pocket-plugin-System32`.
       - **Pocket Sync:** open **Plugins**, choose **Add Plugin** and enter `https://github.com/mmnbass/pocket-plugin-System32`.
 
-      Already have the plugin? Update it to v0.4.0 instead (it installs from the plugin's latest release): in
+      Already have the plugin? Update it to v0.4.1 instead (it installs from the plugin's latest release): in
       pupdate, **Plugins** > **Check for plugin updates**; in Pocket Sync, from its **Plugins** page. Images it has already
       verified are left as they are, so nothing is rebuilt.
-   3. Run **Sega System 32 ROMs** (plugin v0.4.0 or newer for the games new in v0.4.0; v0.3.0 or newer for Alien3). It writes the ROM images into `Assets/segas32/common/`
+   3. Run **Sega System 32 ROMs** (plugin v0.4.1 or newer for the SegaSonic English Restoration; v0.4.0 or newer for the games new in v0.4.0; v0.3.0 or newer for Alien3). It writes the ROM images into `Assets/segas32/common/`
       and reports each game as written and verified, already installed and verified, or not built (with the missing parts
       listed). It writes only the ROM images and the Alien3 factory EEPROM files: the configuration files come from the core
       zip, so leave them in place.
@@ -142,6 +152,16 @@ You choose the game at launch with its Game file, named by its full title and ve
    GUN ADJUSTMENT in the game's operator menu.
 
 5. **Play.** On the Pocket, open **Sega System 32** and pick a Game file. To change game, load another Game file from the core menu.
+
+### Upgrading from v0.4.0
+
+Merge the new zip's folders onto the card. v0.4.1 adds two Game files (the SegaSonic English Restoration) and updates the text
+files; the bitstreams, the other Game files and the configuration files are unchanged, byte for byte, and your ROM images, saves and
+settings are kept. To add the two new program images, put your complete `sonic` set zip in `Assets/segas32/common` and run the
+ROM plugin v0.4.1: it adds the two new images and keeps the verified images already in place (on a card holding every
+verified v0.4.0 image, it writes only these two). With `build_roms.py`
+from this release, build `sonic` into an empty folder (`--out`) and copy only `sonic_en_main.bin` and `sonic_enr_main.bin` to
+`Assets/segas32/common` (pointed at the card, it refuses the set because the four rev. C images already exist).
 
 ### Upgrading from v0.3.1 or v0.3.0
 
@@ -334,6 +354,12 @@ This core is free and open source, and always will be. If you enjoy it and would
 - **Upstream:** the System 32 hardware model is based on the Sega System 32 MiSTer core by Meathax (`references/s32`, pinned;
   unmodified except that the V25 handshake texts are removed, `references-patches/s32/README.md`; GPL-3.0). It includes s80x86 (GPL-3.0), JT12 and T80.
 - **Third-party notices:** `THIRD_PARTY_NOTICES.md`.
+- **SegaSonic the Hedgehog English Restoration:** based on the research of Ryou, published on SUDDEN DESU: "Segasonic the
+  Hedgehog - Debug Tools and So Much More" (2020), https://sudden-desu.net/entry/segasonic-the-hedgehog-stage-select-and-debug-tools/. The article
+  documents the unused English dialogue and Western Robotnik graphics in the Japanese rev. C program ROM and the program-ROM edits
+  that switch them on (its "English Patch" and "Robotnik Patch" MAME cheats). The ROM builder applies those edits to your own rev. C
+  image, with one correction of ours (Ray's caged line). The symbol map of cheviman's SegaSonic decompilation
+  (https://github.com/cheviman/segasonic-port) was consulted to check coverage. Neither project is affiliated with this one.
 - **Thanks:** Special thanks to Jade for helping test multiplayer, to Ana and Dave for helping test three-player SegaSonic the
   Hedgehog on hardware, and to Ethan for providing the Razer DeathAdder V2 mouse used
   for testing Alien3!

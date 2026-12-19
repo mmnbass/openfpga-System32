@@ -1,4 +1,4 @@
-Sega System 32 for Analogue Pocket (mmnbass.System32), v0.4.0: put your own ROM files here. No ROM files are supplied with this core.
+Sega System 32 for Analogue Pocket (mmnbass.System32), v0.4.1: put your own ROM files here. No ROM files are supplied with this core.
 Each set has its own files, named by its Game file in Assets/segas32/mmnbass.System32/. Every set below is verified on hardware
 unless marked.
   Golden Axe: The Revenge of Death Adder (World, Rev B) (MAME set ga2), Game file "Golden Axe - The Revenge of Death Adder (World, Rev B).json":
@@ -36,6 +36,16 @@ unless marked.
     sonic_tiles.bin        4,194,304 bytes   tile ROM image
     sonic_sprites.bin     16,777,216 bytes   sprite ROM image
     sonic_sound.bin        4,194,304 bytes   sound ROM image
+  SegaSonic the Hedgehog (English Restoration), Game file "SegaSonic the Hedgehog (English Restoration).json", and
+  SegaSonic the Hedgehog (English Restoration, SatAM Robotnik), Game file "SegaSonic the Hedgehog (English Restoration, SatAM
+  Robotnik).json": the rev. C game with its unused English dialogue (and, in the second, the Western Robotnik graphics) switched
+  on. Restored localization variants made by the ROM builder from your own sonic set, not dumps of an official international
+  release. Each uses sonic's tile, sprite and sound images with its own program image, and keeps its own save. The original
+  Japanese voice audio is retained. Sonic, Ray, Mighty and the gameplay are unchanged; the second shows Robotnik
+  instead of Eggman (graphics, and the name in one line). Based on the research of Ryou (SUDDEN DESU,
+  https://sudden-desu.net/entry/segasonic-the-hedgehog-stage-select-and-debug-tools/):
+    sonic_en_main.bin      2,097,152 bytes   program ROM image (English restoration)
+    sonic_enr_main.bin     2,097,152 bytes   program ROM image (English restoration, SatAM Robotnik)
   SegaSonic The Hedgehog (Japan, prototype) (MAME set sonicp), Game file "SegaSonic The Hedgehog (Japan, prototype).json":
     sonicp_main.bin        2,097,152 bytes   program ROM image
     sonicp_tiles.bin       4,194,304 bytes   tile ROM image

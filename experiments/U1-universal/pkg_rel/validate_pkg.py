@@ -38,6 +38,9 @@ Rules (each one a check below):
       declares; flat ASCII names; no file name is used by two games; the id-6 file is in the package, equals u1_cfg.make(<set>) byte
       for byte and its sha256 is the games/cfg_files.sha256 entry (configuration identity), decodes with reason 0 (u1_cfg's reference
       model of u1_board_cfg) and carries the game's own descriptor; the ROM names appear in the common README.
+  R4V v0.4.1: each variant entry (u1_pkg.VARIANTS whose parent is released) has its instance file, equal to the parent's instance with
+      only the program image (slot 1) replaced by <parent>_<kind>.bin; that file is named by no other instance and is described in the
+      common README (the other files are the parent's, so configuration identity and bitstream follow from R4 on the parent).
   R5  instance file names differ case-insensitively (APF names each save after slot 0's file: one save per game).
   R6  video / input / platform / images / bitstream as the GA2Play8 and SpidPlay1 validators (input = GA2Play8's six mappings).
   R7 / R8 (release identity mmnbass.System32 only; ported from release/s32-v0.1 for v0.2.0): LICENSE.txt = the complete GPL-3.0
@@ -88,7 +91,7 @@ if os.environ.get("PKG_BITSTREAMS") and not os.environ.get("PKG_RTL"):
     RTL = U1 / "rtl" / "derived" / "d2_core_top_a3.sv"   # DUAL: the shared interact menu follows the a3 top (R9)
 VIDEO_RTL = ROOT / "experiments" / "P1-pocket-top" / "rtl" / "ga2_video.sv"
 CORE_DIR, PLATFORM = os.environ.get("PKG_CORE", "mmnbass.System32"), os.environ.get("PKG_PLATFORM", "segas32")   # SN: overridable (package_sn.sh)
-VERSION = os.environ.get("PKG_VERSION", "0.4.0")   # v0.4.0 (the fx games); v0.3.1 (SegaSonic sticks + mouse); v0.3.0 (Alien3; v0.2.0 2026-11-24, v0.1.0 = the first public release); SN / A3: overridable
+VERSION = os.environ.get("PKG_VERSION", "0.4.1")   # v0.4.1 (SegaSonic English Restoration entries); v0.4.0 (the fx games); v0.3.1 (SegaSonic sticks + mouse); v0.3.0 (Alien3; v0.2.0 2026-11-24, v0.1.0 = the first public release); SN / A3: overridable
 GAME_TITLES = ("Golden Axe: The Revenge of Death Adder", "Spider-Man: The Videogame", "SegaSonic The Hedgehog")
 FX_TITLES = ("Super Visual Football", "Super Visual Soccer", "The J.League 1994", "Dark Edge", "Burning Rival", "Dragon Ball Z: V.R. V.S.")   # TRIPLE: R2
 INST = f"Assets/{PLATFORM}/{CORE_DIR}"
@@ -250,6 +253,7 @@ def validate(pkg, rbf=None, rbf_a3=None, rbf_fx=None):
             RTL = r0
         if Kf != K: E(f"TRIPLE: the fx top's RTL contract differs from the a3 top's ({RTL_FX.name} vs {RTL.name})")
     G = games()
+    VARS = [v for v, (parent, _, _) in u1_pkg.VARIANTS.items() if parent in G]   # v0.4.1: variant entries of released sets
     # ---- the RTL contract the package depends on
     if K["ids"] != [1, 2, 3, 7]: E(f"RTL requestwrite size latches {K['ids']} != [1, 2, 3, 7]")
     if K["snd"] != 0x70000000 or K["hdr"].get(7) != (0x70000000, 4 << 20): E(f"RTL sound ROM window {K['snd']:#x} / header {K['hdr'].get(7)} != 0x70000000, 4 MiB")
@@ -266,7 +270,7 @@ def validate(pkg, rbf=None, rbf_a3=None, rbf_fx=None):
     expected = {f"Cores/{CORE_DIR}/{n}" for n in ("core.json", "data.json", "video.json", "input.json", "audio.json", "interact.json",
                                                    "variants.json", "info.txt", "icon.bin") + RBF_FILES + (("LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "updaters.json") if RELEASE else ())} | {
         f"Platforms/{PLATFORM}.json", f"Platforms/_images/{PLATFORM}.bin", f"{COMMON}/README.txt"} | {
-        f"{COMMON}/{s}_u1cfg.bin" for s in G} | {f"{INST}/{iname(s)}" for s in G}
+        f"{COMMON}/{s}_u1cfg.bin" for s in G} | {f"{INST}/{iname(s)}" for s in G} | {f"{INST}/{u1_pkg.variant_name(v)}" for v in VARS}
     for f in sorted(expected - files): E(f"R1 missing file: {f}")
     for f in sorted(files - expected): E(f"R1 unexpected file: {f}")
     for f in sorted(files):
@@ -296,9 +300,10 @@ def validate(pkg, rbf=None, rbf_a3=None, rbf_fx=None):
         if m.get("platform_ids") != [PLATFORM]: E(f"R2 core.json platform_ids {m.get('platform_ids')} != ['{PLATFORM}']")
         if f"{m.get('author')}.{m.get('shortname')}" != CORE_DIR: E("R2 core.json author.shortname != core directory name")
         if m.get("version") != VERSION: E(f"R2 core.json version {m.get('version')} != {VERSION}")
-        if not all(t in m.get("description", "") for t in GAME_TITLES + (FX_TITLES if TRIPLE else ())): E("R2 core.json description does not name every supported game")
-        for k in ("shortname", "author", "version"):
-            if len(str(m.get(k, ""))) > 31: E(f"R2 core.json metadata.{k} longer than 31 characters")
+        info = (cdir / "info.txt").read_text(errors="replace") if (cdir / "info.txt").is_file() else ""
+        if not all(t.replace(": ", " - ") in info for t in GAME_TITLES + (FX_TITLES if TRIPLE else ())): E("R2 info.txt does not name every supported game")
+        for k, lim in (("shortname", 31), ("author", 31), ("version", 31), ("description", 63), ("url", 63)):   # Analogue's documented limits (2026-12-19)
+            if len(str(m.get(k, ""))) > lim: E(f"R2 core.json metadata.{k} longer than {lim} characters")
         if not re.fullmatch(r"[a-z0-9][a-z0-9_]{0,14}", PLATFORM): E(f"R2 platform id {PLATFORM!r}: Analogue allows a-z 0-9 _, at most 15, not starting with _")
         for k in ("url", "date_release"):
             if not m.get(k): E(f"R2 core.json metadata.{k} missing")
@@ -398,6 +403,14 @@ def validate(pkg, rbf=None, rbf_a3=None, rbf_fx=None):
                 r, _f = u1_cfg.decode(b, sc)
                 if r != 0: E(f"R4 {s}: {cfn} decodes with reason {r} ({u1_cfg.REASONS.get(r)}) in scope {sc}: the CPU would stay in reset")
                 if b[8:24] != bytes.fromhex(g["descriptor"]): E(f"R4 {s}: {cfn} carries descriptor {b[8:24].hex()} != the game's {g['descriptor']}")
+    for v in VARS:   # ---- R4V variant entries
+        rel = f"{INST}/{u1_pkg.variant_name(v)}"; d = J(rel) if (pkg / rel).is_file() else None
+        if d is None: E(f"R4V {v}: no instance file {rel}"); continue
+        if d != u1_pkg.variant_instance(v): E(f"R4V {v}: {rel} is not {u1_pkg.VARIANTS[v][0]}'s instance with only the program image replaced: {d}")
+        fn = f"{u1_pkg.VARIANTS[v][0]}_{u1_pkg.VARIANTS[v][2]}.bin"
+        if fn in used: E(f"R4V {v}: its program image {fn} is also named by {used[fn]}")
+        used[fn] = f"variant {v}"
+        if fn not in readme: E(f"R4V {v}: its program image {fn} is not described in {COMMON}/README.txt")
     stems = [p.stem.lower() for p in (pkg / INST).glob("*.json")] if (pkg / INST).is_dir() else []
     if len(stems) != len(set(stems)): E(f"R5 instance file names not distinct case-insensitively: {sorted(stems)} (saves are named after them)")
     # ---- R6 video / input / platform / images / bitstream
@@ -669,7 +682,8 @@ def selftest(work):
         ("ga2_without_sound", inst("ga2u", lambda i, b: i["data_slots"].remove(b[7])), "instance data slot ids"),
         ("spidman_uses_ga2_sound", inst("spidman", lambda i, b: b[7].update(filename="ga2u_sound.bin")), "also named by ga2u"),
         ("version_changed", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace(f'"{VERSION}"', '"9.9.9"')), "version"),
-        ("description_drops_a_game", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace("Spider-Man: The Videogame", "Spider-Man")), "every supported game"),
+        ("info_drops_a_game", lambda d: (d / cd / "info.txt").write_text((d / cd / "info.txt").read_text().replace("Spider-Man - The Videogame", "Spider-Man")), "every supported game"),
+        ("description_too_long", lambda d: (d / cd / "core.json").write_text(re.sub(r'"description": "[^"]*"', '"description": "' + "x" * 64 + '"', (d / cd / "core.json").read_text())), "description longer than 63"),
         ("spidman_uses_ga2_cfg", inst("spidman", lambda i, b: b[6].update(filename="ga2u_u1cfg.bin")), "also named by ga2u"),
         ("spidman_cfg_bytes_are_ga2s", cfgfile("spidman", lambda b: ga2cfg), "configuration identity"),
         ("ga2_uses_spidman_tiles", inst("ga2u", lambda i, b: b[2].update(filename="spidman_tiles.bin")), "spidman_tiles.bin is also named by ga2u"),
@@ -691,6 +705,11 @@ def selftest(work):
         ("instance_in_common", move(INST + "/" + iname("ga2u"), COMMON + "/" + iname("ga2u")), "unexpected file"),
         ("instance_extra", put(f"{INST}/ga2u.json", (stage / INST / iname("ga2u")).read_bytes()), "unexpected file"),   # an obsolete short-name instance file
         ("rom_included", put(f"{COMMON}/ga2u_main.bin", bytes(2 << 20)), "ROM-like"),
+        ("variant_missing", lambda d: (d / INST / u1_pkg.variant_name("sonic_enr")).unlink(), "R1 missing file"),
+        ("variant_names_parents_main", lambda d: (d / INST / u1_pkg.variant_name("sonic_en")).write_text((d / INST / u1_pkg.variant_name("sonic_en")).read_text().replace("sonic_en_main.bin", "sonic_main.bin")), "R4V sonic_en"),
+        ("variant_own_cfg", lambda d: (d / INST / u1_pkg.variant_name("sonic_enr")).write_text((d / INST / u1_pkg.variant_name("sonic_enr")).read_text().replace("sonic_u1cfg.bin", "sonicp_u1cfg.bin")), "R4V sonic_enr"),
+        ("variant_on_a3", lambda d: (d / INST / u1_pkg.variant_name("sonic_en")).write_text((d / INST / u1_pkg.variant_name("sonic_en")).read_text().replace('"id": 0,', '"id": 1,', 1)), "R4V sonic_en"),
+        ("variant_readme_unlisted", lambda d: (d / COMMON / "README.txt").write_text((d / COMMON / "README.txt").read_text().replace("sonic_enr_main.bin", "sonic_xxx_main.bin")), "R4V sonic_enr"),
         ("readme_missing_rom_name", lambda d: (d / COMMON / "README.txt").write_text("no names\n"), "not described"),
         ("extra_bitstream", lambda d: (d / cd / "core.json").write_text(__import__("json").dumps({"core": {**__import__("json").loads((d / cd / "core.json").read_text())["core"],
             "cores": __import__("json").loads((d / cd / "core.json").read_text())["core"]["cores"] + [{"name": "b", "id": 7, "filename": "b.rbf_r"}]}}, indent=2)), "R2 core.json cores"),
@@ -767,7 +786,7 @@ def selftest(work):
             ("triple_holo_shipped", put(f"{INST}/Holosseum (US, Rev A).json", (stage / INST / iname("svf")).read_bytes()), "unexpected file"),
             ("triple_fx_cfg_bytes_are_svfs", cfgfile("brival", lambda b: (stage / COMMON / "svf_u1cfg.bin").read_bytes()), "configuration identity"),
             ("triple_fx_cfg_missing", lambda d: (d / COMMON / "dbzvrvs_u1cfg.bin").unlink(), "not in the package"),
-            ("triple_description_drops_fx", lambda d: (d / cd / "core.json").write_text((d / cd / "core.json").read_text().replace("Dark Edge", "DE")), "every supported game"),
+            ("triple_info_drops_fx", lambda d: (d / cd / "info.txt").write_text((d / cd / "info.txt").read_text().replace("Dark Edge", "DE")), "every supported game"),
             ("triple_op_diag_shipped", lambda d: ia(d).write_text(json.dumps({"interact": {**json.loads(ia(d).read_text())["interact"], "variables": json.loads(ia(d).read_text())["interact"]["variables"] + [
                 {"name": "Op diagnostic", "id": 6, "type": "check", "enabled": True, "persist": False, "address": "0x90000014", "defaultval": 0, "value": 1, "value_off": 0}]}}, indent=2)), "R9"),
             ("triple_op_service_value", lambda d: ia(d).write_text(ia(d).read_text().replace('"value": 2', '"value": 3')), "R9"),

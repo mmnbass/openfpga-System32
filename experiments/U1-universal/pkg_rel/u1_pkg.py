@@ -6,6 +6,8 @@ No ROM data: an instance JSON names files the user supplies; a configuration fil
   u1_pkg.py write      writes pkg/Assets/s32univ/mmnbass.S32Univ/<set>.json for every game (the committed instance files)
   u1_pkg.py check      the committed instance files equal what `write` would produce, and there is one per game, nothing else
   u1_pkg.py cfg <dir>  writes <dir>/<set>_u1cfg.bin for every game (u1_cfg.make; package_rel.sh stages them in Assets/s32univ/common)
+  u1_pkg.py check      also: one file per VARIANTS entry (the parent's instance with the program image replaced), its title and
+                       file name equal to build_roms.py's GAMES[parent]["variants"]
   u1_pkg.py check-cfg-fx <dir>  v0.4.0: the fx sets' files in <dir> = u1_cfg.make(games_fx/<set>.json), sha256 = cfg_files_fx.sha256
 
 Instance JSON (Analogue "instance json", fetched 2026-11-14; the pattern of a released multi-game core, TheDiscordian/openfpga-pacman:
@@ -99,22 +101,71 @@ def inst_name(s):   # the instance file of set s: its full title (u1_cfg.instanc
     return u1_cfg.instance_stem(json.loads(game_file(s).read_text())) + ".json"
 
 
+# v0.4.1 (Michael 2026-12-19): menu entries that are variants of a set, not sets. A variant's instance file is its parent's with the
+# program image (slot 1) replaced by build_roms.py's variant image <parent>_<kind>.bin; tiles, sprites, sound, configuration file and
+# bitstream are the parent's. Saves are per instance file (APF names the save after slot 0's file), so a variant never shares its
+# parent's save. SegaSonic English restoration: RECONSTRUCTIONS from rev. C's unused English graphics (build_roms.py), menu names
+# Michael's (2026-12-19).
+VARIANTS = {   # entry -> (parent set, menu title = instance file stem, build_roms.py variant kind)
+    "sonic_en": ("sonic", "SegaSonic the Hedgehog (English Restoration)", "en_main"),
+    "sonic_enr": ("sonic", "SegaSonic the Hedgehog (English Restoration, SatAM Robotnik)", "enr_main"),
+}
+
+
+def variant_name(v):
+    return VARIANTS[v][1] + ".json"
+
+
+def variant_instance(v):
+    parent, _, kind = VARIANTS[v]
+    d = instance(parent)
+    d["instance"]["data_slots"] = [({"id": 1, "filename": f"{parent}_{kind}.bin"} if x["id"] == 1 else x) for x in d["instance"]["data_slots"]]
+    return d
+
+
+def variant_text(v):
+    return json.dumps(variant_instance(v), indent=2) + "\n"
+
+
+def variants():   # the entries whose parent is released in these templates
+    return [v for v, (parent, _, _) in VARIANTS.items() if parent in sets()]
+
+
+def builder_variants():   # build_roms.py's variant table (the one source of titles and image names), {parent: {kind: title}}
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_roms", U1.parent.parent / "tools" / "build_roms.py")
+    b = importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
+    return {g: {k: t for k, (t, _, _) in d.get("variants", {}).items()} for g, d in b.GAMES.items()}
+
+
 def main(a):
     if a and a[0] == "write":
         INST_DIR.mkdir(parents=True, exist_ok=True)
         for s in sets():
             (INST_DIR / inst_name(s)).write_text(text(s)); print(f"wrote {INST_DIR / inst_name(s)}")
+        for v in variants():
+            (INST_DIR / variant_name(v)).write_text(variant_text(v)); print(f"wrote {INST_DIR / variant_name(v)}")
         return 0
     if a and a[0] == "check":
         bad = 0
         have = sorted(p.name for p in INST_DIR.iterdir()) if INST_DIR.is_dir() else []
-        want = sorted(inst_name(s) for s in sets())
+        want = sorted([inst_name(s) for s in sets()] + [variant_name(v) for v in variants()])
         if have != want:
             bad += 1; print(f"FAIL instance files {have} != {want}")
         for s in sets():
             p = INST_DIR / inst_name(s)
             ok = p.is_file() and p.read_text() == text(s); bad += not ok
             print(f"{'ok  ' if ok else 'FAIL'} {p.relative_to(INST_DIR.parents[2])} == generated")
+        keys = [(VARIANTS[v][0], VARIANTS[v][2]) for v in VARIANTS]   # each entry its own program image (R4V relies on it)
+        if len(keys) != len(set(keys)) or any(k[1] in ("main", "tiles", "sprites", "sound") for k in keys):
+            bad += 1; print(f"FAIL VARIANTS entries do not each name their own program image: {keys}")
+        bv = builder_variants()
+        if {(VARIANTS[v][0], VARIANTS[v][2]): VARIANTS[v][1] for v in VARIANTS} != {(g, k): t for g, d in bv.items() for k, t in d.items()}:
+            bad += 1; print(f"FAIL VARIANTS {VARIANTS} != build_roms.py's variant titles {bv}")
+        for v in variants():
+            p = INST_DIR / variant_name(v)
+            ok = p.is_file() and p.read_text() == variant_text(v); bad += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {p.relative_to(INST_DIR.parents[2])} == generated (variant of {VARIANTS[v][0]})")
         print("U1 PKG CHECK", "PASS" if not bad else f"FAIL ({bad})"); return 1 if bad else 0
     if len(a) == 2 and a[0] == "cfg":
         d = Path(a[1]); d.mkdir(parents=True, exist_ok=True)

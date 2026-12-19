@@ -1,4 +1,23 @@
-# Sega System 32 — v0.4.0
+# Sega System 32 — v0.4.1
+
+## v0.4.1 — SegaSonic the Hedgehog English Restoration
+
+Two new optional SegaSonic entries, next to the unchanged Japanese ones:
+
+- **SegaSonic the Hedgehog (English Restoration):** the game with its unused English dialogue switched on: how to play, the caged
+  characters' lines and Eggman's speeches.
+- **SegaSonic the Hedgehog (English Restoration, SatAM Robotnik):** the same, with the unused Western Robotnik graphics in place of
+  Eggman.
+
+The original Japanese voice audio is retained. Both entries are restored localization variants made from your own rev. C (`sonic`)
+set, not dumps of an official international release. They are based on the research of Ryou, published on SUDDEN DESU:
+https://sudden-desu.net/entry/segasonic-the-hedgehog-stage-select-and-debug-tools/
+
+Both English Restoration variants have been tested successfully on Analogue Pocket hardware. Each entry keeps its own save;
+controls, multiplayer and settings are those of the Japanese version. No bitstream changed.
+
+Upgrading from v0.4.0: put your complete `sonic` set zip in `Assets/segas32/common` and run the ROM plugin v0.4.1 to add the two new
+program images. Details, and the `build_roms.py` route, in the README.
 
 ## v0.4.0 — System 32 Expansion
 

@@ -1,8 +1,11 @@
-Sega System 32 for Analogue Pocket, v0.4.0.
+Sega System 32 for Analogue Pocket, v0.4.1.
 One core for nine games. At launch the core asks for a Game file, one per game and region, named by the full title:
   Golden Axe - The Revenge of Death Adder (World, Rev B / US, Rev A / Japan)
   Spider-Man - The Videogame (World / US, Rev A / Japan)
   SegaSonic The Hedgehog (Japan, rev. C / Japan, prototype)
+  SegaSonic the Hedgehog (English Restoration / English Restoration, SatAM Robotnik): restored from rev. C,
+    original Japanese voice audio retained; based on Ryou's research, SUDDEN DESU:
+    https://sudden-desu.net/entry/segasonic-the-hedgehog-stage-select-and-debug-tools/
   Alien3 - The Gun (World / US, Rev A / Japan)
   Super Visual Football - European Sega Cup (Rev A / original), Super Visual Soccer - Sega Cup (US, Rev A)
   The J.League 1994 (Japan, Rev A / Japan)

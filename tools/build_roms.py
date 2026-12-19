@@ -8,7 +8,9 @@
 
   ga2, ga2u, ga2j              Golden Axe: The Revenge of Death Adder (World Rev B, US Rev A, Japan)
   spidman, spidmanu, spidmanj  Spider-Man: The Videogame (World, US Rev A, Japan)
-  sonic, sonicp                SegaSonic The Hedgehog (Japan rev. C, Japan prototype)
+  sonic, sonicp                SegaSonic The Hedgehog (Japan rev. C, Japan prototype); from sonic also sonic_en_main.bin and
+                               sonic_enr_main.bin, the English restoration (a reconstruction from rev. C's unused English dialogue
+                               graphics, with Eggman or with the Western Robotnik graphics; not a dump of an official release)
   alien3, alien3u, alien3j     Alien3: The Gun (World, US Rev A, Japan); also <set>_eeprom.bin, the set's factory EEPROM (calibrated
                                guns), used by the core only while the set has no save; optional (without it: an erased-EEPROM start)
   svf, svfo, svs,              Super Visual Football: European Sega Cup (Rev A, and the original svfo), Super Visual Soccer:
@@ -28,6 +30,7 @@ four images match. Missing or wrong parts are listed by name, size and CRC32.
 
   --game <set>          build only this set   (default: every game whose parts are all present; an error if none is)
   --force               replace existing image files in --out (default: refuse)
+  --no-variants         do not make the SegaSonic English restoration images
 
 Layouts: the upstream core's MRA files (references/s32 releases/: Golden Axe ... (US, Rev A).mra and Spider-Man The Videogame.mra; the
 sets added in v0.4.0 from their own upstream MRA files, part names and sizes from MAME segas32.cpp),
@@ -163,6 +166,66 @@ GAMES["sonicp"] = {
     },
 }
 ORDER = ("main", "tiles", "sprites", "sound")
+
+# Restored-English variants of SegaSonic The Hedgehog (Japan, rev. C): RECONSTRUCTIONS, not dumps of an international release. The
+# rev. C program ROM contains finished but unused English dialogue graphics and Western ("SatAM") Robotnik graphics; these byte edits
+# point the game's own tables and code at them. The findings are Ryou's, published on SUDDEN DESU ("Segasonic the Hedgehog - Debug
+# Tools and So Much More", 2020-11-06, https://sudden-desu.net/entry/segasonic-the-hedgehog-stage-select-and-debug-tools/): the edits are the values of the
+# article's "English Patch" and "Robotnik Patch" MAME cheats, applied as MAME applies them to the program
+# region (little-endian; mw = 2 bytes, md = 4, mb = 1), with one correction: Ray's caged line is message box kind 0x1A, the 8-byte
+# record [sprite, palette, width, height] at 0x957EA of message_box_kinds (0x9571A), so like Sonic's (0xF) and Mighty's (0x1B) its
+# width and height go to 0x957EE / 0x957F0 (the cheat writes 0x957EF / 0x957F1, which leaves the record broken and Ray's line
+# unreadable in MAME). The main image IS MAME's program region (same
+# SHA-256), so every offset below is both the MAME region offset and the image offset; as with the cheat, only that copy changes
+# (the mirror copies of the 128 KB chips stay as they are). Only the main image differs: a variant's other images are the parent's
+# files. A variant is built only from a parent main image with the tested SHA-256 and must give its own expected SHA-256.
+_SONIC_EN = [  # English dialogue boxes: how to play, Eggman's lines (intro x3, Icy Isle, Volcanic Vault, Desert Dodge, Trap Tower, ending)
+    (0x85DF5, "5000"), (0x95762, "589f008830012000"), (0x95772, "909f200a30011800909f200a30011800f89f700a7800"),
+    (0x95792, "289f008830012000"), (0x9579C, "0088"), (0x957A0, "3800489f008830013800"),
+    (0x957BA, "709f008830012000809f008830012000b8a1008830012000789f008830012000709f00883001"),
+    (0x957EA, "289f008830012000289f008830012000"),
+]
+_SONIC_EN_EGGMAN = [(0x9579A, "309f")]      # "Can you escape from Eggman's island of traps?"
+_SONIC_EN_ROBOTNIK = [(0x9579A, "409f")]    # "Can you escape from Robotnik's island of traps?"
+_SONIC_ROBOTNIK = [  # Robotnik graphics: between-stage cutscene, drop-down booth, control room, game over, credits, ending, map
+    (0x0235F, "f0af"), (0x02366, "508b"), (0x12B46, "908b"),
+    (0x12C35, "28b130b138b198b1a0b1a8b1b0b1b8b1c0b1c8b1d0b1d8b1e0b1e8b1f0b1"), (0x14057, "00b0"), (0x1405E, "1092"),
+    (0x1426D, "00b008b010b018b020b028b030b038b040b000b048b050b058b060b068b070b078b080b0"), (0x1BE67, "a52a1700"),
+    (0x1D302, "5898"), (0x1D731, "98af"), (0x1D738, "a012"), (0x1D959, "98af"), (0x1D95D, "a0af"), (0x1D961, "a8af"),
+    (0x1D965, "b0af"), (0x1D969, "b0af"), (0x1DA6E, "0001"), (0x1DA75, "90af"), (0x1DA7C, "9012"), (0x95C18, "5e231700"),
+    (0x96197, "88b0"), (0x9619E, "700b"), (0x961B1, "b3"), (0x9624C, "88b0"), (0x96253, "700b"), (0x96266, "b3"),
+    (0x9635E, "88b0"), (0x96367, "700b"), (0x9637A, "b3"), (0x963D0, "88b0"), (0x963DD, "c0b0"), (0x9649A, "88b0"),
+    (0x964A4, "700b"), (0x96C21, "f0b0800b"), (0x96C2D, "f8b0800b"), (0x96C39, "00b1800b"), (0x96C45, "08b1800b"),
+    (0x96C51, "10b1800b"), (0x96C5D, "18b1800b"), (0x96C69, "20b1800b"), (0x96CB1, "d09f"),
+]
+# The restored-English images are extra images of the set "sonic" (written, checked and replaced together with its four images):
+# kind -> (title, patches, expected SHA-256); file <set>_<kind>.bin. Built from the set's finished main image only.
+GAMES["sonic"]["variants"] = {
+    "en_main": ("SegaSonic the Hedgehog (English Restoration)", _SONIC_EN + _SONIC_EN_EGGMAN,
+                "ac8dad206f08bcadf39f40305d00e444561ba4a4a8972b9c3d3b36fd55677c56"),
+    "enr_main": ("SegaSonic the Hedgehog (English Restoration, SatAM Robotnik)",
+                 _SONIC_EN + _SONIC_EN_ROBOTNIK + _SONIC_ROBOTNIK,
+                 "722008c99f7054a70688d1d5e29a1ca9a943dcf0b731f80bc2526ca1ec8d48da"),
+}
+# never patched: the program ROM bytes the core's SegaSonic level-load responder reads (its stage order table)
+GAMES["sonic"]["protected"] = (0x2638, 0x2678)
+
+
+def patch_main(game, main, patches):
+    """(the main image with `patches` applied, None) or (None, why); `main` must be the set's tested main image."""
+    g = GAMES[game]
+    if hashlib.sha256(main).hexdigest() != g["images"]["main"][2]:
+        return None, "the main image it is made from is not the tested one"
+    b, seen = bytearray(main), set()
+    lo, hi = g.get("protected", (0, 0))
+    for off, hx in patches:
+        data = bytes.fromhex(hx)
+        span = set(range(off, off + len(data)))
+        if not data or off < 0 or off + len(data) > len(b) or span & seen or span & set(range(lo, hi)):
+            return None, f"patch at {off:#x}: empty, out of range, overlapping another or in the protected window"
+        seen |= span
+        b[off:off + len(data)] = data
+    return bytes(b), None
 
 
 def _clone(parent, name, title, swap, main_sha):
@@ -494,7 +557,7 @@ _alien3("alien3j", "Alien3: The Gun (Japan)", "alien3j (a split set also needs i
         "7148a2e461ca3d5aee691dcf06c45d0a1c483e6a80200b5e377be331de73d502", "0f343be337a89188c8d8f1f2514beae4072bbc4769af9872aed0fa101099e9b5")
 
 
-def build(game, found):
+def build(game, found, variants=True):
     g = GAMES[game]
     missing, wrong = [], []
     for crc, (name, size) in g["parts"].items():
@@ -514,6 +577,13 @@ def build(game, found):
         if len(b) != size or (sha is not None and hashlib.sha256(b).hexdigest() != sha):
             wrong.append(f"  {game}_{kind}.bin: the finished image does not match the tested image (sha256 {hashlib.sha256(b).hexdigest()})")
         imgs[kind] = bytes(b)
+    for kind, (title, patches, sha) in (g.get("variants", {}).items() if variants and not wrong else ()):
+        b, why = patch_main(game, imgs["main"], patches)
+        got = hashlib.sha256(b).hexdigest() if b is not None else None
+        if b is None or got != sha:
+            wrong.append(f"  {game}_{kind}.bin ({title}): " + (why or f"the finished image does not match the expected image (sha256 {got})"))
+        else:
+            imgs[kind] = b
     return (None if wrong else imgs), missing, wrong
 
 
@@ -523,6 +593,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="output folder, normally <SD card>/Assets/segas32/common")
     ap.add_argument("--game", choices=sorted(GAMES), help="build only this game")
     ap.add_argument("--force", action="store_true", help="replace existing image files")
+    ap.add_argument("--no-variants", action="store_true", help="do not make the SegaSonic English restoration images (sonic_en_main.bin, sonic_enr_main.bin)")
     a = ap.parse_args(argv)
     found = scan(a.sources)
     games = [a.game] if a.game else list(GAMES)
@@ -530,7 +601,7 @@ def main(argv=None):
     done, rc = [], 0
     for game in games:
         g = GAMES[game]
-        imgs, missing, wrong = build(game, found)
+        imgs, missing, wrong = build(game, found, not a.no_variants)
         have = sum(c in found for c in g["parts"])
         if imgs is None:
             own = [c for c in g["parts"] if not any(c in o["parts"] for n, o in GAMES.items() if n != game)]
@@ -544,13 +615,14 @@ def main(argv=None):
                 print(" wrong parts:\n" + "\n".join(wrong))
             continue
         out.mkdir(parents=True, exist_ok=True)
-        targets = [out / f"{game}_{k}.bin" for k in ORDER]
+        kinds = list(imgs)                                     # ORDER, then the set's variant images (if any)
+        targets = [out / f"{game}_{k}.bin" for k in kinds]
         clash = [t for t in targets if t.exists()]
         if clash and not a.force:
             print(f"{g['title']}: NOT written: {', '.join(t.name for t in clash)} already present in {out} (use --force to replace them)")
             rc = 1
             continue
-        for k, t in zip(ORDER, targets):
+        for k, t in zip(kinds, targets):
             tmp = t.with_name(t.name + ".tmp")
             tmp.write_bytes(imgs[k])
             os.replace(tmp, t)
@@ -581,7 +653,11 @@ def main(argv=None):
         if g.get("untested"):
             print(f"  note: {game} is built from the MAME set definition; its main image has no hardware-tested SHA-256 yet "
                   f"(sha256 {hashlib.sha256(imgs['main']).hexdigest()})")
-        print(f"{g['title']}: written and verified: " + ", ".join(f"{t.name} ({len(imgs[k]):,} bytes)" for k, t in zip(ORDER, targets)))
+        print(f"{g['title']}: written and verified: " + ", ".join(f"{t.name} ({len(imgs[k]):,} bytes)" for k, t in zip(kinds, targets)))
+        for k, (title, _, _) in g.get("variants", {}).items():
+            if k in imgs:
+                print(f"  {game}_{k}.bin: {title}: a reconstruction from the {game} set, not a dump of an official release "
+                      "(English text, the original Japanese voices)")
     if not done and rc == 0:
         print("No game built: none of the given files contains a ROM part of a supported set (" + ", ".join(sorted(GAMES)) + ").")
         rc = 1
