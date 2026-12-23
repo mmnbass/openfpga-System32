@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Reproducibility rebuild of the released std bitstream (bitstream.rbf_r: Golden Axe, Spider-Man, SegaSonic the Hedgehog),
+# built for v0.3.1 and shipped unchanged in v0.4.0 and v0.4.1. Its corresponding source is tag v0.3.1 (README, "Building from
+# source"): profile std, seed 3, Quartus Prime Lite 25.1std.0 build 1129 in the images pinned by digest in that tree's
+# experiments/V2-datapath-floor/toolchain.json (key "pocket"). The released build is CI run 49198660564; its .rbf hash and Quartus
+# summaries are the reference. Manual runs only; reports only (the rebuilt bitstream is never uploaded).
+name: repro std (v0.3.1 source, released in v0.4.1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      parallel:
+        description: "Quartus --parallel value (empty = Quartus default)"
+        type: string
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  std:
+    uses: ./.github/workflows/quartus-repro.yml
+    permissions:
+      contents: read
+    with:
+      source_ref: v0.3.1
+      source_sha: f8252066a0f226901a76a343476819931149a46d
+      prepare_script: profiles/s32-rel-prepare.sh
+      prepare_args: std experiments/D2-pocket-top/reference/microcode_pin_rel_public.json
+      gate_script: profiles/s32-rel-gate.sh
+      project_dir: build/D2REL/seed3
+      revision: ga2_d2
+      seed: 3
+      quartus_image: ghcr.io/nikleberg/quartus@sha256:75f1830713e99d911c977252cf1925a120de0076cbd88a24c1c43a3c2990c9b5
+      quartus_version: "25.1std.0 Build 1129 10/21/2025 SC Lite Edition"
+      device_image: ghcr.io/nikleberg/quartus@sha256:e92c929609b04727aeaa8ae28ef22cfd83f7aa25008aa12710e12d84b35f1441
+      device_path: /opt/quartus_lite/quartus/common/devinfo/cyclonev
+      device_listing: experiments/toolchain-validation/image-audit/listings/nik_25.1-cyclonev_0.tsv.gz
+      device_check: experiments/toolchain-validation/devinfo_check.py
+      parallel: ${{ inputs.parallel }}
+      reference_url: https://github.com/mmnbass/openfpga-System32/releases/download/v0.4.1/mmnbass.System32_0.4.1.zip
+      reference_sha256: 11c4d441834651e304143028f17861cad6e58c6e153dfad7607bc6147d7bb1fb
+      reference_member: Cores/mmnbass.System32/bitstream.rbf_r
+      reference_member_sha256: 3f332ccfe4d094d3af3ab0c9feb7b83922811b7bfac4d8023a6d94da435908a0
+      expect_rbf_sha256: 76c5bb73002669e1e6d8cb15588df4fc0df5fa8e48a8b1b540327b0642106fa3
+      reference_reports: reference/s32-v0.3.1-std
+      artifact_name: repro-std-reports
+      retention_days: 10

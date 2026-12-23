@@ -1,0 +1,3 @@
+Quartus summaries of the released std bitstream (bitstream.rbf_r; built for v0.3.1 and unchanged in v0.4.0 and v0.4.1):
+CI run 49198660564, seed 3, Quartus Prime Lite 25.1std.0 build 1129, ga2_d2.rbf sha256
+76c5bb73002669e1e6d8cb15588df4fc0df5fa8e48a8b1b540327b0642106fa3. Copied unmodified from that run's reports.

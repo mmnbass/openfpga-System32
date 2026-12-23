@@ -1,0 +1,285 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Reusable workflow: rebuild a released openFPGA bitstream from its public source with a pinned Quartus container, and compare it
+# with the released asset. Reports only: the rebuilt bitstream itself is NEVER uploaded; the job publishes its SHA-256, the
+# byte-range statistics of any difference, the Quartus reports and gate results. It publishes no tool run-time or machine data
+# (elapsed / CPU times, memory, processor counts, host names): .github/ci/redact.py removes them from the console output and the
+# reports, and the upload is refused if any remain. No performance figures or comparisons are published.
+#
+# Callers (a thin workflow_dispatch workflow per release profile, in this or another public core repository):
+#   uses: ./.github/workflows/quartus-repro.yml                                          (same repository)
+#   uses: mmnbass/openfpga-System32/.github/workflows/quartus-repro.yml@<full commit sha>  (another repository; then also pass
+#         ci_repository: mmnbass/openfpga-System32 and ci_ref: <the same sha>, so the helper scripts match the workflow)
+#
+# Safeguards: read-only token, no secrets, actions pinned by commit SHA, images pinned by digest, Quartus without network,
+# capabilities or root; inputs are validated and reach shell code only through environment variables; nothing prints the
+# environment; artifacts expire after 7-14 days and are checked for programming files and run-time data before upload.
+name: quartus-repro (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      source_repository: { type: string, default: "", description: "owner/repo of the source; default: the calling repository" }
+      source_ref:        { type: string, required: true, description: "tag or branch of the released source, e.g. v0.3.1" }
+      source_sha:        { type: string, required: true, description: "full commit SHA that source_ref must resolve to" }
+      submodules:        { type: boolean, default: true }
+      ci_repository:     { type: string, default: "", description: "repository holding .github/ci (default: the caller)" }
+      ci_ref:            { type: string, default: "", description: "commit of .github/ci (default: the caller's commit)" }
+      prepare_script:    { type: string, required: true, description: "path under .github/ci, e.g. profiles/s32-rel-prepare.sh" }
+      prepare_args:      { type: string, default: "" }
+      gate_script:       { type: string, default: "", description: "path under .github/ci; run after STA, the assembler runs only if it passes" }
+      project_dir:       { type: string, required: true, description: "Quartus project directory, relative to the source root" }
+      revision:          { type: string, required: true }
+      seed:              { type: number, required: true }
+      quartus_image:     { type: string, required: true, description: "name@sha256:<digest>" }
+      quartus_version:   { type: string, default: "", description: "expected 'quartus_sh --version' string after 'Version '" }
+      device_image:      { type: string, default: "", description: "data-only device image, name@sha256:<digest>" }
+      device_path:       { type: string, default: "" }
+      device_listing:    { type: string, default: "", description: "audited device-file listing, relative to the source root" }
+      device_check:      { type: string, default: "", description: "its check script, relative to the source root" }
+      parallel:          { type: string, default: "", description: "quartus --parallel value; empty = Quartus default (all processors)" }
+      asm_rerun:         { type: boolean, default: false, description: "second quartus_asm on the same database, to locate a difference (off by default)" }
+      reference_url:     { type: string, required: true, description: "https://github.com/<owner>/<repo>/releases/download/... (zip)" }
+      reference_sha256:  { type: string, required: true }
+      reference_member:  { type: string, required: true, description: "bitstream path inside the zip" }
+      reference_member_sha256: { type: string, required: true }
+      reference_format:  { type: string, default: "rbf_r" }
+      expect_rbf_sha256: { type: string, default: "", description: "the released build's own .rbf hash, if recorded" }
+      reference_reports: { type: string, default: "", description: "directory under .github/ci with the released build's <rev>.{map,fit,sta}.summary" }
+      artifact_name:     { type: string, required: true }
+      retention_days:    { type: number, default: 10 }
+      runs_on:           { type: string, default: "ubuntu-24.04" }
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    runs-on: ${{ inputs.runs_on }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      SRC: ${{ github.workspace }}/src
+      CI_DIR: ${{ github.workspace }}/ci/.github/ci
+      REPORTS: ${{ github.workspace }}/reports
+      QENV: ${{ runner.temp }}/qenv
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      PREPARE_SCRIPT: ${{ inputs.prepare_script }}
+      PREPARE_ARGS: ${{ inputs.prepare_args }}
+      GATE_SCRIPT: ${{ inputs.gate_script }}
+      PROJECT_DIR: ${{ inputs.project_dir }}
+      REVISION: ${{ inputs.revision }}
+      SEED: ${{ inputs.seed }}
+      QUARTUS_IMAGE: ${{ inputs.quartus_image }}
+      QUARTUS_VERSION: ${{ inputs.quartus_version }}
+      DEVICE_IMAGE: ${{ inputs.device_image }}
+      DEVICE_PATH: ${{ inputs.device_path }}
+      DEVICE_LISTING_REL: ${{ inputs.device_listing }}
+      DEVICE_CHECK_REL: ${{ inputs.device_check }}
+      PARALLEL: ${{ inputs.parallel }}
+      REF_URL: ${{ inputs.reference_url }}
+      REF_SHA256: ${{ inputs.reference_sha256 }}
+      REF_MEMBER: ${{ inputs.reference_member }}
+      REF_MEMBER_SHA256: ${{ inputs.reference_member_sha256 }}
+      REF_FORMAT: ${{ inputs.reference_format }}
+      EXPECT_RBF: ${{ inputs.expect_rbf_sha256 }}
+      REF_REPORTS: ${{ inputs.reference_reports }}
+      RETENTION: ${{ inputs.retention_days }}
+      TZ: UTC
+      LC_ALL: C.UTF-8
+    steps:
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          fail() { echo "invalid input: $1"; exit 1; }
+          path_ok() { [[ -z "$1" || ( "$1" =~ ^[A-Za-z0-9._/-]+$ && "$1" != /* && "$1" != *..* ) ]]; }
+          digest_ok() { [[ "$1" =~ ^[a-z0-9][a-z0-9./_-]*@sha256:[0-9a-f]{64}$ ]]; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || fail source_sha
+          for v in PREPARE_SCRIPT GATE_SCRIPT PROJECT_DIR DEVICE_PATH DEVICE_LISTING_REL DEVICE_CHECK_REL REF_MEMBER REF_REPORTS; do
+            [ "$v" = DEVICE_PATH ] && { [[ -z "$DEVICE_PATH" || "$DEVICE_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail DEVICE_PATH; continue; }
+            path_ok "${!v}" || fail "$v"
+          done
+          [[ "$PREPARE_ARGS" =~ ^[A-Za-z0-9._/\ -]*$ ]] || fail prepare_args
+          [[ "$REVISION" =~ ^[A-Za-z0-9_]+$ ]] || fail revision
+          [[ "$SEED" =~ ^[0-9]+$ ]] || fail seed
+          digest_ok "$QUARTUS_IMAGE" || fail quartus_image
+          [[ -z "$DEVICE_IMAGE" ]] || digest_ok "$DEVICE_IMAGE" || fail device_image
+          [[ -z "$DEVICE_IMAGE" || -n "$DEVICE_PATH" ]] || fail "device_path (required with device_image)"
+          [[ "$QUARTUS_VERSION" =~ ^[A-Za-z0-9.\ /:_-]*$ ]] || fail quartus_version
+          [[ -z "$PARALLEL" || "$PARALLEL" =~ ^[0-9]+$ ]] || fail parallel
+          [[ "$REF_URL" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9._/-]+$ ]] || fail reference_url
+          for v in REF_SHA256 REF_MEMBER_SHA256; do [[ "${!v}" =~ ^[0-9a-f]{64}$ ]] || fail "$v"; done
+          [[ -z "$EXPECT_RBF" || "$EXPECT_RBF" =~ ^[0-9a-f]{64}$ ]] || fail expect_rbf_sha256
+          [[ "$REF_FORMAT" = rbf_r || "$REF_FORMAT" = rbf ]] || fail reference_format
+          [[ "$RETENTION" =~ ^[0-9]+$ && "$RETENTION" -ge 7 && "$RETENTION" -le 14 ]] || fail "retention_days (7-14)"
+          mkdir -p "$REPORTS"
+          echo "inputs valid"
+
+      - name: Check out the CI helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          repository: ${{ inputs.ci_repository || github.repository }}
+          ref: ${{ inputs.ci_ref || github.sha }}
+          path: ci
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Check out the released source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref }}
+          path: src
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Source commit and submodules
+        env:
+          SUBMODULES: ${{ inputs.submodules }}
+        run: |
+          set -euo pipefail
+          got=$(git -C "$SRC" rev-parse HEAD)
+          [ "$got" = "$SOURCE_SHA" ] || { echo "source_ref resolves to $got, expected $SOURCE_SHA"; exit 1; }
+          if [ "$SUBMODULES" = true ]; then git -C "$SRC" submodule update --init; fi
+          { echo "source $got"; git -C "$SRC" submodule status; } | tee "$REPORTS/source.txt"
+          [ -z "$(git -C "$SRC" status --porcelain --untracked-files=all)" ] || { echo "source tree not clean"; exit 1; }
+          echo "SOURCE_DATE_EPOCH=$(git -C "$SRC" log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h / | tail -1 | awk '{print "disk /: " $4 " free"}'
+
+      - name: Prepare the project (profile script; must verify the release inputs)
+        run: |
+          set -euo pipefail
+          # PREPARE_ARGS is validated above (letters, digits, . _ / - and spaces); word splitting is intended
+          # shellcheck disable=SC2086
+          bash "$CI_DIR/$PREPARE_SCRIPT" $PREPARE_ARGS
+          P="$SRC/$PROJECT_DIR"
+          grep -qx "set_global_assignment -name SEED $SEED" "$P/$REVISION.qsf" || { echo "the QSF does not set SEED $SEED"; exit 1; }
+          cp "$P/$REVISION.qsf" "$REPORTS/$REVISION.qsf.before"
+          sha256sum "$P/$REVISION.qsf" | cut -d' ' -f1 | tee "$REPORTS/qsf_before.sha256"
+
+      - name: Toolchain setup (pull by digest, verify)
+        run: |
+          set -euo pipefail
+          export DEVICE_LISTING="${DEVICE_LISTING_REL:+$SRC/$DEVICE_LISTING_REL}" DEVICE_CHECK="${DEVICE_CHECK_REL:+$SRC/$DEVICE_CHECK_REL}"
+          bash "$CI_DIR/quartus.sh" setup "$QENV"
+          cp "$QENV/quartus_version.txt" "$QENV/license_id.txt" "$REPORTS/" 2>/dev/null || true
+
+      - name: Analysis & Synthesis
+        run: |
+          set -euo pipefail
+          tool="quartus_${STEP}"
+          bash "$CI_DIR/quartus.sh" run "$QENV" "$SRC" "$SRC/$PROJECT_DIR" "$tool" ${PARALLEL:+--parallel=$PARALLEL} "$REVISION" 2>&1 | python3 -I "$CI_DIR/redact.py" filter | tee "$REPORTS/$STEP.log"
+          cp "$SRC/$PROJECT_DIR"/output_files/*.summary "$SRC/$PROJECT_DIR"/output_files/*.rpt "$REPORTS/" 2>/dev/null || true
+        env:
+          STEP: map
+
+      - name: Fit
+        run: |
+          set -euo pipefail
+          tool="quartus_${STEP}"
+          bash "$CI_DIR/quartus.sh" run "$QENV" "$SRC" "$SRC/$PROJECT_DIR" "$tool" ${PARALLEL:+--parallel=$PARALLEL} "$REVISION" 2>&1 | python3 -I "$CI_DIR/redact.py" filter | tee "$REPORTS/$STEP.log"
+          cp "$SRC/$PROJECT_DIR"/output_files/*.summary "$SRC/$PROJECT_DIR"/output_files/*.rpt "$REPORTS/" 2>/dev/null || true
+        env:
+          STEP: fit
+
+      - name: Static timing analysis
+        run: |
+          set -euo pipefail
+          tool="quartus_${STEP}"
+          bash "$CI_DIR/quartus.sh" run "$QENV" "$SRC" "$SRC/$PROJECT_DIR" "$tool" ${PARALLEL:+--parallel=$PARALLEL} "$REVISION" 2>&1 | python3 -I "$CI_DIR/redact.py" filter | tee "$REPORTS/$STEP.log"
+          cp "$SRC/$PROJECT_DIR"/output_files/*.summary "$SRC/$PROJECT_DIR"/output_files/*.rpt "$REPORTS/" 2>/dev/null || true
+        env:
+          STEP: sta
+
+      - name: Gates (profile script; the assembler runs only if they pass)
+        if: inputs.gate_script != ''
+        run: |
+          set -euo pipefail
+          bash "$CI_DIR/$GATE_SCRIPT"
+
+      - name: No programming file before the assembler
+        run: |
+          set -euo pipefail
+          found=$(find "$SRC/$PROJECT_DIR" \( -name '*.sof' -o -name '*.rbf' -o -name '*.pof' -o -name '*.jic' \) -print | wc -l)
+          [ "$found" -eq 0 ] || { echo "$found programming file(s) exist before the assembler"; exit 1; }
+
+      - name: Assemble
+        run: |
+          set -euo pipefail
+          bash "$CI_DIR/quartus.sh" run "$QENV" "$SRC" "$SRC/$PROJECT_DIR" quartus_asm "$REVISION" 2>&1 | python3 -I "$CI_DIR/redact.py" filter | tee "$REPORTS/asm.log"
+          cp "$SRC/$PROJECT_DIR"/output_files/*.summary "$SRC/$PROJECT_DIR"/output_files/*.rpt "$REPORTS/" 2>/dev/null || true
+          # the rebuilt bitstream leaves the project only for the runner's temporary directory, never for the artifact
+          mkdir -p "$RUNNER_TEMP/bits"
+          mv "$SRC/$PROJECT_DIR/output_files/$REVISION.rbf" "$RUNNER_TEMP/bits/first.rbf"
+
+      - name: Second output of the same database (only when asked, to locate a difference)
+        if: inputs.asm_rerun
+        run: |
+          set -euo pipefail
+          bash "$CI_DIR/quartus.sh" run "$QENV" "$SRC" "$SRC/$PROJECT_DIR" quartus_asm "$REVISION" > "$REPORTS/asm_rerun.log" 2>&1
+          mv "$SRC/$PROJECT_DIR/output_files/$REVISION.rbf" "$RUNNER_TEMP/bits/rerun.rbf"
+
+      - name: Project files unchanged by Quartus
+        run: |
+          set -euo pipefail
+          P="$SRC/$PROJECT_DIR"
+          if [ -f "$REPORTS/pinned_project_files.sha256" ]; then
+            ( cd "$P" && sha256sum -c "$REPORTS/pinned_project_files.sha256" ) | tee "$REPORTS/pinned_project_files.check.txt"
+          fi
+          # informational: lines Quartus itself changed in the QSF (for example its version lines)
+          diff "$REPORTS/$REVISION.qsf.before" "$P/$REVISION.qsf" > "$REPORTS/qsf_changed_by_quartus.diff" || true
+          echo "QSF lines changed by Quartus: $(grep -c '^[<>]' "$REPORTS/qsf_changed_by_quartus.diff" || true)"
+
+      - name: Download the released asset (pinned hash)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/reference.zip" "$REF_URL"
+          echo "$REF_SHA256  $RUNNER_TEMP/reference.zip" | sha256sum -c --quiet && echo "reference zip: hash verified"
+
+      - name: Compare the rebuilt bitstream with the released one (hashes and byte-range statistics only)
+        run: |
+          set -euo pipefail
+          rerun=(); [ -f "$RUNNER_TEMP/bits/rerun.rbf" ] && rerun=(--asm-rerun "$RUNNER_TEMP/bits/rerun.rbf")
+          python3 -I "$CI_DIR/compare_bitstream.py" --rebuilt "$RUNNER_TEMP/bits/first.rbf" \
+              --reference-zip "$RUNNER_TEMP/reference.zip" --zip-sha256 "$REF_SHA256" --member "$REF_MEMBER" \
+              --reference-sha256 "$REF_MEMBER_SHA256" --reference-format "$REF_FORMAT" ${EXPECT_RBF:+--expect-rbf-sha256 "$EXPECT_RBF"} \
+              "${rerun[@]}" --out-json "$REPORTS/bitstream_compare.json" --out-md "$REPORTS/bitstream_compare.md"
+          cat "$REPORTS/bitstream_compare.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare the Quartus summaries with the released build's
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -I "$CI_DIR/compare_reports.py" --reports "$REPORTS" --revision "$REVISION" \
+              ${REF_REPORTS:+--reference "$CI_DIR/$REF_REPORTS"} \
+              --out-json "$REPORTS/report_compare.json" --out-md "$REPORTS/report_compare.md"
+          cat "$REPORTS/report_compare.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artifact guard (reports only; no programming file)
+        id: guard
+        if: always()
+        run: |
+          set -euo pipefail
+          # no tool run-time or machine data in public reports (flow report deleted, timing / memory / processor / host lines removed)
+          python3 -I "$CI_DIR/redact.py" tree "$REPORTS"
+          python3 -I "$CI_DIR/redact.py" check "$REPORTS"
+          bad=$(find "$REPORTS" -type f \( -iname '*.rbf' -o -iname '*.rbf_r' -o -iname '*.sof' -o -iname '*.pof' -o -iname '*.jic' \
+                -o -iname '*.jam' -o -iname '*.jbc' -o -iname '*.svf' -o -iname '*.zip' -o -size +64M \) | wc -l)
+          [ "$bad" -eq 0 ] || { echo "$bad disallowed file(s) in the reports directory"; exit 1; }
+          rm -f "$RUNNER_TEMP/reference.zip"; rm -rf "$RUNNER_TEMP/bits"
+          echo "reports: $(find "$REPORTS" -type f | wc -l) files, $(du -sh "$REPORTS" | cut -f1)"
+
+      - name: Upload reports (only after the guard passed)
+        if: always() && steps.guard.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: reports/
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error

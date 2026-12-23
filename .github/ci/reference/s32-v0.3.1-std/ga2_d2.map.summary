@@ -1,0 +1,17 @@
+Analysis & Synthesis Status : Successful - Mon Dec 14 02:35:09 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Revision Name : ga2_d2
+Top-level Entity Name : apf_top
+Family : Cyclone V
+Logic utilization (in ALMs) : N/A
+Total registers : 20578
+Total pins : 224
+Total virtual pins : 0
+Total block memory bits : 2,063,982
+Total DSP Blocks : 26
+Total HSSI RX PCSs : 0
+Total HSSI PMA RX Deserializers : 0
+Total HSSI TX PCSs : 0
+Total HSSI PMA TX Serializers : 0
+Total PLLs : 1
+Total DLLs : 0
