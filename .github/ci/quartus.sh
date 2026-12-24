@@ -24,7 +24,7 @@ CNAME="repro-devinfo"
 : "${QUARTUS_IMAGE:?}"
 
 digest_ok() {   # the pulled image must carry exactly the requested digest
-    docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1" | grep -qxF "$1"
+    grep -qxF "$1" <<<"$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1")"
 }
 volumes_from() { [ -n "${DEVICE_IMAGE:-}" ] && printf -- '--volumes-from\n%s\n' "$CNAME" || true; }
 

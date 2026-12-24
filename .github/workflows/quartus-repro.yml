@@ -63,7 +63,6 @@ jobs:
       SRC: ${{ github.workspace }}/src
       CI_DIR: ${{ github.workspace }}/ci/.github/ci
       REPORTS: ${{ github.workspace }}/reports
-      QENV: ${{ runner.temp }}/qenv
       SOURCE_SHA: ${{ inputs.source_sha }}
       PREPARE_SCRIPT: ${{ inputs.prepare_script }}
       PREPARE_ARGS: ${{ inputs.prepare_args }}
@@ -114,6 +113,7 @@ jobs:
           [[ "$REF_FORMAT" = rbf_r || "$REF_FORMAT" = rbf ]] || fail reference_format
           [[ "$RETENTION" =~ ^[0-9]+$ && "$RETENTION" -ge 7 && "$RETENTION" -le 14 ]] || fail "retention_days (7-14)"
           mkdir -p "$REPORTS"
+          echo "QENV=$RUNNER_TEMP/qenv" >> "$GITHUB_ENV"   # the runner context is not available in job-level env
           echo "inputs valid"
 
       - name: Check out the CI helpers
