@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# ROM-free Verilator benches and tool self-tests (.github/ci/rom-free-benches.sh). No ROM, BIOS, game image, save, trace or other
+# game-derived data is used or produced; no Quartus; no build products are uploaded. Manual runs only.
+name: ROM-free benches
+
+on:
+  workflow_dispatch:
+    inputs:
+      m1_seeds:
+        description: "Random programs for the M1 reference agreement bench"
+        type: string
+        default: "20"
+
+permissions:
+  contents: read
+
+jobs:
+  benches:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (with the pinned upstream submodule)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends verilator
+      - name: Run the benches
+        env:
+          M1_SEEDS: ${{ inputs.m1_seeds }}
+        run: bash .github/ci/rom-free-benches.sh "$M1_SEEDS"
