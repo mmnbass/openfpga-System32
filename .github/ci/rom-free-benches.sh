@@ -11,7 +11,11 @@
 #   v2-units   shifter SHA-left result / carry / overflow and the bit-field first-set search against upstream's V60 semantics. This
 #              bench reports the skeleton's known flag differences instead of hiding them (experiments/V2-datapath-floor/README.md:
 #              result 0, first_set 0, carry 71, overflow 310 of 15,413 checks) and so exits non-zero by design; CI passes it only
-#              when the divergence counts equal that recorded baseline exactly (any new difference, or a fixed one, fails)
+#              when the divergence counts equal that recorded baseline exactly (any new difference, or a fixed one, fails) AND the
+#              bench exits with status 1, its own verdict for "differences reported" (any other status, e.g. a failure after the
+#              counts were printed, fails)
+#   v2-units-wrapper  self-check of the v2-units wrapper on two stub commands: the baseline verdict with exit 1 passes; the same
+#              verdict followed by an unexpected failure (exit 2) does not
 #   v2-smoke   V2 datapath connectivity smoke test, three variants, synthetic microprogram
 #   m1-refs    upstream s32_v60 RTL against the Python V60 reference (ref/v60_ref.py): random programs from upstream's own generator
 #              and the deterministic directed programs
@@ -44,14 +48,30 @@ bench() {   # bench <name> <command...>
   fi
 }
 # shellcheck disable=SC2329   # invoked through bench below
-v2_units_baseline() {
-  local out
-  out=$(bash experiments/V2-datapath-floor/sim/run_units.sh 2>&1) || true
+v2_units_baseline() {   # v2_units_baseline [command...]   (default: the real bench)
+  local out rc
+  [ "$#" -gt 0 ] || set -- bash experiments/V2-datapath-floor/sim/run_units.sh
+  set +e
+  out=$("$@" 2>&1)
+  rc=$?
+  set -e
   printf '%s\n' "$out" | tail -4
-  grep -qxF 'SHA< divergences vs upstream: result 0, carry 71 (of which count > width: 71), overflow 310 (count == width: 4, other: 306)' <<<"$out" \
+  echo "v2-units exit status $rc (baseline: 1)"
+  [ "$rc" -eq 1 ] \
+    && grep -qxF 'SHA< divergences vs upstream: result 0, carry 71 (of which count > width: 71), overflow 310 (count == width: 4, other: 306)' <<<"$out" \
     && grep -qxF 'first_set divergences: 0' <<<"$out" \
     && grep -qxF 'V2 UNITS DIFF: 381 of 15413 checks differ from the reference' <<<"$out"
 }
+# shellcheck disable=SC2329   # invoked through bench below
+v2_units_wrapper_selfcheck() {
+  local v='SHA< divergences vs upstream: result 0, carry 71 (of which count > width: 71), overflow 310 (count == width: 4, other: 306)
+first_set divergences: 0
+V2 UNITS DIFF: 381 of 15413 checks differ from the reference'
+  v2_units_baseline bash -c 'printf "%s\n" "$1"; exit 1' _ "$v" || { echo "control (verdict, exit 1) was rejected"; return 1; }
+  if v2_units_baseline bash -c 'printf "%s\n" "$1"; exit 2' _ "$v"; then echo "verdict followed by exit 2 was accepted"; return 1; fi
+  echo "wrapper self-check: control accepted, verdict + exit 2 rejected"
+}
+bench v2-units-wrapper v2_units_wrapper_selfcheck
 bench v2-units v2_units_baseline
 bench v2-smoke bash experiments/V2-datapath-floor/sim/run_smoke.sh
 bench m1-refs bash experiments/M1-functional/run_refs.sh "$SEEDS"
