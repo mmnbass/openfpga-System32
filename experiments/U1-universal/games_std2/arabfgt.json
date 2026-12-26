@@ -1,0 +1,34 @@
+{
+  "set": "arabfgt",
+  "title": "Arabian Fight (World)",
+  "build_profile": "std2",
+  "mra": "references/s32/releases/Arabian Fight (World).mra",
+  "descriptor": "26000083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x26: has_v25 (bit 1), v25_table (bit 2: Arabian Fight's opcode table), has_ppi (bit 5); byte 3 = 0x83: sprite banks",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring (as ga2) [I]; also the regional default when the coin-chute field is off (COMMON)",
+  "coin_chute": {"eeprom_word": 11, "bit": 8, "individual_value": 1},
+  "coin_chute_note": "COIN CHUTE TYPE is EEPROM word 11 bit 8 (0 = COMMON, 1 = INDIVIDUAL). Measured 2026-12-21 in headless MAME by changing the setting in the parent's own test menu and diffing the saved EEPROM after menu exit (factory 4P COMMON); the same location as arabfgtj / arabfgtu (v0.5.0 INT-C). The core routes the coin inputs from this bit. Before this field the parent always routed COMMON whatever the operator chose (v0.5.0 INT-A finding)",
+  "cabinet": {"eeprom_word": 12, "low_bit": 0},
+  "cabinet_note": "CABINET TYPE is EEPROM word 12 bits 1:0 (0 = 2P, 2 = 4P; P1 Down in the menu toggles 2P / 4P). Same measurement as coin_chute; the core reads it to route the coins of an INDIVIDUAL cabinet",
+  "expected_sums": {
+    "sum0": "438c0f96",
+    "fl0": "ce265520",
+    "sum1": "3e006aa7",
+    "fl1": "22a841a6",
+    "sum2": "9c719bd6",
+    "fl2": "5eab12d1"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data; slot 2 = the tiles + the descrambled V25 program); band off, not consumed",
+  "status": "lib/ana 2026-12-18: std2 simulation bring-up; coin-chute / cabinet fields added 2026-12-21 (v0.5.0 INT-A, data only)",
+  "hiscore": {
+    "wram_offset": "8300",
+    "bytes": 74,
+    "first_byte": "53",
+    "marker_byte": "17",
+    "marker_offset": "45",
+    "tag": "000e"
+  },
+  "hiscore_note": "ranking: work RAM 0x208300, one block = MAME hiscore.dat (208300, 0x49 bytes, start 0x53, 0x208345 = 0x17); 74 bytes (even length); headless MAME census (lib/ana README, 'Arabian Fight score table'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. EEPROM holds settings only.",
+  "hiscore_status": "CONFIGURED 2026-12-19 for the HW2 private package from MAME evidence; NOT yet shown in simulation (marker / restore / an entry after a qualifying game) nor on hardware"
+}

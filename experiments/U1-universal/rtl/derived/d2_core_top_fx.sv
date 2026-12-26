@@ -925,8 +925,9 @@ u1_sram_arb sram_arb (.clk(clk_sys), .rst(xa_rst), .stop(xa_stop), .idle(xa_idle
     .p_addr(xp_addr), .p_wdata(xp_wdata), .p_be(xp_be), .p_we(xp_we), .p_rd(xp_rd), .p_q(lp_q), .p_rdy(lp_rdy && u1_sext), .p_a16(xp_a16),
     .owner(xa_owner), .n_grant(xa_ngrant));
 assign xa_we[2] = 1'b0; assign xa_wdata[2] = 16'h0000; assign xa_be[2] = 2'b11;   // the engine client only reads
-u1_sram_mode sram_mode (.clk(clk_sys), .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),
-    .init_done(sx_init_done), .arb_idle(xa_idle), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2
+u1_sram_mode_dr sram_mode (.clk(clk_sys),   // v050 INT-A: CX1 r2 #2 (sram_mode_dr.py)
+    .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),
+    .init_done(sx_init_done), .arb_idle(xa_idle), .w_pend(xw_busy), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2
     .w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done),
     .x_addr(xp_addr), .x_wdata(xp_wdata), .x_be(xp_be), .x_we(xp_we), .x_rd(xp_rd), .x_a16(xp_a16),
     .p_addr(pp_addr), .p_wdata(pp_wdata), .p_be(pp_be), .p_we(pp_we), .p_rd(pp_rd), .p_rst(pp_rst), .a16(u1_a16));
@@ -1018,7 +1019,8 @@ fx_opreq opreq (.clk_74a(clk_74a), .rst74_n(reset_n), .bridge_wr(bridge_wr), .br
     .clk(clk_sys), .init(!locked_s), .rst(rst_r), .frame(vb && !fx_vb_q), .hold(pause_r), .op_svc(fx_op_svc), .op_test(fx_op_test),
     .diag_on(fx_dg_on), .diag(fx_dg));
 // PROF fx: fx_controls (rtl/fx_controls.sv) instead of u1_controls: two players, buttons 1-6 = A B X Y L R in the game's order
-fx_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .profile(u1_profile), .hold(pause_r),
+fx_controls ctl (.clk(clk_sys), .clk_74a(clk_74a), .rst(!locked_s), .key(cont1_key[15:0]),   // v050 INT-A: + CX6 #2 crossing
+    .key2(cont2_key), .profile(u1_profile), .hold(pause_r),
     .op_svc(fx_op_svc), .op_test(fx_op_test),   // FX2: SERVICE / TEST presses from fx_opreq (dedicated menu entries)
     .op_en(op_en_s),   // FX3: Operator buttons checkbox restored: controller 1 L = SERVICE, R = TEST while ON
     .two_btn(u1_flip),   // Holosseum (the only fx board with flip_y) has two buttons: MAME holo, P1_A / P2_A bits 2-3 unused

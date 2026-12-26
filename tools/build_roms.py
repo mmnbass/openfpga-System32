@@ -18,6 +18,18 @@
   darkedge, darkedgej          Dark Edge (World, Japan)
   brival, brivalj              Burning Rival (World, Japan)
   dbzvrvs                      Dragon Ball Z: V.R. V.S. (Japan, Rev A)
+  holo                         Holosseum (US, Rev A)
+  jpark                        Jurassic Park (World, Rev A)
+  radm                         Rad Mobile (World); also radm_eeprom.bin, the set's factory EEPROM (optional, as for Alien3)
+  radr                         Rad Rally (World); also radr_eeprom.bin, the set's factory EEPROM (optional)
+  slipstrm                     Slip Stream (Brazil 950515)
+  arabfgt                      Arabian Fight (World)
+  orunners                     OutRunners (World)
+  Regional versions of the v0.5.0 games, defined from MAME's data but not yet validated: jparkj, jparkja, jparkjc (Jurassic Park:
+  Japan, Rev A, Deluxe; Japan, Deluxe; Japan, Rev A, Conversion), radmu (Rad Mobile, US), radru, radrj (Rad Rally, US, Japan),
+  slipstrmh (Slip Stream, Hispanic 950515), arabfgtu, arabfgtj (Arabian Fight, US, Japan), orunnersu, orunnersj (OutRunners, US,
+  Japan). Their parts are recognised and missing parts are listed, but nothing is written for them, even when complete, until each
+  one is validated in a release of the core
 
 Merged, split and non-merged sets all work: every ROM part is found by its CRC32, whatever the file is called, so give the tool every
 zip you have for a game (a SPLIT regional set needs its parent zip as well: ga2.zip, spidman.zip).
@@ -33,8 +45,8 @@ four images match. Missing or wrong parts are listed by name, size and CRC32.
   --no-variants         do not make the SegaSonic English restoration images
 
 Layouts: the upstream core's MRA files (references/s32 releases/: Golden Axe ... (US, Rev A).mra and Spider-Man The Videogame.mra; the
-sets added in v0.4.0 from their own upstream MRA files, part names and sizes from MAME segas32.cpp),
-rom index 4 = main, 6 = tiles, 9 = sprites, 5 = sound. Exit status: 0 = all requested images written and verified, 1 = parts missing or
+sets added in v0.4.0 and v0.5.0 from their own upstream MRA files, part names and sizes from MAME segas32.cpp; OutRunners from MAME
+segas32.cpp ROM_START( orunners )), rom index 4 = main, 6 = tiles, 9 = sprites, 5 = sound. Exit status: 0 = all requested images written and verified, 1 = parts missing or
 wrong, 2 = usage. Needs only Python 3.8+. No ROM data is contained in this file.
 """
 import argparse
@@ -557,6 +569,285 @@ _alien3("alien3j", "Alien3: The Gun (Japan)", "alien3j (a split set also needs i
         "7148a2e461ca3d5aee691dcf06c45d0a1c483e6a80200b5e377be331de73d502", "0f343be337a89188c8d8f1f2514beae4072bbc4769af9872aed0fa101099e9b5")
 
 
+# Sets added in v0.5.0. Layouts from the upstream MRA files (Holosseum, Jurassic Park, Rad Mobile, Rad Rally, Slip Stream, Arabian
+# Fight) and MAME segas32.cpp (OutRunners, which has no upstream MRA; part names and sizes of every set). The SHA-256 of each parent
+# set's images is that of the image tested on hardware (Holosseum: HW1 2026-12-18; the other six: HW2D 2026-12-20). The regional
+# versions (clones) are defined from MAME's ROM_START of each set; no dump of them has been available yet, so their own images
+# (the program image, and jparkjc's sound image) have no expected SHA-256 ("untested"), and they are refused until validated (see
+# VALIDATED_CLONES). Their other images are made from the same parts as the parent's and are checked against its SHA-256.
+GAMES["holo"] = {
+    "title": "Holosseum (US, Rev A)",
+    "sets": "holo",
+    "untested": False,
+    "parts": {
+        0xE0D7E288: ("epr-14977a", 0x20000), 0xE56F13BE: ("epr-14976a", 0x20000), 0xB9F59F59: ("epr-15011", 0x20000),
+        0x0C09C57B: ("epr-15010", 0x20000), 0x3A918CFE: ("epr-14965", 0x20000), 0x7FF581D5: ("mpr-14964", 0x100000),
+        0x0974A60E: ("mpr-14963", 0x100000), 0x6B2E694E: ("mpr-14962", 0x100000), 0xB3C3FF6B: ("mpr-14973", 0x100000),
+        0x0C161374: ("mpr-14972", 0x100000), 0xDFCF6FDF: ("mpr-14971", 0x100000), 0xCAE3A745: ("mpr-14970", 0x100000),
+        0xC06B7C15: ("mpr-14969", 0x100000), 0xF413894A: ("mpr-14968", 0x100000), 0x5377FCE0: ("mpr-14967", 0x100000),
+        0xDFFBA2E9: ("mpr-14966", 0x100000),
+    },
+    "images": {
+        "main": (_rep(("part", 0xE0D7E288), 4) + _rep(("part", 0xE56F13BE), 4)
+                 + _rep(("inter", 16, [(0xB9F59F59, "01"), (0x0C09C57B, "10")]), 4),
+                 0x200000, "b5bc7ff81bbf4e08e811d181aa23a4493942184ec71da4046b197f9265d5ac67"),
+        # the game has no tile ROMs (MAME: an erased 0xFF region); the core's tile slot gets an all-0xFF image
+        "tiles": ([("fill", 0x400000, 0xFF)], 0x400000, "cd3517473707d59c3d915b52a3e16213cadce80d9ffb2b4371958fb7acb51a08"),
+        "sprites": ([("inter", 64, [(0xB3C3FF6B, "00000001"), (0x0C161374, "00000010"), (0xDFCF6FDF, "00000100"), (0xCAE3A745, "00001000"),
+                                    (0xC06B7C15, "00010000"), (0xF413894A, "00100000"), (0x5377FCE0, "01000000"), (0xDFFBA2E9, "10000000")])],
+                    0x800000, "9d9e74b8c5d17c4129b3d9b57d530924e23de2cb50a2ab583244a6139c870082"),
+        "sound": (_rep(("part", 0x3A918CFE), 8) + [("part", 0x7FF581D5)] + [("part", 0x0974A60E)] + [("part", 0x6B2E694E)],
+                  0x400000, "ece21c950b531b87e081024b89c3d26340a4aea26d57643773ead9c4d763a781"),
+    },
+}
+
+
+def _jpark(name, title, sets, ic8, ic36, main_sha, sound_sha):
+    """Jurassic Park (MAME jpark / jparkj / jparkja / jparkjc): one 512 KiB program EPROM loaded twice, the 1 MiB data pair
+    byte-interleaved; sound program loaded four times, then three 1 MiB sample ROMs; ic8 / ic36 = (crc, MAME name) of the set's own
+    program / sound-program EPROM (jparkjc has its own sound program)."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic8[0]: (ic8[1], 0x80000), 0xAC5A01D6: ("epr-16395.ic18", 0x80000), 0xC08C3A8A: ("epr-16394.ic9", 0x80000),
+        ic36[0]: (ic36[1], 0x40000), 0xFA710CA6: ("mpr-16398.ic35", 0x100000), 0x6E96E0BE: ("mpr-16397.ic34", 0x100000),
+        0xF69A2DC4: ("mpr-16396.ic24", 0x100000), 0x11283807: ("mpr-16404.ic14", 0x200000), 0x02530A9B: ("mpr-16403.ic5", 0x200000),
+        0xB425F182: ("mpr-16405.ic32", 0x200000), 0xBC49FFD9: ("mpr-16407.ic30", 0x200000), 0xFE73660D: ("mpr-16409.ic28", 0x200000),
+        0x71CABBC5: ("mpr-16411.ic26", 0x200000), 0xB9ED73D6: ("mpr-16406.ic31", 0x200000), 0x7B2F476B: ("mpr-16408.ic29", 0x200000),
+        0x49C8F952: ("mpr-16410.ic27", 0x200000), 0x105DC26E: ("mpr-16412.ic25", 0x200000),
+    }, "images": {
+        "main": (_rep(("part", ic8[0]), 2) + [("inter", 16, [(0xAC5A01D6, "01"), (0xC08C3A8A, "10")])], 0x200000, main_sha),
+        "tiles": ([("inter", 16, [(0x11283807, "01"), (0x02530A9B, "10")])], 0x400000,
+                  "08b8d1319a94007c546a6d24d795e1750c77b9becbc0ba1ea179d8cd1451ae51"),
+        "sprites": ([("inter", 64, [(0xB425F182, "00000021"), (0xBC49FFD9, "00002100"), (0xFE73660D, "00210000"), (0x71CABBC5, "21000000")]),
+                     ("inter", 64, [(0xB9ED73D6, "00000021"), (0x7B2F476B, "00002100"), (0x49C8F952, "00210000"), (0x105DC26E, "21000000")])],
+                    0x1000000, "19226fe836af3aa95935df2116c1a51bc4a4baeeaf1eb68df5a9a29333197744"),
+        "sound": (_rep(("part", ic36[0]), 4) + [("part", 0xFA710CA6), ("part", 0x6E96E0BE), ("part", 0xF69A2DC4)], 0x400000, sound_sha),
+    }}
+
+
+_JP_SOUND = "cda30c953c81ae5cb1b082c12c67c74cabdaab8ea924058a29ce54f8861d2f8a"
+_jpark("jpark", "Jurassic Park (World, Rev A)", "jpark", (0xC70DB239, "epr-16402a.ic8"), (0xB09B2FE3, "epr-16399.ic36"),
+       "a06314b2a0dcef7b517c9f5215172f3b192b0a01a204535a56ec791e77acd8e3", _JP_SOUND)
+_jpark("jparkj", "Jurassic Park (Japan, Rev A, Deluxe)", "jparkj (a split set also needs its parent jpark)",
+       (0x1E03DBFE, "epr-16400a.ic8"), (0xB09B2FE3, "epr-16399.ic36"),
+       "bf694828e906627cc98d979be28725760e8ba1c98eacb8140d51625a684548e6", _JP_SOUND)
+_jpark("jparkja", "Jurassic Park (Japan, Deluxe)", "jparkja (a split set also needs its parent jpark)",
+       (0x321C3411, "epr-16400.ic8"), (0xB09B2FE3, "epr-16399.ic36"),
+       "bcdfde27a3fef977a4b5ddf3dab2628a92d0ed5aaa411944cd1cfb2469e63092", _JP_SOUND)
+_jpark("jparkjc", "Jurassic Park (Japan, Rev A, Conversion)", "jparkjc (a split set also needs its parent jpark)",
+       (0x1E03DBFE, "epr-16400a.ic8"), (0x955855EB, "epr-16630.ic36"),
+       "bf694828e906627cc98d979be28725760e8ba1c98eacb8140d51625a684548e6", "05403d2c0c5b376b4b82a9485973e8a2bb82b9e99e9247f22b7c03c2e221056f")
+# jparkj's program EPROM is also jparkjc's, so no part is jparkj's alone: its own part (the parts that name the set when it is
+# incomplete) is that EPROM, the one it does not share with its parent jpark
+GAMES["jparkj"]["own"] = (0x1E03DBFE,)
+
+# The factory EEPROM of Rad Mobile / Rad Rally (MAME ROM_REGION16_BE "mainpcb:eeprom", the same dump in each set's clones)
+_RAD_EEP_NOTE = "a new installation then starts like a board with an erased EEPROM (check the settings in the operator menu)"
+_RAD_SPR = {0xF8F15B11: ("mpr-13511.ic1", 0x100000), 0xD0BE34A6: ("mpr-13512.ic5", 0x100000), 0xFEEF1982: ("mpr-13513.ic10", 0x100000),
+            0xD0F9EBD1: ("mpr-13514.ic16", 0x100000), 0x77BF2387: ("mpr-13515.ic2", 0x100000), 0x8C4BC62D: ("mpr-13516.ic6", 0x100000),
+            0x1D7D84A7: ("mpr-13517.ic11", 0x100000), 0x9EA4B15D: ("mpr-13518.ic17", 0x100000)}
+_RAD_SPRITES = ([("inter", 64, [(0xF8F15B11, "00000001"), (0xD0BE34A6, "00000010"), (0xFEEF1982, "00000100"), (0xD0F9EBD1, "00001000"),
+                                (0x77BF2387, "00010000"), (0x8C4BC62D, "00100000"), (0x1D7D84A7, "01000000"), (0x9EA4B15D, "10000000")])],
+                0x800000, "4412c909d663faa8f51676d68f190b483b38fa26359ef4498a319dfc3985c5a9")   # Rad Mobile and Rad Rally: the same parts
+
+
+def _radm(name, title, sets, ic21, main_sha):
+    """Rad Mobile (MAME radm / radmu): program EPROM ic21 (128 KiB) loaded eight times, the data pair byte-interleaved; sound program
+    eight times, then the sample ROMs ic14, ic20, ic14 twice each; tiles four byte-wide ROMs; factory EEPROM."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic21[0]: (ic21[1], 0x20000), 0x62AD83A0: ("epr-13525.ic37", 0x80000), 0x59EA372A: ("epr-13526.ic38", 0x80000),
+        0xA2E3FBBE: ("epr-13527.ic9", 0x20000), 0xD5563697: ("epr-13523.ic14", 0x80000), 0x33FD2913: ("epr-13699.ic20", 0x80000),
+        0xBEDC9534: ("mpr-13519.ic3", 0x80000), 0x3532E91A: ("mpr-13520.ic7", 0x80000), 0xE9BCA903: ("mpr-13521.ic12", 0x80000),
+        0x25E04648: ("mpr-13522.ic18", 0x80000), **_RAD_SPR,
+    }, "images": {
+        "main": (_rep(("part", ic21[0]), 8) + [("inter", 16, [(0x62AD83A0, "01"), (0x59EA372A, "10")])], 0x200000, main_sha),
+        "tiles": ([("inter", 32, [(0xBEDC9534, "0001"), (0xE9BCA903, "0010"), (0x3532E91A, "0100"), (0x25E04648, "1000")])], 0x200000,
+                  "b1b4683345c5b9a7eeac3892bb76518c5b88840eb4f0ca687478bfc01470e27e"),
+        "sprites": _RAD_SPRITES,
+        "sound": (_rep(("part", 0xA2E3FBBE), 8) + _rep(("part", 0xD5563697), 2) + _rep(("part", 0x33FD2913), 2) + _rep(("part", 0xD5563697), 2),
+                  0x400000, "68b4b3e8d5b6d3afa65938d2c529feb683ad67539ac8f83214a0f2cdd5750d04"),
+    }, "eeprom": (0xB1737C06, "eeprom-radm.ic76", "97a515922bedc93a3f5f1490569a1c41376bcc39a9e37f240db3459fafb2eef6"),
+       "eeprom_missing": _RAD_EEP_NOTE}
+
+
+def _radr(name, title, sets, ic21, main_sha, ic18="epr-14105.ic18"):
+    """Rad Rally (MAME radr / radru / radrj): as Rad Mobile, with its own program, sound and tile ROMs (its sound shares the sample
+    ROMs ic14 / ic20 with Rad Mobile's, same CRC32, other part names); factory EEPROM. ic18 = MAME's name of the fourth tile ROM
+    (epr-14105.ic16 in the clones)."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic21[0]: (ic21[1], 0x20000), 0xE73C63BF: ("epr-14106.ic37", 0x80000), 0x832F797A: ("epr-14107.ic38", 0x80000),
+        0x38A99B4D: ("epr-14108.ic9", 0x20000), 0xD5563697: ("epr-14109.ic14", 0x80000), 0x33FD2913: ("epr-14110.ic20", 0x80000),
+        0x0A4B4B29: ("epr-14237.ic22", 0x80000), 0x5626E80F: ("epr-14102.ic3", 0x40000), 0x08C7E804: ("epr-14103.ic7", 0x40000),
+        0xB0173646: ("epr-14104.ic12", 0x40000), 0x614843B6: (ic18, 0x40000), **_RAD_SPR,
+    }, "images": {
+        "main": (_rep(("part", ic21[0]), 8) + [("inter", 16, [(0xE73C63BF, "01"), (0x832F797A, "10")])], 0x200000, main_sha),
+        "tiles": ([("inter", 32, [(0x5626E80F, "0001"), (0xB0173646, "0010"), (0x08C7E804, "0100"), (0x614843B6, "1000")])], 0x100000,
+                  "1fdfefbfc8c2feb9eeeb1f517a64749c30d43203c740b63c1a2867098fb45b74"),
+        "sprites": _RAD_SPRITES,
+        "sound": (_rep(("part", 0x38A99B4D), 8) + _rep(("part", 0xD5563697), 2) + _rep(("part", 0x33FD2913), 2) + _rep(("part", 0x0A4B4B29), 2),
+                  0x400000, "26f91dbb85a251537c1f8ed5134ee127c45f158746a05f63e6950aee3dff36ce"),
+    }, "eeprom": (0x602032C6, "eeprom-radr.ic76", "e38b6af2ccbc411ac1f1e36336efb90b42d061e937e75b5870ccaee55488f969"),
+       "eeprom_missing": _RAD_EEP_NOTE}
+
+
+_radm("radm", "Rad Mobile (World)", "radm", (0x3F09A211, "epr-13693.ic21"), "71818d5cb97aa428b92df437b77ccd81f1bed57f871ff5dc6db58aba2e5835ec")
+_radm("radmu", "Rad Mobile (US)", "radmu (a split set also needs its parent radm)", (0x21637DEC, "epr-13690.ic21"),
+       "9d6f5fdd36feb5aa2d7fdc83d6260c9196d41e12abfc384df44a2f1a32e35a77")
+_radr("radr", "Rad Rally (World)", "radr", (0x59A5F63D, "epr-14241.ic21"), "969f63ff90ee1ac73e92b6e95d9c5716195da24ff88109d63429107279b16a97")
+_radr("radru", "Rad Rally (US)", "radru (a split set also needs its parent radr)", (0x8473E7AB, "epr-14240.ic21"),
+      "5eebd651cb7c0dbbde49a3f31aa0fb41603d1a2f1bc5eaf2e3994edb3b3121d5", "epr-14105.ic16")
+_radr("radrj", "Rad Rally (Japan)", "radrj (a split set also needs its parent radr)", (0x7ADC6D17, "epr-14111.ic21"),
+      "f201fb03854683e48ebda220262663e803b44200aa12ddecc14732198a227410", "epr-14105.ic16")
+
+
+def _slipstrm(name, title, sets, ic6, main_sha):
+    """Slip Stream (MAME slipstrm / slipstrmh): program EPROM ic6 (512 KiB) loaded twice, the data pair byte-interleaved; sound
+    program eight times and one sample ROM twice, the rest of the 4 MiB image 0xFF (upstream MRA)."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic6[0]: (ic6[1], 0x80000), 0xC3FF6309: ("s32_dat00.ic14", 0x80000), 0x0E605C81: ("s32_dat01.ic7", 0x80000),
+        0x0FEE2278: ("s32_snd00.ic35", 0x20000), 0xAE7BE5F2: ("s32_snd01.ic31", 0x80000),
+        0x3CBB2D0B: ("s32_scr00.ic38", 0x80000), 0x4167BE55: ("s32_scr01.ic34", 0x80000), 0x52C4BB85: ("s32_scr02.ic29", 0x80000),
+        0x4948604A: ("s32_scr03.ic25", 0x80000), 0xCFFE9E0D: ("s32_obj00.ic36", 0x80000), 0x4EBD1383: ("s32_obj01.ic32", 0x80000),
+        0xB3CF4FE2: ("s32_obj02.ic27", 0x80000), 0xC6345391: ("s32_obj03.ic23", 0x80000), 0x2DE4288E: ("s32_obj04.ic37", 0x80000),
+        0x6CFB74FB: ("s32_obj05.ic33", 0x80000), 0x53234BF4: ("s32_obj06.ic28", 0x80000), 0x22C129CF: ("s32_obj07.ic24", 0x80000),
+    }, "images": {
+        "main": (_rep(("part", ic6[0]), 2) + [("inter", 16, [(0xC3FF6309, "01"), (0x0E605C81, "10")])], 0x200000, main_sha),
+        "tiles": ([("inter", 32, [(0x3CBB2D0B, "0001"), (0x52C4BB85, "0010"), (0x4167BE55, "0100"), (0x4948604A, "1000")])], 0x200000,
+                  "7aa0ec33d323d6192efd70b2fb05e9c2a925012b91a87449400f31a8f0fa8bf6"),
+        "sprites": ([("inter", 64, [(0xCFFE9E0D, "00000001"), (0x4EBD1383, "00000010"), (0xB3CF4FE2, "00000100"), (0xC6345391, "00001000"),
+                                    (0x2DE4288E, "00010000"), (0x6CFB74FB, "00100000"), (0x53234BF4, "01000000"), (0x22C129CF, "10000000")])],
+                    0x400000, "173c42e9f7d55be9890ad7c17af2553791763cc5d5556656ecccfb1545c75320"),
+        "sound": (_rep(("part", 0x0FEE2278), 8) + _rep(("part", 0xAE7BE5F2), 2) + [("fill", 0x200000, 0xFF)], 0x400000,
+                  "0844eaf123e6fb79f8642dd2108b3b376cec201309219fbb2011ff1a03379271"),
+    }}
+
+
+_slipstrm("slipstrm", "Slip Stream (Brazil 950515)", "slipstrm", (0x7D066307, "s32b_prg01.ic6"),
+          "55709a94871042567615656f33cb7dcaacd968675e6ea34d560eb3af9429fd5f")
+_slipstrm("slipstrmh", "Slip Stream (Hispanic 950515)", "slipstrmh (a split set also needs its parent slipstrm)",
+          (0xAB778297, "s32h_prg01.ic6"),
+          "9be843db365a99247a101fb93ac831f2785a11e55a864d1c8bf3f167fc297dd9")
+
+
+def v25_descramble(raw):
+    """Arabian Fight's V25 protection program as the core reads it: MAME segas32.cpp's address descramble of the 64 KiB ROM,
+    descrambled[dst] = raw[bitswap(dst, 14,11,15,12,13,4,3,7,5,10,2,8,9,6,1,0)] (upstream s32_rom_loader.sv); the opcodes stay
+    encrypted (the core's V25 translates them on fetch)."""
+    if len(raw) != 0x10000:
+        raise ValueError("the V25 program must be 64 KiB")
+    order = (14, 11, 15, 12, 13, 4, 3, 7, 5, 10, 2, 8, 9, 6, 1, 0)   # source bit for destination bits 15 .. 0
+    out = bytearray(0x10000)
+    for d in range(0x10000):
+        out[d] = raw[sum(((d >> b) & 1) << (15 - k) for k, b in enumerate(order))]
+    return bytes(out)
+
+
+def _arabfgt(name, title, sets, ic8, main_sha):
+    """Arabian Fight (MAME arabfgt / arabfgtu / arabfgtj; upstream MRA Arabian Fight (World).mra): program EPROM ic8 (128 KiB) eight
+    times, the data pair byte-interleaved twice; sound program eight times, then three 1 MiB sample ROMs. The tile image carries the
+    descrambled V25 program (epr-14468-01.u3, the same in all three sets; step "v25") right after the 4 MiB of tiles, where the core
+    fetches it."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic8[0]: (ic8[1], 0x20000), 0xF7DFF316: ("epr-14592.ic18", 0x40000), 0xBBD940FB: ("epr-14591.ic9", 0x40000),
+        0xBD01FAEC: ("epr-14596.ic36", 0x20000), 0x5173D1AF: ("mpr-14595f.ic35", 0x100000), 0x01777645: ("mpr-14594f.ic34", 0x100000),
+        0xAA037047: ("mpr-14593f.ic24", 0x100000), 0xC3C591E4: ("epr-14468-01.u3", 0x10000),
+        0x94F1CF10: ("mpr-14599f.ic14", 0x200000), 0x010656F3: ("mpr-14598f.ic5", 0x200000),
+        0xE860988A: ("mpr-14600f.ic32", 0x200000), 0x64524E4D: ("mpr-14602.ic30", 0x200000), 0x5F8D5167: ("mpr-14604.ic28", 0x200000),
+        0x7047F437: ("mpr-14606.ic26", 0x200000), 0xA2F3BB32: ("mpr-14601f.ic31", 0x200000), 0xF6CE494B: ("mpr-14603.ic29", 0x200000),
+        0xAAF52697: ("mpr-14605.ic27", 0x200000), 0xB70B0735: ("mpr-14607.ic25", 0x200000),
+    }, "images": {
+        "main": (_rep(("part", ic8[0]), 8) + _rep(("inter", 16, [(0xF7DFF316, "01"), (0xBBD940FB, "10")]), 2), 0x200000, main_sha),
+        "tiles": ([("inter", 16, [(0x94F1CF10, "01"), (0x010656F3, "10")]), ("v25", 0xC3C591E4)], 0x410000,
+                  "e6fed512d0196afbb0ab2bbfec6dfcc9842066b4441df3fd0a69c0e7cc30c03b"),
+        "sprites": ([("inter", 64, [(0xE860988A, "00000021"), (0x64524E4D, "00002100"), (0x5F8D5167, "00210000"), (0x7047F437, "21000000")]),
+                     ("inter", 64, [(0xA2F3BB32, "00000021"), (0xF6CE494B, "00002100"), (0xAAF52697, "00210000"), (0xB70B0735, "21000000")])],
+                    0x1000000, "9f26d426fdb84eafdda0c5ace3bc05be6b5cfd7f6e8dad771258b01dd3a80525"),
+        "sound": (_rep(("part", 0xBD01FAEC), 8) + [("part", 0x5173D1AF), ("part", 0x01777645), ("part", 0xAA037047)], 0x400000,
+                  "1f25ec49b934e37fa75a4679037658b6e4ce5d2d643392463a1585478fbca562"),
+    }}
+
+
+_arabfgt("arabfgt", "Arabian Fight (World)", "arabfgt", (0x6A43C7FB, "epr-14609.ic8"),
+         "f889547cd0a614fe78b9b25eb85c3a951da68bd256672a4dbbbf649ccc0e945c")
+_arabfgt("arabfgtu", "Arabian Fight (US)", "arabfgtu (a split set also needs its parent arabfgt)", (0xCD5EFBA9, "epr-14608.ic8"),
+        "67616987e05c97d0c11f0265e05f5948bd61406b014c3c6ac7ada4267c31d564")
+_arabfgt("arabfgtj", "Arabian Fight (Japan)", "arabfgtj (a split set also needs its parent arabfgt)", (0x7A6FE222, "epr-14597.ic8"),
+        "c0ae0e6f662243bdc2fbdb881a92c5b12e3afd967b57a131450e11bdfb1ff248")
+
+
+def _orunners(name, title, sets, ic37, ic40, main_sha):
+    """OutRunners (Multi 32; MAME segas32.cpp ROM_START( orunners ) / orunnersu / orunnersj; no upstream MRA): the V70's 32-bit
+    program, ROM_LOAD32_WORD_x4 ic37 @0 / ic40 @2 (128 KiB each, four times = 1 MiB), then ROM_LOAD32_WORD mpr-15538 / mpr-15539
+    (512 KiB each); tiles ROM_LOAD16_BYTE (4 MiB); sprites ROM_LOAD64_WORD, two 8 MiB halves (16 MiB). Sound image (6 MiB): the Z80
+    region, epr-15550 (512 KiB) zero-filled to 2 MiB, then the MultiPCM sample ROMs (MAME region "sega") mpr-15551 / mpr-15552.
+    ic37 / ic40 = (crc, MAME name) of the set's own program EPROMs."""
+    GAMES[name] = {"title": title, "sets": sets, "untested": main_sha is None, "parts": {
+        ic37[0]: (ic37[1], 0x20000), ic40[0]: (ic40[1], 0x20000),
+        0x93958820: ("mpr-15538.ic36", 0x80000), 0x219760FA: ("mpr-15539.ic39", 0x80000), 0x0205D2ED: ("epr-15550.ic31", 0x80000),
+        0x4894BC73: ("mpr-15551.ic1", 0x200000), 0x1C4B5E73: ("mpr-15552.ic2", 0x200000),
+        0xB6470A66: ("mpr-15548.ic3", 0x200000), 0x81D12520: ("mpr-15549.ic11", 0x200000),
+        0xA10D72B4: ("mpr-15540.ic14", 0x200000), 0x40952374: ("mpr-15542.ic15", 0x200000),
+        0x39E3DF45: ("mpr-15544.ic10", 0x200000), 0xE3FCC12C: ("mpr-15546.ic38", 0x200000),
+        0xA2003C2D: ("mpr-15541.ic22", 0x200000), 0x933E8E7B: ("mpr-15543.ic23", 0x200000),
+        0x53DD0235: ("mpr-15545.ic18", 0x200000), 0xEDCB2A43: ("mpr-15547.ic41", 0x200000),
+    }, "images": {
+        "main": (_rep(("inter", 32, [(ic37[0], "0021"), (ic40[0], "2100")]), 4) + [("inter", 32, [(0x93958820, "0021"), (0x219760FA, "2100")])],
+                 0x200000, main_sha),
+        "tiles": ([("inter", 16, [(0xB6470A66, "01"), (0x81D12520, "10")])], 0x400000,
+                  "40b696aff8dfa1ceeba58a681ea93e82143a231393bd7b25f9583dbecc29ac7b"),
+        "sprites": ([("inter", 64, [(0xA10D72B4, "00000021"), (0x40952374, "00002100"), (0x39E3DF45, "00210000"), (0xE3FCC12C, "21000000")]),
+                     ("inter", 64, [(0xA2003C2D, "00000021"), (0x933E8E7B, "00002100"), (0x53DD0235, "00210000"), (0xEDCB2A43, "21000000")])],
+                    0x1000000, "4b11361bac56f67d6cc78edb9dd68aac6e63f69a222900f5c5ed5593569fded6"),
+        "sound": ([("part", 0x0205D2ED), ("fill", 0x200000 - 0x80000, 0x00), ("part", 0x4894BC73), ("part", 0x1C4B5E73)], 0x600000,
+                  "a13a1b6c2aa78552d12a4a4fbb9bbe46235e7300c12e8ebb5ad858e083c7a8ae"),
+    }}
+
+
+_orunners("orunners", "OutRunners (World)", "orunners", (0x84F5AD92, "epr-15620.ic37"), (0xD98B765A, "epr-15621.ic40"),
+          "fce7adc8b4a581e81edbd03dc6172597b74eff52b8b8e20c56014bf7ddbef9c0")
+_orunners("orunnersu", "OutRunners (US)", "orunnersu (a split set also needs its parent orunners)",
+          (0x25647F76, "epr-15618.ic37"), (0x2A558F95, "epr-15619.ic40"),
+          "91fc411f01ebfdb811b2e5a5c9edbec12b6e5ca5b3be9b80d2967a578e7eb006")
+_orunners("orunnersj", "OutRunners (Japan)", "orunnersj (a split set also needs its parent orunners)",
+          (0xFB550545, "epr-15616.ic37"), (0x6BB741E0, "epr-15617.ic40"),
+          "1c21fe84f5bef999ba27badbe94fe08d65860f53edd55180cf06e28b69d8476e")
+
+
+# The regional versions of the v0.5.0 games are refused, even when complete, until each one is validated (the tool names a
+# complete one and writes nothing for it). Validating one = adding its name to VALIDATED_CLONES (one line) and pinning the
+# SHA-256 of its tested images in its definition above.
+GATED_CLONES = ("jparkj", "jparkja", "jparkjc", "radmu", "radru", "radrj", "slipstrmh", "arabfgtu", "arabfgtj", "orunnersu",
+                "orunnersj")
+VALIDATED_CLONES = set([      # one line per validated regional version, e.g.  "radmu",
+    "orunnersu",              # v0.5.0 S2 2026-12-24: seat isolation, Start, operator menu, score persistence (V050-REGIONAL)
+    "orunnersj",              # v0.5.0 S2 2026-12-25: seat isolation, Start, operator menu, score persistence (V050-REGIONAL)
+    "jparkj",                 # v0.5.0 S2 2026-12-25: seat isolation (D / I / C), mouse, operator menu; no score table (V050-REGIONAL)
+    "slipstrmh",              # v0.5.0 S2 2026-12-25: seat isolation, operator menu (MAME-referenced), score persistence (V050-REGIONAL)
+    "arabfgtu",               # v0.5.0 S2 2026-12-25: seat isolation (F / 2I own, exact counter deltas; 2C / 4C / 4I by parent + identity), operator menu, score (inherited) (V050-REGIONAL)
+    "jparkja",                # v0.5.0 S2 2026-12-25: seat isolation (D / I / C), mouse, operator menu (MAME-referenced); no score table (V050-REGIONAL)
+    "arabfgtj",               # v0.5.0 S2 2026-12-25: seat isolation (factory F own; other settings by parent matrix + program identity), operator menu (MAME-referenced), score persistence (V050-REGIONAL)
+    "jparkjc",                # v0.5.0 S2 2026-12-25: main program = jparkj (identity), own sound program shown running (snd_check), P1 coin / start isolation; no score table (V050-REGIONAL)
+    "radmu",                  # v0.5.0 S2 2026-12-25: factory-EEPROM seat matrix (judge_eep: image loaded in all 11 runs, mpcheck 6/6, 0 missing), operator menu, score persistence (V050-REGIONAL)
+    "radru",                  # v0.5.0 S2 2026-12-25: factory-EEPROM seat matrix (judge_eep: image loaded in all 11 runs, mpcheck 6/6, 0 missing; attract credit 0), operator menu, score persistence (V050-REGIONAL)
+    "radrj",                  # v0.5.0 S2 2026-12-25: factory-EEPROM seat matrix (judge_eep: image loaded in all 11 runs, mpcheck 6/6 + coin 2/2, 0 missing; attract credit 0), operator menu, score persistence (V050-REGIONAL)
+])
+# Games whose parent set is not yet validated in this release (refused like a gated regional version, even when complete; they
+# are coming in a later release). Enabling one = removing its line here (its images already carry their tested SHA-256).
+GATED_GAMES = (            # none in this release (Jurassic Park validated for v0.5.0)
+)
+
+
+def validated(game):
+    """Whether the tool writes `game`'s images (every set except a regional version or a game not yet validated)."""
+    return (game not in GATED_CLONES and game not in GATED_GAMES) or game in VALIDATED_CLONES
+
+
+def own_parts(game):
+    """The parts that name `game` when it is incomplete: those no other set uses (or the set's "own" list, for a set none of whose
+    parts is its alone). A set none of whose own parts was given is skipped quietly."""
+    g = GAMES[game]
+    return list(g.get("own") or [c for c in g["parts"] if not any(c in o["parts"] for n, o in GAMES.items() if n != game)])
+
+
 def build(game, found, variants=True):
     g = GAMES[game]
     missing, wrong = [], []
@@ -573,6 +864,7 @@ def build(game, found, variants=True):
         b = bytearray()
         for st in steps:
             b += (found[st[1]][0] if st[0] == "part" else bytes([st[2]]) * st[1] if st[0] == "fill"
+                  else v25_descramble(found[st[1]][0]) if st[0] == "v25"     # Arabian Fight: the descrambled V25 program
                   else interleave(st[1], [(found[c][0], m) for c, m in st[2]]))
         if len(b) != size or (sha is not None and hashlib.sha256(b).hexdigest() != sha):
             wrong.append(f"  {game}_{kind}.bin: the finished image does not match the tested image (sha256 {hashlib.sha256(b).hexdigest()})")
@@ -598,22 +890,27 @@ def main(argv=None):
     found = scan(a.sources)
     games = [a.game] if a.game else list(GAMES)
     out = Path(a.out).expanduser()
-    done, rc = [], 0
+    done, refused, rc = [], [], 0
+    incomplete, complete = [], []                              # sets reported after the loop; sets complete and validated here
     for game in games:
         g = GAMES[game]
         imgs, missing, wrong = build(game, found, not a.no_variants)
         have = sum(c in found for c in g["parts"])
         if imgs is None:
-            own = [c for c in g["parts"] if not any(c in o["parts"] for n, o in GAMES.items() if n != game)]
-            if not a.game and not any(c in found for c in own):
+            if not a.game and not any(c in found for c in own_parts(game)):
                 continue                                       # none of this set's own parts was given (at most parts it shares): skip it quietly
-            rc = 1
-            print(f"{g['title']}: NOT built ({have} of {len(g['parts'])} parts found; MAME set {g['sets']})")
-            if missing:
-                print(" missing parts:\n" + "\n".join(missing))
-            if wrong:
-                print(" wrong parts:\n" + "\n".join(wrong))
+            incomplete.append((game, have, missing, wrong))
             continue
+        if not validated(game):
+            refused.append(game)
+            if game in GATED_GAMES:
+                print(f"{g['title']}: all {len(g['parts'])} parts found, but this game is not yet validated in this release: "
+                      f"nothing written for it (MAME set {g['sets']}); it is coming in a later release")
+            else:
+                print(f"{g['title']}: all {len(g['parts'])} parts found, but this regional version is not yet validated in this release: "
+                      f"nothing written for it (MAME set {g['sets']})")
+            continue
+        complete.append(game)
         out.mkdir(parents=True, exist_ok=True)
         kinds = list(imgs)                                     # ORDER, then the set's variant images (if any)
         targets = [out / f"{game}_{k}.bin" for k in kinds]
@@ -633,8 +930,9 @@ def main(argv=None):
             crc, name, esha = g["eeprom"]
             t = out / f"{game}_eeprom.bin"
             if crc not in found:
-                print(f"  note: {game}: the set's factory EEPROM ({name}, CRC32 {crc:08x}) was not found, {t.name} not written: a new"
-                      f" installation then starts like a board with an erased EEPROM (calibrate the guns in the operator menu's GUN ADJUSTMENT)")
+                print(f"  note: {game}: the set's factory EEPROM ({name}, CRC32 {crc:08x}) was not found, {t.name} not written: "
+                      + g.get("eeprom_missing", "a new installation then starts like a board with an erased EEPROM (calibrate the guns in"
+                              " the operator menu's GUN ADJUSTMENT)"))
             elif t.exists() and not a.force:
                 print(f"  note: {t.name} already present in {out}: kept (use --force to replace it)")
             else:
@@ -658,7 +956,25 @@ def main(argv=None):
             if k in imgs:
                 print(f"  {game}_{k}.bin: {title}: a reconstruction from the {game} set, not a dump of an official release "
                       "(English text, the original Japanese voices)")
-    if not done and rc == 0:
+    for game, have, missing, wrong in incomplete:
+        g = GAMES[game]
+        given = [c for c in g["parts"] if c in found]
+        cover = [o for o in complete if any(c in GAMES[o]["parts"] for c in given)]
+        if not a.game and not wrong and all(any(c in GAMES[o]["parts"] for o in complete) for c in given):
+            # every part given for this set belongs to a set that is complete here (jparkjc's zip holds jparkj's program EPROM: the
+            # same program): information, not a failure
+            print(f"  note: {g['title']} (MAME set {g['sets']}) not built: the {have} of its {len(g['parts'])} parts found are "
+                  f"those of {', '.join(GAMES[o]['title'] for o in cover)}, built from the same files")
+            continue
+        rc = 1
+        print(f"{g['title']}: NOT built ({have} of {len(g['parts'])} parts found; MAME set {g['sets']})")
+        if missing:
+            print(" missing parts:\n" + "\n".join(missing))
+        if wrong:
+            print(" wrong parts:\n" + "\n".join(wrong))
+    if not done and rc == 0 and refused:
+        rc = 1                                                 # only sets not yet validated: nothing written
+    elif not done and rc == 0:
         print("No game built: none of the given files contains a ROM part of a supported set (" + ", ".join(sorted(GAMES)) + ").")
         rc = 1
     return rc

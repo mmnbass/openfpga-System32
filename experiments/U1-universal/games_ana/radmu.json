@@ -1,0 +1,36 @@
+{
+  "set": "radmu",
+  "parent": "radm",
+  "title": "Rad Mobile (US)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Rad Mobile.mra",
+  "descriptor": "48100081010000000000000000000000",
+  "descriptor_note": "byte 0 = 0x48: has_adc + has_motor_hle (the 837-7753 motor board mailbox in the core); byte 1 = 0x10: analog_profile DRIVING; byte 3 = 0x81: sprite banks (8 MB); byte 4 = 0x01: digital_profile RADM (Light / Wiper on P1_A bits 1 / 2)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring; P1_A and the ADC (wheel, pedals) from ana_io",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( radmu ), parent radm",
+  "differences_from_parent": "program EPROM ic21 epr-13690 (parent epr-13693); the factory EEPROM image is the parent's (eeprom-radm.ic76, same CRC); input ports, machine and init_radm are the parent's",
+  "hiscore_status": "CONFIGURED and accepted (S2 2026-12-25): the parent's table (work RAM 0x20F120, 80 bytes) with its own save tag 0021; score judge VERDICT PASS on b_ana_full (s2/ana/hs/radmu/judge.txt; V050-REGIONAL score section)",
+  "expected_sums": {
+    "sum0": "9c3d2049",
+    "fl0": "4d95ab7b",
+    "sum1": "9f493408",
+    "fl1": "efec9c62",
+    "sum2": "f3317fcd",
+    "fl2": "63c03ffc"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release ana build (b_ana_full) with the shipped factory EEPROM (radm_eeprom.bin, sha256 97a51592): seat isolation (own_s2_radmueep, 11 runs + 6 links; mp_isolation PASS, 6 observations, 0 wrong, 0 missing: radmu_eep_full.mpcheck.txt; judge_eep.sh: factory image loaded in every run, E1-E3), operator menu (MENU_REF PASS: radmu.menu.txt), score persistence (score judge VERDICT PASS: s2/ana/hs/radmu/judge.txt); evidence V050-REGIONAL.md and core build_roms.py pin (6db3e9d0)",
+  "hiscore": {
+    "wram_offset": "f120",
+    "bytes": 80,
+    "first_byte": "99",
+    "marker_byte": "4a",
+    "marker_offset": "4e",
+    "tag": "0021"
+  },
+  "hiscore_note": "score / ranking table CANDIDATE: work RAM 0x20F120, 80 bytes (10 records of 8 bytes with 3-letter default initials); no MAME hiscore.dat entry; headless MAME census (lib/ana README, 'Score-table census'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. Markers: byte 0 = 0x99, byte 0x4E = 0x4A (a default initial). The write by a ranking entry is not yet shown.",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags, as spidman / spidmanu / spidmanj 1 / 2 / 3; 0x21-0x28 reserved for the v0.5.0 regional clones: radmu 21, radru 22, radrj 23, slipstrmh 24, arabfgtu 25, arabfgtj 26, orunnersu 27, orunnersj 28)"
+}

@@ -1,0 +1,33 @@
+{
+  "set": "radr",
+  "title": "Rad Rally (World)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Rad Rally.mra",
+  "descriptor": "08908081000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc; byte 1 = 0x90: analog_profile DRIVING + gear_toggle; byte 2 = 0x80: comm_link_hle (the EPR-14084 link-board responder in the core); byte 3 = 0x81: sprite banks (8 MB)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring; P1_A bit 0 (gear) and the ADC from ana_io",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "expected_sums": {
+    "sum0": "8682ffd0",
+    "fl0": "e1667da4",
+    "sum1": "cd08adf4",
+    "fl1": "62b7177e",
+    "sum2": "f3317fcd",
+    "fl2": "63c03ffc"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "lib/ana 2026-12-18: simulation bring-up; no hiscore / coin-chute fields yet (census pending)",
+  "hiscore": {
+    "wram_offset": "f120",
+    "bytes": 80,
+    "first_byte": "99",
+    "marker_byte": "4a",
+    "marker_offset": "4e",
+    "tag": "000d",
+    "marker_passes": 2
+  },
+  "hiscore_note": "score / ranking table CANDIDATE: work RAM 0x20F120, 80 bytes (10 records of 8 bytes with 3-letter default initials); no MAME hiscore.dat entry; headless MAME census (lib/ana README, 'Score-table census'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. Markers: byte 0 = 0x99, byte 0x4E = 0x4A (a default initial). The write by a ranking entry is not yet shown. INT-B write trace (headless MAME 0.289, 7,200 frames with a coin and a start, 2026-12-20): the game writes the whole default table TWICE, frames 8 and 246, identical values, both markers in each pass; a restore after the first pass would be overwritten by the second, so marker_passes 2 (u1_hiscore_n, profile ana HS-N). Rad Mobile (radm) writes it once (frame 7).",
+  "hiscore_status": "CONFIGURED 2026-12-19 for the HW2 private package from MAME evidence (candidate block); NOT yet shown in simulation nor on hardware"
+}

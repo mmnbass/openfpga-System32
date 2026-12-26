@@ -41,9 +41,16 @@
 //   (Controller 2's type rule and the key bit numbers are u1_controls' facts, unchanged.)
 // Guard (u1_controls' sa_derive.py G): every key reads released while hold (pause) is high, and a key held during a pause stays
 // masked after it until it reads released. Idle: every output FF.
+// v0.5.0 INT-A (lib/v050-int; Codex CX6 #2 / r2 #10, as lib/ana's u1_controls): controller 2's {type, keys} crosses from clk_74a as
+// ONE coherent word (rtl/u1_cdc_word.sv, W = 20), so the type gate and the keys it gates come from the same clk_74a edge (bit by
+// bit, a type change could pair the new keys with the old type, or the reverse, for a clk_sys cycle and read as buttons).
+// Controller 1 (not type-gated, independent levels) keeps its two flops. The crossing lengthens the latency to the guard, so the
+// guard is bounded: every output stays released, and the guard keeps recording, for GUARD = 64 clk_sys after hold falls.
 `default_nettype none
 module fx_controls (
     input  wire        clk,
+    input  wire        clk_74a,   // v050 INT-A: the controller registers' clock (controller 2 crosses as a coherent word)
+    input  wire        rst,       // v050 INT-A: clk domain, the crossing's reset (u1_cdc_word rst_dst; the top: !locked_s)
     input  wire [15:0] key,
     input  wire [31:0] key2,
     input  wire  [1:0] profile,
@@ -56,19 +63,27 @@ module fx_controls (
     output wire  [7:0] p1a, p2a, ppa, ppb, svc12, ppi_pc
 );
     reg  [15:0] key_m = 16'd0, key_s = 16'd0;
-    reg  [19:0] k2_m = 20'd0, k2_s = 20'd0;   // {type, keys}
+    wire [19:0] k2_s;   // {type, keys}; v050 INT-A: one coherent word (u1_cdc_word), RST 0 = no controller
 always @(posedge clk) begin
     key_m <= key; key_s <= key_m;
-    k2_m <= {key2[31:28], key2[15:0]}; k2_s <= k2_m;
 end
+u1_cdc_word #(.W(20)) k2x (.clk_src(clk_74a), .d({key2[31:28], key2[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k2_s), .valid());
     wire [15:0] r1 = key_s;
     wire [15:0] r2 = (k2_s[19:16] == 4'd2 || k2_s[19:16] == 4'd3) ? k2_s[15:0] : 16'd0;
     reg  [15:0] g1 = 16'd0, g2 = 16'd0;   // resume guard
+    // v050 INT-A (Codex CX6 r2 #10): bounded resume guard, lib/ana's derivation: a change just before hold falls commits at most two
+    // u1_cdc_word rounds later (2 x 467.8 ns = 45.2 clk_sys) plus routes and controller 1's two flops: <= 48 clk_sys; GUARD = 64 clk_sys
+    // (1.32 us) leaves 16. A press in the 1.32 us after a resume is treated as held through the pause (masked until released).
+    localparam int GUARD = 64;
+    reg   [6:0] gw = 7'd0;   // clk_sys left in the window after hold fell
+    wire        hw = gw != 7'd0;
+    wire        hg = hold || hw;
+always @(posedge clk) gw <= hold ? 7'(GUARD) : (hw ? gw - 7'd1 : 7'd0);
 always @(posedge clk) begin
-    g1 <= hold ? (g1 | r1) : (g1 & r1);
-    g2 <= hold ? (g2 | r2) : (g2 & r2);
+    g1 <= hg ? (g1 | r1) : (g1 & r1);
+    g2 <= hg ? (g2 | r2) : (g2 & r2);
 end
-    wire [15:0] q1 = r1 & ~g1 & {16{~hold}}, q2 = r2 & ~g2 & {16{~hold}};
+    wire [15:0] q1 = r1 & ~g1 & {16{~hg}}, q2 = r2 & ~g2 & {16{~hg}};
     wire        dke = profile == 2'd2, brv = profile == 2'd3;
     // game buttons 1..6 (index 1 = button 1) = A B X Y L R
     wire  [6:1] b1 = {q1[9] & ~op_en, q1[8] & ~op_en, q1[7], q1[6], q1[5], q1[4]};   // FX3: L / R game buttons only while Operator buttons is OFF

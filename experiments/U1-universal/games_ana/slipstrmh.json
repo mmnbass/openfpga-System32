@@ -1,0 +1,46 @@
+{
+  "set": "slipstrmh",
+  "parent": "slipstrm",
+  "title": "Slip Stream (Hispanic 950515)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Slip Stream.mra",
+  "descriptor": "08900080040000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc; byte 1 = 0x90: analog_profile DRIVING + gear_toggle; byte 3 = 0x80: sprite banks (4 MB); byte 4 = 0x04: digital_steering",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring; P1_A bit 0 (gear) and the ADC from ana_io",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( slipstrmh ), parent slipstrm",
+  "differences_from_parent": "program EPROM ic6 s32h_prg01 (parent s32b_prg01); every other part, input ports, machine, layout and init_slipstrm are the parent's. MAME hiscore.dat lists slipstrmh under the parent's entry [D]: its score block is to be taken from the parent's (lib/ana INT-B) only after it is shown on this set",
+  "hiscore_status": "CONFIGURED and accepted (S2 2026-12-25): the parent's two blocks with its own save tag 0024; score judge VERDICT PASS on b_ana_full (s2/ana/hs/slipstrmh/judge.txt; V050-REGIONAL score section)",
+  "expected_sums": {
+    "sum0": "c3720417",
+    "fl0": "ddc7db3c",
+    "sum1": "408dfde3",
+    "fl1": "af617ff0",
+    "sum2": "4fb86a91",
+    "fl2": "da00718d"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release ana build (b_ana_full): seat isolation (D mp_isolation PASS, 6 observations, 0 wrong, 0 missing, no partial: slipstrmh.mpcheck_full.txt), operator menu (MENU_REF PASS against MAME's native rendering of slipstrmh's own menu; matched control fails), score persistence (score judge VERDICT PASS: C / R / N_off / N_wrong); erased EEPROM is the shipping configuration (no factory image ships for Slip Stream); evidence V050-REGIONAL.md and core build_roms.py pin (5d6196d)",
+  "hiscore": {
+    "blocks": [
+      {
+        "wram_offset": "37ce",
+        "bytes": 94
+      },
+      {
+        "wram_offset": "95e0",
+        "bytes": 1252
+      }
+    ],
+    "first_byte": "01",
+    "first_byte_offset": 1,
+    "marker_byte": "4d",
+    "marker_offset": "5c",
+    "marker_passes": 1,
+    "tag": "0024"
+  },
+  "hiscore_note": "score tables: MAME hiscore.dat (slipstrm / slipstrmh) has two blocks, 0x2037CF + 0x5C (records) and 0x2095E1 + 0x4E3 (ranking tables), 1,343 bytes; the engine works on whole words, so the blocks are 0x2037CE + 94 bytes and 0x2095E0 + 1,252 bytes (673 words; the extra bytes 0x2037CE, 0x20382B and 0x2095E0 are never written: 0 at every dump of the headless MAME census, ana README 'Score-table census'). INT-B write trace (headless MAME 0.289, 7,200 frames with a coin and a start): the table is cleared at frames 1-2, 38-40 and 42-43 and written ONCE with its defaults at frame 45, block 1 first, block 0 last; the last bytes written are block 0's: 0x2037CF = 0x01 (marker 0, block byte 1) and 0x20382A = 0x4D (marker 1, byte 0x5C of the concatenation); nothing writes the table afterwards. Needs u1_hiscore_n (two blocks, 2,048-word buffer): profile ana (HS-N).",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags, as spidman / spidmanu / spidmanj 1 / 2 / 3; 0x21-0x28 reserved for the v0.5.0 regional clones: radmu 21, radru 22, radrj 23, slipstrmh 24, arabfgtu 25, arabfgtj 26, orunnersu 27, orunnersj 28)"
+}

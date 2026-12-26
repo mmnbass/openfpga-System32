@@ -85,7 +85,7 @@ Checks (ids are used by the negative controls):
   C15 references/s32 is at its UPSTREAM.lock pin and clean (tools/check_upstream.py, run as a subprocess).
   C16 the seed (--seed N, and run.json's) is in the set tools/ci_request.py allows for the job: SEEDS["d2"] (fit), SEEDS["d2sp"] (--config sp),
       SEEDS["spid"] (--config spid), SEEDS["univ"] (--config univ), SEEDS["d2au"] (--config au), SEEDS["d2au3"] (--config au3),
-      SEEDS["rel"] (--config rel).
+      SEEDS["rel"] (--config rel); with --seed-job JOB (the xfit job: --seed-job xfit), SEEDS[JOB] instead (release/s32-v0.5: as lib/m32).
   C17 the univ-only SDC fragment (A12, U1b; Michael 2026-11-14: "a univ-only fitter hold-optimization margin, not an RTL change").
       --config univ / rel: the code of the repository's fragment AND of the part of the project's core SDC after the shared bytes (rel: after the au3 SDC) (Tcl comment
       and blank lines aside) is exactly UNIV_FRAGMENT_CODE: one fitter-only (quartus_fit) set_clock_uncertainty -hold -add
@@ -147,12 +147,152 @@ REL_PROFILE = "univ"
 REL_TOPS = {"univ": "d2_core_top_rel.sv", "a3": "d2_core_top_a3.sv", "std": "d2_core_top_std.sv"}
 REL_CFG_INST = {"univ": r"\bu1_board_cfg\s+cfg\s*\(", "a3": r"\bu1_board_cfg\s+#\(\.SCOPE_ONLY\(32'h83000C08\)\)\s+cfg\s*\(",
                 "std": r"\bu1_board_cfg\s+#\(\.SCOPE_GUN\(1'b0\),\s*\.SCOPE_SEXT\(1'b0\)\)\s+cfg\s*\(",
-                "fx": r"\bu1_board_cfg_fx\s+cfg\s*\("}   # lib/xfit: fx = the generated u1_board_cfg_fx (defined at the end of the fx top)
+                "fx": r"\bu1_board_cfg_fx\s+cfg\s*\(",
+                "ana": r"\bu1_board_cfg_ana\s+cfg\s*\(",
+                "std2": r"\bu1_board_cfg_std2\s+#\(\.SCOPE_ONLY\(32'h83000026\),\s*\.SCOPE_GUN\(1'b0\),\s*\.SCOPE_SEXT\(1'b0\)\)\s+cfg\s*\("}   # lib/ana: std2 = the generated u1_board_cfg_std2 (end of the std2 top)   # lib/ana: the generated u1_board_cfg_ana (defined at the end of the ana top)   # lib/xfit: fx = the generated u1_board_cfg_fx (defined at the end of the fx top)
 # lib/xfit (profile fx, measurement-only fit job xfit): the fx top. Kept OUT of REL_TOPS on purpose: REL_TOPS is iterated for the "never
 # another profile's top" list of univ / a3 / std, whose project-check output must stay byte-identical (experiments/FX-profile/XFIT.md).
-REL_TOPS_ALL = dict(REL_TOPS, fx="d2_core_top_fx.sv")
+REL_TOPS_ALL = dict(REL_TOPS, fx="d2_core_top_fx.sv", ana="d2_core_top_ana.sv", std2="d2_core_top_std2.sv")   # lib/ana: + ana (kept out of REL_TOPS as fx)
 FX_CORE = "U1-universal/rtl/derived/s32_core_d2_fx.sv"
+U1_CDC = "U1-universal/rtl/u1_cdc_word.sv"                # v050 INT-A (= lib/ana / lib/m32): the shared coherent multi-bit crossing (Codex CX6)
+SRAM_DR = "U1-universal/rtl/derived/u1_sram_mode_dr.sv"   # v050 INT-A (= lib/ana / lib/m32): the drained SRAM mode switch (CX1 r2 #2; sram_mode_dr.py)
+CDC_PROFS = ("std", "a3", "fx", "ana")   # v050 INT-A: the released profiles that compile u1_cdc_word (univ unchanged); release/s32-v0.5: + ana (lib/ana HW2)
+SRAM_DR_PROFS = ("a3", "fx", "ana", "m32")   # v050 INT-A: a3 / fx (decoder accepts the external sprite RAM; std: SCOPE_SEXT 0; univ unchanged); lib/ana + lib/m32: ana / m32
+_SRC_EDIT = {}   # selftest only (lib/ana Codex CX5 r1 #2): an edit of a generated RTL file's text for ONE tampered run; empty in every real check
+def src_text(rel):
+    t = (ROOT / "experiments" / rel).read_text()
+    f = _SRC_EDIT.get(rel)
+    return f(t) if f else t
+ANA_CORE = "U1-universal/rtl/derived/s32_core_d2_ana.sv"   # lib/ana: the fx core variant + the port-G output (prof_derive.py CORE_ANA)
+FXB = ("fx", "ana")   # lib/ana: the profiles on the fx CPU base (fx wrapper / core / sequencer / decoder, split store, U13S SDRAM, A13)
+STD2_CORE = "U1-universal/rtl/derived/s32_core_d2_std2.sv"   # lib/ana: the universal core + the real V25's program fetch (prof_derive.py CORE_STD2)
+PCORE = {"fx": FX_CORE, "ana": ANA_CORE, "std2": STD2_CORE}   # lib/ana: the core variant each fx-base profile compiles
 FX_V60 = "U1-universal/rtl/derived/s32_v60_fx.sv"          # lib/xfit (U11): the generated CPU wrapper the fx core instantiates as v60
+ANA_BUS = "U1-universal/rtl/derived/s32_v60_bus_fm_ana.sv"   # lib/ana HW2 lever 1: the posted-write adapter (prof_derive.py BUS_PW = lib/m32's)
+M32_PWIN = "M32-profile/rtl/m32_post_win.sv"              # lever 1 (lib/m32 Codex CX1 r1 #1): no posted write into the VRAM register window
+M32_RDRN = "M32-profile/rtl/m32_rst_drain.sv"             # lever 1 (lib/m32 Codex CX1 r1 #2): the CPU reset waits for a posted write
+def _vnum(s):
+    """A Verilog integer literal (32'h83000026, 1'b0, 32'd0, 'h1, 0, 1_000) as an int, else None (Codex CX7 r1 #1: anything else, an
+    expression, a parameter name, x / z digits, a signed or real literal, is refused by the caller, never read as a default)."""
+    s = s.strip()
+    m = re.fullmatch(r"(\d[\d_]*)?\s*'\s*([hHdDbBoO])\s*([0-9a-fA-F_]+)", s)
+    if m:
+        try:
+            v = int(m.group(3).replace("_", ""), {"h": 16, "d": 10, "b": 2, "o": 8}[m.group(2).lower()])
+        except ValueError:
+            return None
+        return v & ((1 << int(m.group(1).replace("_", ""))) - 1) if m.group(1) else v
+    return int(s.replace("_", "")) if re.fullmatch(r"\d[\d_]*", s) else None
+def _strip_c(t):
+    return re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", t, flags=re.S))
+def _split_top(s):
+    """Split on the commas at parenthesis depth 0."""
+    out, d, cur = [], 0, ""
+    for ch in s:
+        if ch == "(": d += 1
+        elif ch == ")": d -= 1
+        if ch == "," and d == 0: out.append(cur); cur = ""
+        else: cur += ch
+    return out + [cur]
+SCOPE_PRM = ("SCOPE_ONLY", "SCOPE_GUN", "SCOPE_SEXT")
+def top_cfg_scope(at, mod, why=None):
+    """The compiled configuration scope of a derived top: decoder module `mod` (defined in the top) parameter defaults SCOPE_ONLY /
+    SCOPE_GUN / SCOPE_SEXT, overridden by the top's ONE instance `mod #(...) cfg (`. Returns {only, gun, sext}, or None (the reason is
+    appended to `why`) unless every parameter and override is accounted for (Codex CX7 r1 #1, fail-closed): comments removed first; any
+    whitespace around names, parentheses and literals; each default and override a plain integer literal (sized or unsized), truncated
+    to the parameter's declared width as elaboration does; refused: a defparam anywhere, a second instance, a positional or unknown or
+    repeated override, an override value that is not a literal, a header parameter that is not one of the three."""
+    why = [] if why is None else why
+    t = _strip_c(at)
+    if re.search(r"\bdefparam\b", t):
+        why.append("defparam in the top"); return None
+    hdr = re.search(r"\bmodule\s+" + mod + r"\s*#\s*\((.*?)\)\s*\(", t, re.S)
+    insts = re.findall(r"(?m)^\s*" + mod + r"\s*(#\s*\((.*?)\))?\s*(\w+)\s*\(", t, re.S)
+    if not hdr or len(insts) != 1 or insts[0][2] != "cfg":
+        why.append(f"decoder header {'found' if hdr else 'not found'}, {len(insts)} instance(s) {[i[2] for i in insts]}"); return None
+    prm, wid = {}, {}
+    for it in _split_top(hdr.group(1)):
+        m = re.fullmatch(r"\s*parameter\s*(\[\s*(\d+)\s*:\s*(\d+)\s*\])?\s*(\w+)\s*=\s*(.*?)\s*", it, re.S)
+        if not m or m.group(4) not in SCOPE_PRM or m.group(4) in prm or _vnum(m.group(5)) is None:
+            why.append(f"header parameter not accounted for: {it.strip()!r}"); return None
+        w = abs(int(m.group(2)) - int(m.group(3))) + 1 if m.group(1) else 32
+        wid[m.group(4)] = w; prm[m.group(4)] = _vnum(m.group(5)) & ((1 << w) - 1)
+    ovr = insts[0][1]
+    if ovr is not None and insts[0][0]:
+        seen = set()
+        for it in _split_top(ovr):
+            m = re.fullmatch(r"\s*\.\s*(\w+)\s*\(\s*(.*?)\s*\)\s*", it, re.S)
+            v = _vnum(m.group(2)) if m else None
+            if not m or m.group(1) not in prm or m.group(1) in seen or v is None:
+                why.append(f"instance override not accounted for: {it.strip()!r}"); return None
+            seen.add(m.group(1)); prm[m.group(1)] = v & ((1 << wid[m.group(1)]) - 1)
+    if set(prm) != set(SCOPE_PRM):
+        why.append(f"decoder parameters {sorted(prm)}"); return None
+    return dict(only=prm["SCOPE_ONLY"], gun=prm["SCOPE_GUN"], sext=prm["SCOPE_SEXT"])
+def shipped_cfgs_ok(at, mod, prof, games):
+    """Codex CX1 r2 #2 (lib/m32 T12 refused its own OutRunners configuration): EVERY shipped configuration of the profile
+    (experiments/U1-universal/<games>/*.json, made into the slot by u1_cfg.py make()) is accepted (reason 0) by the reference decoder
+    u1_cfg.decode run with the DERIVED TOP's compiled scope (top_cfg_scope: the decoder's parameter defaults and the top's instance
+    parameters; the profile's model flags from u1_cfg.SCOPES[prof]). Returns (ok, detail)."""
+    import importlib.util, json
+    why = []
+    sc = top_cfg_scope(at, mod, why)
+    if sc is None:
+        return False, "decoder scope not accounted for: " + "; ".join(why)
+    spec = importlib.util.spec_from_file_location("u1_cfg_chk", ROOT / "experiments/U1-universal/u1_cfg.py")
+    u = importlib.util.module_from_spec(spec); spec.loader.exec_module(u)
+    u.SCOPES["_top"] = dict(u.SCOPES[prof], **sc)
+    if prof == "ana":   # the model's descriptor list must be the top's scope_u terms (descriptor, word 6), so the model is the RTL's scope
+        mt = re.search(r"\bmodule\s+" + mod + r"\b.*?\bendmodule\b", at, re.S)
+        terms = {int(a, 16): int(b, 16) for a, b in re.findall(r"dsc\s*==\s*32'h([0-9A-Fa-f]+)\s*&&\s*w\[6\]\s*==\s*16'h([0-9A-Fa-f]+)", mt.group(0) if mt else "")}
+        if terms != {k: v[0] for k, v in u.ANA_DESC.items()}:
+            return False, f"the top's scope_u terms {terms} differ from u1_cfg.ANA_DESC"
+    files = sorted((ROOT / "experiments/U1-universal" / games).glob("*.json"))
+    bad = [f"{f.stem}: reason {r}" for f in files for r in [u.decode(u.make(json.loads(f.read_text())), "_top")[0]] if r != 0]
+    return bool(files) and not bad, f"{len(files)} configs, scope {sc}; refused: {bad or 'none'}"
+def sram_dr_ok(at):
+    """Codex CX1 r2 #2: the top's SRAM mode switch is u1_sram_mode_dr (once) with w_pend = the work client's w_busy (xw_busy, driven
+    by u1_sram_work_if sram_work), no unfixed u1_sram_mode instance, and rtl/derived/u1_sram_mode_dr.sv is sram_mode_dr.py's output."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sram_mode_dr_chk", ROOT / "experiments/U1-universal/sram_mode_dr.py")
+    g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+    mi = re.findall(r"\bu1_sram_mode_dr\s+sram_mode\s*\((.*?)\);", at, re.S)
+    return (len(mi) == 1 and re.search(r"\.w_pend\(\s*xw_busy\s*\)", mi[0]) is not None
+            and re.search(r"\bu1_sram_mode\s+\w+\s*\(", at) is None
+            and re.search(r"\bu1_sram_work_if\s+sram_work\s*\([^;]*?\.w_busy\(xw_busy\)", at, re.S) is not None
+            and len(re.findall(r"\bxw_busy\b", at)) == 4   # declared; sram_work's w_busy; w_pend; the core's wram_ext_wbusy
+            and src_text(SRAM_DR) == g.gen())
+def drain_rst_ok(at):
+    """lib/ana lever 1 (lib/m32's m32_rst_ok, Codex CX1 r1 #2): rst_r is set from rd_go only; rd_want carries every reset cause of the rel
+    top (rp_vf_done, u1_ok, the work-RAM clear, u1_mhold among them), m32_rst_drain rdrain takes it (want = rd_want, busy = the adapter's
+    pw_busy), and the core gets pw_hold / pw_busy."""
+    # Codex CX5 r1 #2: the whole expression, every cause by name (the former [^;]* let the wave-RAM clear term be replaced by 1'b0)
+    return (re.search(r"\bwire\s+rd_want\s*=\s*!vd_s\[1\]\s*\|\|\s*!reset_n_s\s*\|\|\s*!locked_s\s*\|\|\s*!\(\s*wv_clear_done\s*\|\|\s*wclr_to\s*\)\s*\|\|"
+                      r"\s*!rp_vf_done\s*\|\|\s*!u1_ok\s*\|\|\s*!wram_clr_done\s*\|\|\s*u1_mhold\s*;", at) is not None
+            and len(re.findall(r"\brd_want\b", at)) == 3   # declared once; read by rdrain and the rst_r branch only (no second driver)
+            and re.search(r"\bm32_rst_drain\s+rdrain\s*\(\s*\.clk\(clk_sys\),\s*\.want\(rd_want\),\s*\.now\(!locked_s \|\| rst_r\),\s*\.busy\(pw_busy\),\s*\.go\(rd_go\),\s*\.hold\(rd_hold\)\s*\)", at) is not None
+            and "if (rd_go) begin rst_r <= 1'b1;" in at and len(re.findall(r"\brst_r\s*<=\s*1'b1", at)) == 1
+            and ".pw_hold(rd_hold), .pw_busy(pw_busy)," in at
+            # Codex CX5 r2: the core's reset input is the drained rst_r alone (an `|| !reset_n_s` there would cut across the drain)
+            and len(re.findall(r"\bs32_core\s+core\s*\(", at)) == 1
+            and re.search(r"\bs32_core\s+core\s*\([^;]*?\.rst\(rst_r\),\s*\.video_rst\(vrst_r\),", at, re.S) is not None)
+def _rst_port_only(dt):
+    """s32_core's rst is its input port, neither redeclared nor assigned inside the module (Codex CX5 r2)."""
+    m = re.search(r"\bmodule\s+s32_core\b.*?\bendmodule\b", dt, re.S)
+    return (m is not None and re.search(r"(?m)^\s*input\s+rst\s*,", m.group(0)) is not None
+            and not re.search(r"\bassign\s+rst\b|(?m:(?:^|;)\s*(?:wire|reg|logic)\b[^;\n]*\brst\s*(?:=|;|,))", m.group(0)))
+def pw_core_ok(dt):
+    """lib/ana lever 1 (Codex CX5 r1 #2): in the ana core, m32_post_win decodes the CPU's own address and its output is the posted-write
+    adapter's post_en, driven by nothing else; the adapter's pw_hold / pw_busy are the core's ports (the top's m32_rst_drain)."""
+    vb = (re.search(r"\bs32_v60_bus_fm\s*#\(\.FAST_EN\(`U10_FAST_EN\)\)\s*vbus\s*\(.*?\);", dt, re.S) or [""])[0]
+    return (re.search(r"\bwire\s*\[23:0\]\s*u10_ca\s*=\s*c_addr\[23:0\]\s*;", dt) is not None
+            and len(re.findall(r"\bm32_post_win\s+post_win\s*\(\s*\.a\(u10_ca\),\s*\.ok\(u10_post_ok\)\s*\)\s*;", dt)) == 1
+            and len(re.findall(r"\bm32_post_win\b", dt)) == 1
+            and ".post_en(u10_post_ok), .pw_hold(pw_hold), .pw_busy(pw_busy)," in vb and ".c_addr(c_addr)," in vb
+            and ".clk(clk_sys), .ce(ce_cpu), .rst(rst), .fast(u10_fast_ok)," in vb   # Codex CX5 r2: the adapter's reset is the core's rst port
+            and _rst_port_only(dt)
+            and len(re.findall(r"\bu10_post_ok\b", dt)) == 3   # the wire, post_win's .ok, vbus's .post_en
+            and len(re.findall(r"\.post_en\(", dt)) == 1)
 FX_CORE_V2 = "U1-universal/rtl/derived/v2_core_fx.sv"      # lib/xfit (U12): the generated V2 core the wrapper instantiates as core
 FX_SDRAM = "U1-universal/rtl/derived/sp_sdram_fx.sv"      # lib/xfit (U13S): sp_sdram + the render guard; sp_sdram.sv stays compiled (unused) in fx
 FX_USEQ = "U1-universal/rtl/derived/v2_useq_fx.sv"         # lib/xfit (U12): its sequencer (useq), the split control store
@@ -292,6 +432,20 @@ def expand(qfile, base, out):
         out.append((name, Path(p), qfile, val))
         if name == "QIP_FILE":
             expand(Path(p), base, out)
+
+
+def sram_dr_ok(at):
+    """v050 INT-A (lib/ana's, Codex CX1 r2 #2): the top's SRAM mode switch is u1_sram_mode_dr (once) with w_pend = the work client's w_busy
+    (xw_busy, driven by u1_sram_work_if sram_work), no unfixed u1_sram_mode instance, and rtl/derived/u1_sram_mode_dr.sv is sram_mode_dr.py's output."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sram_mode_dr_chk", ROOT / "experiments/U1-universal/sram_mode_dr.py")
+    g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+    mi = re.findall(r"\bu1_sram_mode_dr\s+sram_mode\s*\((.*?)\);", at, re.S)
+    return (len(mi) == 1 and re.search(r"\.w_pend\(\s*xw_busy\s*\)", mi[0]) is not None
+            and re.search(r"\bu1_sram_mode\s+\w+\s*\(", at) is None
+            and re.search(r"\bu1_sram_work_if\s+sram_work\s*\([^;]*?\.w_busy\(xw_busy\)", at, re.S) is not None
+            and len(re.findall(r"\bxw_busy\b", at)) == 4   # declared; sram_work's w_busy; w_pend; the core's wram_ext_wbusy
+            and src_text(SRAM_DR) == g.gen())
 
 
 def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
@@ -500,7 +654,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     sh = lambda f: hashlib.sha256((proj / f).read_bytes()).hexdigest() if (proj / f).is_file() else None
     got = {"m1_cstore.hex": sh("v2_cstore.hex"), "m1_dispatch.hex": sh("v2_dispatch.hex"), "m1_mode.hex": sh("v2_mode.hex"),
            "microcode.bin": sh("microcode.bin")}
-    fx8 = config == "rel" and REL_PROFILE == "fx"      # lib/xfit U12: fx's store is two files (v2_cstore.hex + v2_cstore_hi.hex)
+    fx8 = config == "rel" and REL_PROFILE in FXB       # lib/xfit U12 (lib/ana: + ana): fx's store is two files (v2_cstore.hex + v2_cstore_hi.hex)
     hi8 = (proj / prep.CS_HI_FILE).exists()
     if exp is not None:
         k8 = [k for k in got if not (fx8 and k == "m1_cstore.hex")]
@@ -525,6 +679,15 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     # ---- C9 configuration
     listed = [str(p) for n, p in files if n in ALLOWED_QIP_NAMES and p.exists()]
     has = lambda tail: sum(1 for x in listed if x.endswith(tail))
+    # lib/ana std2 (fit 50478367725: Quartus error 10228, s32_v25_internal_dmem declared in s32_v25_cpu.sv AND s32_v25_cpu_std2.sv; the
+    # simulator only warns): no Verilog / SystemVerilog module may be defined in two compiled files (one file's `ifdef alternatives count once)
+    mdef = {}
+    for x in listed:
+        if x.endswith((".v", ".sv")):
+            for mn in set(re.findall(r"(?m)^\s*(?:macro)?module\s+(\w+)", strip_c(Path(x).read_text(errors="replace")))):
+                mdef.setdefault(mn, []).append(Path(x).name)
+    dup = {k: v for k, v in mdef.items() if len(v) > 1}
+    check("C9", not dup, f"C9 every compiled module defined in one file only ({len(mdef)} modules)" + "".join(f"; {k} in {', '.join(v)}" for k, v in sorted(dup.items())))
     if config == "au":
         want1 = ("D2-pocket-top/rtl/derived/s32_core_d2_sp.sv", "D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv",
                  "SP-sprite-path/rtl/derived/sp_sdram.sv", "SP-sprite-path/rtl/sp_fb_sdram.sv", "SP-sprite-path/rtl/sp_spriteram_win.sv",
@@ -561,7 +724,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
         check("C9", all(au_struct.values()), "C9 au top structure: " + ", ".join(au_struct) + "".join(f"; MISSING {k}" for k, v in au_struct.items() if not v))
     elif config in ("au3", "rel"):   # au3 r4: the sprite engine is s32_sprite_d2_au3.sv (r3 + r4), never s32_sprite_d2.sv
         rel = config == "rel"   # rel: the univ core / rel top replace the sp core / au3 top; + the universal files
-        CORE_F = (FX_CORE if REL_PROFILE == "fx" else "U1-universal/rtl/derived/s32_core_d2_univ.sv") if rel else "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"
+        CORE_F = (PCORE.get(REL_PROFILE, "U1-universal/rtl/derived/s32_core_d2_univ.sv")) if rel else "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"
         TOP_F = "U1-universal/rtl/derived/" + REL_TOPS_ALL[REL_PROFILE] if rel else "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"
         SPR_F = "U1-universal/rtl/derived/s32_sprite_u1.sv" if rel else "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv"   # A3-SR: + the external fetch gate
         want1 = (CORE_F, "D2-pocket-top/rtl/derived/s32_soundsys_d2_au.sv", SPR_F,
@@ -578,7 +741,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                  "t80s_ghdl.v", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv")
         if rel:
             want1 = want1 + ("U1-universal/rtl/u1_board_cfg.sv", "U1-universal/rtl/u1_wram_pr.sv", "U1-universal/rtl/u1_hiscore.sv", "U1-universal/rtl/u1_video.sv", "U1-universal/rtl/u1_save_rd.sv", "SM1-spidman/rtl/sm_eep_bridge_rd.sv", "references/s32/rtl/io/s32_io.sv",   # SN: + u1_wram_pr
-                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G
+                             "U1-universal/rtl/u1_sram_arb.sv", "U1-universal/rtl/u1_spr_eng_if.sv", "U1-universal/rtl/u1_gun.sv", "U1-universal/rtl/u1_analog.sv", "references/s32/rtl/io/s32_lightgun.sv")   # A3-SR / A3G; SNA: u1_analog
             want0 = want0 + ("D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv",
                              "U1-universal/rtl/derived/d2_core_top_univ.sv", "SM1-spidman/rtl/derived/d2_core_top_spid.sv",
                              "WC-sim/rtl/sim_variants/s32_io_eep_mame.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2_au3.sv")   # A3-SR: never the ungated engine
@@ -590,17 +753,37 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                                  "U1-universal/rtl/derived/v2_decode_fx.sv", FX_SDRAM)    # U13: the fx decoder; U13S: the guarded SDRAM controller
                 want0 = want0 + ("U1-universal/rtl/derived/s32_core_d2_univ.sv",
                                  "U10-throughput/tb/u13s_slack_obs.sv", "U10-throughput/tb/u10_obs.sv")   # U13S: the simulation-only observers
+            if REL_PROFILE in CDC_PROFS:   # v050 INT-A
+                want1 = want1 + (U1_CDC,)
+            want1 = want1 + ((SRAM_DR,) if REL_PROFILE in SRAM_DR_PROFS else ())   # v050 INT-A (CX1 r2 #2)
+            want0 = want0 + (() if REL_PROFILE in SRAM_DR_PROFS else (SRAM_DR,)) + (() if REL_PROFILE in CDC_PROFS else (U1_CDC,))   # univ / std unchanged
+            if REL_PROFILE == "ana":   # lib/ana: the fx CPU base files, rtl/ana_io.sv, the ana core variant; never fx's controls / core
+                want1 = want1 + ("U1-universal/rtl/u1_hiscore_n.sv",   # release/s32-v0.5: the N-block score engine (ana / m32)
+                                 "U1-universal/rtl/fx_pr_hold.sv", "U1-universal/rtl/ana_io.sv", "U1-universal/rtl/fx_opreq.sv",   # + the operator menu entries
+                                 "references/s32/rtl/io/s32_driving_controls.sv", "references/s32/rtl/io/s32_jpark_gun_gain.sv",
+                                 ANA_BUS, M32_PWIN, M32_RDRN, U1_CDC, FX_V60, FX_CORE_V2, FX_USEQ,   # HW2 lever 1: the posted-write adapter + its window / drain
+                                 SRAM_DR,   # Codex CX1 r2 #2: the drained SRAM mode switch
+                                 "U1-universal/rtl/derived/v2_decode_fx.sv", FX_SDRAM)
+                want0 = want0 + ("U1-universal/rtl/derived/s32_core_d2_univ.sv", FX_CORE, "U1-universal/rtl/fx_controls.sv",
+                                 "U1-universal/rtl/derived/s32_v60_bus_fm.sv",   # lever 1: never fx's adapter (same module name)
+                                 "U1-universal/rtl/derived/d2_core_top_fx.sv",
+                                 "U10-throughput/tb/u13s_slack_obs.sv", "U10-throughput/tb/u10_obs.sv")
+            if REL_PROFILE == "std2":   # lib/ana: the std-family successor: the universal CPU, the real V25 (port-5 owner), the v0.4.0 operator menu entries
+                want1 = want1 + ("U1-universal/rtl/std2_p5_owner.sv", "U1-universal/rtl/fx_opreq.sv", "U1-universal/rtl/derived/s32_v25_cpu_std2.sv")
+                want0 = want0 + ("U1-universal/rtl/derived/s32_core_d2_univ.sv", FX_CORE, ANA_CORE, "U1-universal/rtl/fx_controls.sv",
+                                 "U1-universal/rtl/derived/d2_core_top_fx.sv", "U1-universal/rtl/derived/d2_core_top_ana.sv",
+                                 "ANA-profile/std2/std2_v25_obs.sv")   # the V25 observer is simulation-only (u1_v25_text.sv: compiled for every rel profile, never instantiated in std2: checked below)
         check("C9", all(has(w) == 1 for w in want1) and all(has(w) == 0 for w in want0),
               f"C9 {config} compiled once each: " + ", ".join(Path(w).name for w in want1) + "; not compiled: " + ", ".join(Path(w).name for w in want0)
               + "".join(f"; {Path(w).name} x{has(w)}" for w in want1 if has(w) != 1) + "".join(f"; {Path(w).name} x{has(w)} (must be 0)" for w in want0 if has(w)))
         check("C9", has("derived/s32_core_d2.sv") == 0 and has("references/s32/rtl/s32_core.sv") == 0 and has("rtl/audio/s32_soundsys.sv") == 0
               and has("cpu/v60/s32_v60.sv") == 0 and has("d2_v60_hw.sv") == 1,
               "C9 not compiled: the s2 core, upstream s32_core / s32_soundsys / s32_v60 (V2 wrapper d2_v60_hw.sv is)")
-        dt = strip_c((ROOT / "experiments" / CORE_F).read_text())
+        dt = strip_c(src_text(CORE_F))
         n_sp = len(re.findall(r"\bsp_spriteram_win\b[^;]*?\)\s*sprite_ram\s*\(", dt, re.S))
         check("C9", n_sp == 1 and not re.search(r"\bwork_ram\b", dt) and "s32_big_dpram" not in dt,
               f"C9 {config} core ({Path(CORE_F).name}): sprite_ram = sp_spriteram_win ({n_sp}x), no work_ram, no s32_big_dpram instance")
-        at = strip_c((ROOT / "experiments" / TOP_F).read_text())
+        at = strip_c(src_text(TOP_F))   # v050 INT-A: src_text (selftest source edits)
         nib = "7" if rel else "4"   # rel: the sound ROM on slot id 7 / bridge nibble 7 (rel_derive.py C)
         spt = strip_c((D2 / "rtl/derived/d2_core_top_sp.sv").read_text())
         sdr = lambda t: (re.search(r"\bsp_sdram\s+sdram\s*\(.*?\n\);", t, re.S) or [None])[0]
@@ -614,11 +797,12 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
             "slot-4 words to rmps, not to the SDRAM queue": ".ld_en(l4_en), .ld_addr(l4_addr), .ld_data(l4_data)" in at and ".d_en(" not in at and ".d_base(" not in at
                                                             and re.search(r"\bd2_load_wq3\s+wq\s*\(", at) is not None,
             "core p3 = rmps": ".sdr_p3_req(au_p3_req)" in at and re.search(r"\bd2_rom_psram\s+rmps\s*\([^;]*\.sdr_p3_req\(au_p3_req\)", at, re.S) is not None,
-            **({"fx: " + fx_sdram_inst(at, spt)[1]: fx_sdram_inst(at, spt)[0]} if rel and REL_PROFILE == "fx" else   # lib/xfit U13S
+            **({"fx: " + fx_sdram_inst(at, spt)[1]: fx_sdram_inst(at, spt)[0]} if rel and REL_PROFILE in FXB else   # lib/xfit U13S (lib/ana: + ana)
                {"sp_sdram instance == the sp top's (p3 tied off)": sdr(at) is not None and sdr(at) == sdr(spt) and ".p3_req(1'b0), .p3_addr(24'd0), .p3_dout(), .p3_ack()," in sdr(at)}),
             "no ack stub on p3 / p4 / wave": not re.search(r"d2_ack_stub[^;]*\bst_(p3|p4|wv)\b", at),
             "cram1 driven by rmps (no tie-off)": "assign cram1_ce0_n=1;" not in at and ".cram_ce0_n(cram1_ce0_n)" in at,
-            "rst_r waits for rp_vf_done": ("|| !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1;" if rel else "|| !rp_vf_done) begin rst_r <= 1'b1;") in at,   # rel: + the valid configuration; WC: + the work-RAM clear
+            "rst_r waits for rp_vf_done": (drain_rst_ok(at) if (rel and REL_PROFILE == "ana") else   # lib/ana lever 1: the same causes through m32_rst_drain
+                                           ("|| !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold) begin rst_r <= 1'b1;" if rel else "|| !rp_vf_done) begin rst_r <= 1'b1;") in at),   # rel: + the valid configuration; WC: + the work-RAM clear
             **({"WC: work-RAM clear in front of the SRAM port, port reset released for it": re.search(r"\bu1_wram_clear\s+wram_clr\s*\(", at) is not None
                     and ".rst(pp_rst), .addr(pp_addr), .wdata(pp_wdata), .be(pp_be), .we(pp_we)," in at and ".rd(pp_rd), .q(lp_q), .rdy(lp_rdy)," in at
                     and ".w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done)," in at} if rel else {}),
@@ -629,8 +813,18 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                                                                               and len(re.findall(r"^\s*module\s+u1_board_cfg_fx\b", at, re.M)) == 1
                                                                               and re.search(r"\bfx_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None
                                                                               and re.search(r"\bu1_controls\s+\w+\s*\(", at) is None)
-        elif rel:
-            au3_struct[f"rel: u1_board_cfg cfg (profile {REL_PROFILE} scope parameters), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST[REL_PROFILE], at) is not None
+        elif rel and REL_PROFILE == "ana":   # lib/ana: the generated u1_board_cfg_ana (defined once, in the top), u1_controls ctl with the guard
+            au3_struct["rel: u1_board_cfg_ana cfg (profile ana scope, defined once in the top), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST["ana"], at) is not None
+                                                                              and len(re.findall(r"\bu1_board_cfg(?:_ana)?\b[^;]*?\bcfg\s*\(", at)) == 1
+                                                                              and len(re.findall(r"^\s*module\s+u1_board_cfg_ana\b", at, re.M)) == 1
+                                                                              and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None)
+        elif rel and REL_PROFILE == "std2":   # lib/ana: the generated u1_board_cfg_std2 (defined once, in the top; Arabian Fight's scope), u1_controls ctl with the guard
+            au3_struct["rel: u1_board_cfg_std2 cfg (profile std2 scope, defined once in the top), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST["std2"], at) is not None
+                                                                              and len(re.findall(r"\bu1_board_cfg(?:_std2)?\b[^;]*?\bcfg\s*\(", at)) == 1
+                                                                              and len(re.findall(r"^\s*module\s+u1_board_cfg_std2\b", at, re.M)) == 1
+                                                                              and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None)
+        if rel and REL_PROFILE != "fx":
+            if REL_PROFILE not in ("ana", "std2"): au3_struct[f"rel: u1_board_cfg cfg (profile {REL_PROFILE} scope parameters), u1_controls ctl with the guard"] = (re.search(REL_CFG_INST[REL_PROFILE], at) is not None
                                                                               and len(re.findall(r"\bu1_board_cfg\b[^;]*?\bcfg\s*\(", at)) == 1
                                                                               and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.hold\(pause_r\)", at, re.S) is not None)
             au3_struct["rel: read-back size from the clk_sys copy"] = ".vf_bytes(size4_sys)" in at
@@ -653,26 +847,77 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                     and "(* noprune *) reg v25_keep_r = 1'b0;" in sq and "always @(posedge clk_ram) v25_keep_r <= v25_keep_s[1];" in sq
                     and len(re.findall(r"\bv25_clk_tgl\b", code)) == 4 and len(re.findall(r"\bv25_keep_s\b", code)) == 4 and len(re.findall(r"\bv25_keep_r\b", code)) == 2
                     and code.count("noprune") == 1 and "v25_clk_keep" not in sq)
+            elif REL_PROFILE == "ana":   # lib/ana: no V25 / i8255 / protection (constant); A/D, gun, driving, motor and link from the configuration
+                au3_struct["PROF ana: run_board has_v25 / has_ppi / prot_sel constant, has_adc / gun_aim / analog_profile / motor / link from the configuration, ana_io drives the ports, no u1_v25_text instance"] = (
+                    all(c in sq for c in ("run_board.has_v25 = 1'b0;", "run_board.has_ppi = 1'b0;", "run_board.prot_sel = PROT_NONE;",
+                                          "run_board.has_adc = u1_adc;", "run_board.gun_aim = u1_gunm;", "run_board.analog_profile = u1_drv ? ANALOG_DRIVING : 2'd0;",
+                                          "run_board.has_motor_hle = u1_motor;", "run_board.comm_link_hle = u1_comm;", "run_board.coin_swap = 1'b0;"))
+                    and not any(x in sq for x in ("run_board.has_v25 = u1_", "run_board.has_ppi = u1_", "run_board.prot_sel = u1_"))
+                    and re.search(r"\bana_io\s+aio\s*\(", at) is not None and re.search(r"\bu1_gun_ana\s+gun\s*\(", at) is not None
+                    and ".in_p1a(an_p1a), .in_p2a(an_p2a), .in_portc(an_portc)," in sq and ".in_svc12(an_svc12)," in sq and ".out_pg(ana_pg)," in sq
+                    and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.trackball\(1'b0\)", at, re.S) is not None
+                    and re.search(r"\bu1_v25_text\s+\w+\s*\(", at) is None)
+                au3_struct["PROF ana: operator menu entries (fx_opreq) press SERVICE / TEST into ana_io's SERVICE12, beside the u1_controls checkbox"] = (
+                    re.search(r"\bfx_opreq\s*(#\s*\([^;]*?\))?\s*opreq\s*\(", at) is not None and ".op_svc(ana_op_svc), .op_test(ana_op_test)," in sq
+                    and ".g_svc12(g_svc12 & ~{6'd0, ana_op_test, ana_op_svc})," in sq and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.op_en\(op_en_s\)", at, re.S) is not None)
+                # HW2 collision matrix (coordinator 2026-12-19): the Pocket menu is per core, so every bitstream sees every entry's writes;
+                # 0x90000014 is m32's Screen register. ana's diagnostic checkbox sits at 0x9000001C (m32's own inert DIAG_ADDR), and the top
+                # decodes nothing else at 0x90000014.
+                au3_struct["PROF ana (HW2): fx_opreq DIAG_ADDR = 0x9000001C, nothing in the top decodes 0x90000014 (m32's Screen)"] = (
+                    re.search(r"\bfx_opreq\s*#\s*\(\s*\.DIAG_ADDR\(32'h9000001C\)\s*\)\s*opreq\s*\(", at) is not None
+                    and "90000014" not in at.lower().replace("_", ""))
+                au3_struct["PROF ana (CX1 r2 #2): u1_sram_mode_dr sram_mode, w_pend = the work client's w_busy (xw_busy); the derived module regenerates"] = sram_dr_ok(at)
+                ok_c, det_c = shipped_cfgs_ok(at, "u1_board_cfg_ana", "ana", "games_ana")
+                au3_struct[f"PROF ana (CX1 r2 #2): every shipped games_ana config accepted by the top's compiled scope ({det_c})"] = ok_c
+                au3_struct["PROF ana: clk_v25 toggle observed through clk_sys by one noprune clk_ram register, read by nothing else"] = keep_ok
+                au3_struct["PROF ana lever 1: m32_post_win -> the adapter's post_en, pw_hold / pw_busy ports (core; Codex CX5 r1 #2)"] = pw_core_ok(dt)
             elif REL_PROFILE == "fx":   # lib/xfit: no V25 (constant), the a3 profile's clk_v25 keep register (prof_derive.py fx); i8255 / protection / A/D / flip run-time
                 au3_struct["PROF fx: run_board has_v25 constant off, has_ppi / prot_sel / has_adc / flip_y from the configuration, no u1_v25_text instance"] = (
                     "run_board.has_v25 = 1'b0;" in sq and "run_board.has_v25 = u1_" not in sq and "run_board.has_ppi = u1_" in sq
                     and "run_board.has_adc = u1_adc;" in sq and "run_board.flip_y = u1_flip;" in sq and re.search(r"run_board\.prot_sel = \(u1_psel", sq) is not None
                     and re.search(r"\bu1_v25_text\s+\w+\s*\(", at) is None)
                 au3_struct["PROF fx: clk_v25 toggle observed through clk_sys by one noprune clk_ram register, read by nothing else"] = keep_ok
+            elif REL_PROFILE == "std2":   # lib/ana: the real V25 on SDRAM port 5 (owner mux after the read-back verifier), the menu entries
+                ok_c, det_c = shipped_cfgs_ok(at, "u1_board_cfg_std2", "std2", "games_std2")
+                au3_struct[f"PROF std2 (CX1 r2 #2): every shipped games_std2 config accepted by the top's compiled scope ({det_c})"] = ok_c
+                core_s = re.sub(r"[ \t]+", " ", strip_c(src_text(CORE_F)))
+                au3_struct["PROF std2: run_board has_v25 / v25_table / has_ppi from the configuration; no A/D, gun, trackball, protection responder or keep register"] = (
+                    "run_board.has_v25 = u1_has_v25;" in sq and "run_board.v25_table = u1_v25t;" in sq and "run_board.has_ppi = u1_has_ppi;" in sq
+                    and "run_board.has_adc = 1'b0;" in sq and "run_board.gun_aim = 1'b0;" in sq and "run_board.analog_profile = 2'd0;" in sq
+                    and "run_board.prot_sel = PROT_NONE;" in sq and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.trackball\(1'b0\)", at, re.S) is not None
+                    and not any(x in sq for x in ("v25_clk_keep", "v25_clk_tgl", "v25_keep_s", "v25_keep_r", "noprune"))
+                    and re.search(r"\bu1_v25_text\s+\w+\s*\(", at) is None)
+                au3_struct["PROF std2: SDRAM port 5 = std2_p5_owner (verifier until verify_done, then the V25), no ack stub on it"] = (
+                    re.search(r"\bstd2_p5_owner\s+p5own\s*\(", at) is not None and ".verify_done(verify_done)," in sq
+                    and ".c_req(c_p5_req), .c_addr(c_p5_addr_u), .c_ack(c_p5_ack)," in sq and ".p5_req(v_p5_req), .p5_addr(v_p5_addr), .p5_dout(p5_dout), .p5_ack(v_p5_ack)," in sq
+                    and ".sdr_p5_dout(p5_dout)," in sq and not re.search(r"d2_ack_stub[^;]*\bst_p5\b", at))
+                au3_struct["PROF std2: core variant fetches the V25 program behind slot 2's tiles, no handshake stub"] = (
+                    "sdr_p5_addr_r <= SDR_TILES_BASE[24:3] + 22'h8_0000 + {9'b0, v25_rom_addr};" in core_s and "wire v25_stub_sel = 1'b0;" in core_s)
+                v25_s = re.sub(r"[ \t]+", " ", strip_c(src_text("U1-universal/rtl/derived/s32_v25_cpu_std2.sv")))
+                au3_struct["PROF std2: the core's V25 is s32_v25_cpu_std2 (PRC PCK divider: fX/2, /4, /8, 11 -> /8) on the CPU enable"] = (
+                    re.search(r"\bs32_v25_cpu_std2\s+v25\s*\(", core_s) is not None and re.search(r"\bs32_v25_cpu\s+v25\s*\(", core_s) is None
+                    and "wire [2:0] v25_pck_last = (v25_prc[1:0] == 2'b00) ? 3'd1 : (v25_prc[1:0] == 2'b01) ? 3'd3 : 3'd7;" in v25_s
+                    and "v25_ce_q <= v25_pck_cnt >= v25_pck_last;" in v25_s and "wire v25_ce = v25_ce_q & ~pause_v25;" in v25_s   # CX3 r2 N1: the registered
+                    and "v25_prc <= 8'h4e;" in v25_s)                                                                                 # enable, gated by the pause for every consumer
+                au3_struct["PROF std2: operator menu entries (fx_opreq) press SERVICE / TEST into the core's SERVICE12, beside the u1_controls checkbox; no fx_opdiag"] = (
+                    re.search(r"\bfx_opreq\s+opreq\s*\(", at) is not None and ".op_svc(std2_op_svc), .op_test(std2_op_test)," in sq
+                    and "wire [7:0] std2_svc12 = g_svc12 & ~{6'd0, std2_op_test, std2_op_svc};" in sq and ".in_svc12(std2_svc12)," in sq
+                    and re.search(r"\bu1_controls\s+ctl\s*\([^;]*\.op_en\(op_en_s\)", at, re.S) is not None and re.search(r"\bfx_opdiag\b", at) is None)
             else:                     # univ / std: the descriptor's V25 / i8255 / trackball / protection fields are run-time, no keep register
                 au3_struct[f"PROF {REL_PROFILE}: run_board has_v25 / has_ppi / analog_profile / prot_sel from the configuration, no clk_v25 keep register"] = (
                     not any(c in sq for c in a3_consts) and "run_board.has_v25 = u1_has_v25;" in sq and not any(x in sq for x in ("v25_clk_keep", "v25_clk_tgl", "v25_keep_s", "v25_keep_r", "noprune")))
             # A3-SR (Codex A3-IMP r1 #3 / #4 / #7): the external sprite-RAM path. d2_sram_port keeps the pins in both modes; u1_sram_mode
             # selects its request source (one source through the lower clear, changed only with the CPU held); the arbiter and its work client run on the memory-service reset; the CPU is held
             # by the mode; the engine port keeps its word coherent with CPU writes; the engine's three fetch-W states are gated.
-            mode_i = (re.search(r"\bu1_sram_mode\s+sram_mode\s*\(.*?\);", at, re.S) or [""])[0]
+            mode_i = (re.search(r"\bu1_sram_mode" + ("_dr" if REL_PROFILE in SRAM_DR_PROFS else "") + r"\s+sram_mode\s*\(.*?\);", at, re.S) or [""])[0]   # v050 INT-A: CX1 r2 #2
             arb_i = (re.search(r"\bu1_sram_arb\s+sram_arb\s*\(.*?\);", at, re.S) or [""])[0]
             wif_i = (re.search(r"\bu1_sram_work_if\s+sram_work\s*\(.*?\);", at, re.S) or [""])[0]
-            core_t = strip_c((ROOT / "experiments" / CORE_F).read_text())
+            core_t = strip_c(src_text(CORE_F))
             eng_i = (re.search(r"\bu1_spr_eng_if\s+spr_eng_if\s*\(.*?\);", core_t, re.S) or [""])[0]
             spr_t = strip_c((ROOT / "experiments" / SPR_F).read_text())
             port_i = (re.search(r"\bd2_sram_port\s+sram_port\s*\(.*?\);", at, re.S) or [""])[0]
             au3_struct["rel A3-SR: d2_sram_port owns the pins, u1_sram_mode selects its source"] = (bool(mode_i) and ".cpu_held(rst_r)" in mode_i
+                and (REL_PROFILE not in SRAM_DR_PROFS or ".w_pend(xw_busy)" in mode_i)   # v050 INT-A (CX1 r2 #2): u1_sram_mode_dr waits for the held work write
                 and ".cfg_ext(u1c_spr_ext)" in mode_i and ".clr_done(wram_clr_done)" in mode_i and ".locked(locked_s)" in mode_i and ".hold(u1_mhold)" in mode_i
                 and ".p_rst(pp_rst)" in mode_i and ".a16(u1_a16)" in mode_i
                 and all(f".{p}({p})" in port_i for p in ("sram_dq_o", "sram_dq_oe", "sram_oe_n", "sram_we_n", "sram_ub_n", "sram_lb_n"))
@@ -685,6 +930,34 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
             au3_struct["rel A3-SR: engine port coherent with CPU sprite writes"] = (".cw_done(sx_c_done && sx_c_we)" in eng_i and ".cw_addr(sx_c_addr[15:0])" in eng_i)
             au3_struct["rel A3-SR: engine fetch-W states gated by slist_go"] = (spr_t.count("if (slist_go) begin") == 3
                 and "wire slist_go = !slist_ext || slist_ok;" in spr_t)
+        if rel and REL_PROFILE in CDC_PROFS + SRAM_DR_PROFS:   # v050 INT-A: the shared fixes in the released profiles they apply to
+            gun_t = (re.search(r"\bmodule\s+u1_gun_a3\b.*?\bendmodule\b", at, re.S) or [""])[0]   # a3: the generated u1_gun_a3, in the top
+            fxc_t = strip_c(src_text("U1-universal/rtl/fx_controls.sv"))
+            if REL_PROFILE in ("std", "a3"):   # Codex CX6 #2 / r2 #10: u1_controls slots 2-4 as coherent words, bounded guard; Mouse speed (CX4 #1)
+                ctl_m = (re.search(r"\bmodule\s+u1_controls\b.*?\bendmodule\b", at, re.S) or [""])[0]
+                au3_struct[f"PROF {REL_PROFILE} INT-A: u1_controls k2x / k3x / k4x (u1_cdc_word W 20, clk_74a -> clk, rst = !locked_s), GUARD 64, no per-bit key crossing; Mouse speed ms_sync"] = (
+                    all(re.search(r"\bu1_cdc_word\s+#\(\.W\(20\)\)\s+" + k + r"\s*\(\.clk_src\(clk_74a\),\s*\.d\(\{" + kk + r"\[31:28\],\s*" + kk + r"\[15:0\]\}\),\s*\.clk_dst\(clk\),\s*\.rst_dst\(rst\),\s*\.q\(" + k[:2] + r"_s\)", ctl_m) is not None
+                        for k, kk in (("k2x", "key2"), ("k3x", "key3"), ("k4x", "key4")))
+                    and "localparam int GUARD = 64;" in ctl_m and re.search(r"\bk[234]_m\b", ctl_m) is None
+                    and "q1 = r1 & ~g1 & {16{~hxg}}, q2 = r2 & ~g2 & {16{~hxg}}, q3 = r3 & ~g3 & {16{~hg}}, q4 = r4 & ~g4 & {16{~hg}};" in ctl_m
+                    and re.search(r"\bu1_controls\s+ctl\s*\(\.clk\(clk_sys\),\s*\.clk_74a\(clk_74a\),\s*\.rst\(!locked_s\),", at) is not None
+                    and re.search(r"\bu1_cdc_word\s+#\(\.W\(2\)\)\s+ms_sync\s*\(\.clk_src\(clk_74a\),\s*\.d\(ms_74\),\s*\.clk_dst\(clk_sys\),\s*\.rst_dst\(!locked_s\),\s*\.q\(ms_q\)", at) is not None
+                    and re.search(r"\bwire\s+\[3:0\]\s+ms_s\s*=\s*\{ms_q,\s*2'b00\};", at) is not None and re.search(r"ms_s\s*<=", at) is None)
+            if REL_PROFILE == "a3":   # u1_gun_a3: slots 1 / 2 live {type, stick} as coherent words
+                au3_struct["PROF a3 INT-A: u1_gun j1x / j2x coherent {type, stick} words drive the live uses; the gun instance has clk_74a / !locked_s"] = (
+                    re.search(r"\bu1_cdc_word\s+#\(\.W\(20\)\)\s+j1x\s*\(\.clk_src\(clk_74a\),\s*\.d\(\{ty1,\s*joy1\}\)", gun_t) is not None
+                    and re.search(r"\bu1_cdc_word\s+#\(\.W\(20\)\)\s+j2x\s*\(\.clk_src\(clk_74a\),\s*\.d\(\{ty2,\s*joy2\}\)", gun_t) is not None
+                    and "wire [3:0] tq1 = pm ? st1 : t1_c;" in gun_t and "wire [15:0] jy1 = pm ? sj1 : j1_c;" in gun_t
+                    and "t2e = swap ? tq1 : t2_c;" in gun_t and "wire [15:0] j2e = swap ? jy1 : j2_c;" in gun_t
+                    and re.search(r"\bu1_gun_a3\s+gun\s*\([^;]*\.clk_74a\(clk_74a\),\s*\.xrst\(!locked_s\)", at, re.S) is not None)
+            if REL_PROFILE == "fx":   # fx_controls: controller 2 as one coherent word, bounded guard
+                au3_struct["PROF fx INT-A: fx_controls k2x (u1_cdc_word W 20), GUARD 64, no per-bit key crossing; instance clk_74a / !locked_s"] = (
+                    re.search(r"\bu1_cdc_word\s+#\(\.W\(20\)\)\s+k2x\s*\(\.clk_src\(clk_74a\),\s*\.d\(\{key2\[31:28\],\s*key2\[15:0\]\}\),\s*\.clk_dst\(clk\),\s*\.rst_dst\(rst\),\s*\.q\(k2_s\)", fxc_t) is not None
+                    and "localparam int GUARD = 64;" in fxc_t and re.search(r"\bk2_m\b", fxc_t) is None
+                    and "q1 = r1 & ~g1 & {16{~hg}}, q2 = r2 & ~g2 & {16{~hg}};" in fxc_t
+                    and re.search(r"\bfx_controls\s+ctl\s*\(\.clk\(clk_sys\),\s*\.clk_74a\(clk_74a\),\s*\.rst\(!locked_s\),", at) is not None)
+            if REL_PROFILE in SRAM_DR_PROFS:   # Codex CX1 r2 #2
+                au3_struct[f"PROF {REL_PROFILE} INT-A: u1_sram_mode_dr sram_mode, w_pend = the work client's w_busy (xw_busy); the derived module regenerates"] = sram_dr_ok(at)
         check("C9", all(au3_struct.values()), f"C9 {config} top structure: " + ", ".join(au3_struct) + "".join(f"; MISSING {k}" for k, v in au3_struct.items() if not v))
     elif config in ("sp", "spid", "univ"):
         want1 = ("D2-pocket-top/rtl/derived/s32_core_d2_sp.sv", "D2-pocket-top/rtl/derived/s32_soundsys_d2.sv", "D2-pocket-top/rtl/derived/s32_sprite_d2.sv",
@@ -828,11 +1101,11 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
                "au3": "experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv", "rel": "experiments/U1-universal/rtl/derived/" + REL_TOPS_ALL[REL_PROFILE]}
               .get(config, "experiments/D2-pocket-top/rtl/d2_core_top.sv"))
     apf_top = (tpl / "apf/apf_top.v").read_text()
-    core_v = txt("experiments/" + FX_CORE if config == "rel" and REL_PROFILE == "fx" else   # lib/xfit
+    core_v = txt("experiments/" + PCORE[REL_PROFILE] if config == "rel" and REL_PROFILE in FXB else   # lib/xfit (lib/ana: + ana)
                  "experiments/U1-universal/rtl/derived/s32_core_d2_univ.sv" if config in ("univ", "rel") else
                  "experiments/D2-pocket-top/rtl/derived/" + ("s32_core_d2_sp.sv" if config in ("sp", "spid", "au", "au3") else "s32_core_d2_fit.sv"))
     v60 = txt("experiments/D2-pocket-top/rtl/d2_v60_hw.sv")
-    FXV = config == "rel" and REL_PROFILE == "fx"   # lib/xfit (U11)
+    FXV = config == "rel" and REL_PROFILE in FXB   # lib/xfit (U11; lib/ana: + ana)
     fxv60 = txt("experiments/" + FX_V60) if FXV else ""
     fxv2 = txt("experiments/" + FX_CORE_V2) if FXV else ""
     sram = txt("experiments/D2-pocket-top/rtl/derived/d2_sram_port.sv")
@@ -892,7 +1165,7 @@ def run_checks(proj, tpl, seed=None, pin=None, config="fit"):
     # ---- C16 seed in the allowed set
     try:
         from ci_request import SEEDS
-        allowed = SEEDS[{"sp": "d2sp", "spid": "spid", "univ": "univ", "au": "d2au", "au3": "d2au3", "rel": "rel"}.get(config, "d2")]   # fit = d2 / d2rbf
+        allowed = SEEDS[SEED_JOB] if SEED_JOB else SEEDS[{"sp": "d2sp", "spid": "spid", "univ": "univ", "au": "d2au", "au3": "d2au3", "rel": "rel"}.get(config, "d2")]   # fit = d2 / d2rbf
     except Exception as e:                                           # noqa: BLE001
         allowed, _e = set(), e
     rs = run.get("seed") if run else None
@@ -1029,9 +1302,25 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
 
     def qip_sub(a, b):
         return edit("d2_core.qip", lambda q: (_ for _ in ()).throw(AssertionError(a)) if a not in q else q.replace(a, b))
+
+    def src_sub(rel, a, b):   # v050 INT-A (lib/ana Codex CX5 r1 #2): edit a generated RTL file's TEXT for one tampered run (_SRC_EDIT, cleared after it)
+        def go(d):
+            def f(t):
+                if t.count(a) != 1:
+                    raise AssertionError(f"{a!r} x{t.count(a)} in {rel}")
+                return t.replace(a, b)
+            f((ROOT / "experiments" / rel).read_text())   # applies? (raises here, inside fn, so the loop reports it)
+            _SRC_EDIT[rel] = f
+        return go
+    def qip_add_r(rel_to_root):   # a file compiled IN ADDITION (moved up from the rel block: the std2 duplicate-module negative uses it earlier)
+        def go(d):
+            r_ = os.path.relpath(ROOT / rel_to_root, d).replace(os.sep, "/")
+            edit("d2_core.qip", lambda q: q + f"set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) {r_}]\n")(d)
+        return go
+
     if config == "rel":   # release/s32-v1: au3's controls re-targeted to the rel top / univ core, + univ's
         U = "U1-universal/rtl/derived/"
-        CORE_Q = FX_CORE if REL_PROFILE == "fx" else U + "s32_core_d2_univ.sv"   # lib/xfit: fx compiles its core variant instead
+        CORE_Q = PCORE.get(REL_PROFILE, U + "s32_core_d2_univ.sv")   # lib/xfit: fx (lib/ana: ana) compiles its core variant instead
         neg("s2-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2.sv"))
         neg("fit-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2_fit.sv"))
         neg("sp-core", "C9", qip_sub(CORE_Q, "D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"))
@@ -1043,6 +1332,29 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         neg("sram-arb-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_sram_arb.sv" not in l) + "\n"))
         neg("eng-if-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_spr_eng_if.sv" not in l) + "\n"))
         neg("gun-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_gun.sv" not in l) + "\n"))
+        RT = "U1-universal/rtl/derived/" + REL_TOPS_ALL[REL_PROFILE]
+        if REL_PROFILE in CDC_PROFS and REL_PROFILE != "ana":   # v050 INT-A: the coherent crossings (Codex CX6 #2 / r2 #10, CX4 #1); ana: lib/ana's own (same name, same edit)
+            neg("u1-cdc-word-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_cdc_word.sv" not in l) + "\n"))
+        if REL_PROFILE in ("std", "a3"):
+            neg(f"{REL_PROFILE}-ctl-perbit", "C9", src_sub(RT, "u1_cdc_word #(.W(20)) k2x (", "u1_cdc_word_x #(.W(20)) k2x ("))
+            neg(f"{REL_PROFILE}-ctl-guard-unbounded", "C9", src_sub(RT, "q1 = r1 & ~g1 & {16{~hxg}}, q2 = r2 & ~g2 & {16{~hxg}},", "q1 = r1 & ~g1 & {16{~hx}}, q2 = r2 & ~g2 & {16{~hx}},"))
+            neg(f"{REL_PROFILE}-ctl-rst-off", "C9", src_sub(RT, ".clk_74a(clk_74a), .rst(!locked_s), .key(cont1_key[15:0]),", ".clk_74a(clk_74a), .rst(1'b0), .key(cont1_key[15:0]),"))
+            neg(f"{REL_PROFILE}-mouse-speed-perbit", "C9", src_sub(RT, "    wire  [3:0] ms_s = {ms_q, 2'b00};", "    reg   [3:0] ms_s = 4'd0; always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};"))
+        if REL_PROFILE == "a3":
+            neg("a3-gun-live-perbit", "C9", src_sub(RT, "wire [15:0] j2e = swap ? jy1 : j2_c;", "wire [15:0] j2e = swap ? jy1 : j2_s;"))
+            neg("a3-gun-cdc-clock-off", "C9", src_sub(RT, ".clk_74a(clk_74a), .xrst(!locked_s),", ".clk_74a(clk_sys), .xrst(!locked_s),"))
+        if REL_PROFILE == "fx":
+            neg("fx-ctl-perbit", "C9", src_sub("U1-universal/rtl/fx_controls.sv", "u1_cdc_word #(.W(20)) k2x (", "u1_cdc_word_x #(.W(20)) k2x ("))
+            neg("fx-ctl-guard-unbounded", "C9", src_sub("U1-universal/rtl/fx_controls.sv", "q1 = r1 & ~g1 & {16{~hg}}, q2 = r2 & ~g2 & {16{~hg}};", "q1 = r1 & ~g1 & {16{~hold}}, q2 = r2 & ~g2 & {16{~hold}};"))
+            neg("fx-ctl-clock-off", "C9", src_sub(RT, ".clk_74a(clk_74a), .rst(!locked_s), .key(cont1_key[15:0]),", ".clk_74a(clk_sys), .rst(!locked_s), .key(cont1_key[15:0]),"))
+        if REL_PROFILE in SRAM_DR_PROFS:   # v050 INT-A: Codex CX1 r2 #2
+          if REL_PROFILE != "ana":   # ana: lib/ana's own negatives (same names, same edits)
+              neg(f"{REL_PROFILE}-sram-mode-unfixed", "C9", src_sub(RT, "u1_sram_mode_dr sram_mode (", "u1_sram_mode sram_mode ("))
+              neg(f"{REL_PROFILE}-sram-mode-wpend-off", "C9", src_sub(RT, ".w_pend(xw_busy),", ".w_pend(1'b0),"))
+              neg(f"{REL_PROFILE}-sram-mode-dr-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_sram_mode_dr.sv" not in l) + "\n"))
+              neg(f"{REL_PROFILE}-sram-mode-dr-stale", "C9", src_sub(SRAM_DR, "(!sext || (arb_idle && !w_pend))", "(!sext || arb_idle)"))
+        else:
+            neg(f"{REL_PROFILE}-sram-mode-dr-added", "C9", edit("d2_core.qip", lambda q: q + "set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) " + str(ROOT / "experiments" / SRAM_DR) + "]\n"))
         RT = U + REL_TOPS_ALL[REL_PROFILE]   # PROF: the profile's top
         neg("fit-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/d2_core_top.sv"))
         neg("au3-top", "C9", qip_sub(RT, "D2-pocket-top/rtl/derived/d2_core_top_au3.sv"))
@@ -1052,11 +1364,77 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
             neg("prof-other-top", "C9", qip_sub(RT, U + REL_TOPS["std" if REL_PROFILE == "a3" else "a3"]))
             neg("prof-run-json-profile-dropped", "C11", edit("run.json", lambda t: re.sub(r'\s*"rel_profile": "[a-z0-9]+",?', "", t, count=1)))
             neg("prof-run-json-profile-univ", "C11", edit("run.json", lambda t: t.replace(f'"rel_profile": "{REL_PROFILE}"', '"rel_profile": "univ"', 1)))
-        if REL_PROFILE == "fx":     # lib/xfit: the fx-only files and the core variant
-            neg("fx-univ-core", "C9", qip_sub(FX_CORE, U + "s32_core_d2_univ.sv"))
-            neg("fx-controls-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_controls.sv" not in l) + "\n"))
+        if REL_PROFILE == "ana":    # lib/ana: its own files and core variant (the fx-base negatives below apply as well)
+            neg("ana-fx-core", "C9", qip_sub(ANA_CORE, FX_CORE))
+            neg("ana-univ-core", "C9", qip_sub(ANA_CORE, U + "s32_core_d2_univ.sv"))
+            neg("ana-io-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "ana_io.sv" not in l) + "\n"))
+            neg("ana-opreq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_opreq.sv" not in l) + "\n"))   # v0.4.0 operator entries
+            neg("ana-fx-top", "C9", qip_sub(RT, U + "d2_core_top_fx.sv"))
+            neg("ana-fx-bus", "C9", qip_sub(ANA_BUS, "U1-universal/rtl/derived/s32_v60_bus_fm.sv"))   # lever 1: fx's adapter instead of the posted-write one
+            neg("ana-post-win-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "m32_post_win.sv" not in l) + "\n"))   # m32 CX1 #1
+            neg("u1-cdc-word-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_cdc_word.sv" not in l) + "\n"))   # CX4 #1 / CX6
+            neg("ana-rst-drain-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "m32_rst_drain.sv" not in l) + "\n"))   # m32 CX1 #2
+            # Codex CX5 r1 #2: the integration points themselves (generated top / core text, edited for one tampered run through _SRC_EDIT):
+            # every reset cause disabled in turn, the post window bypassed or fed the wrong address, post_en tied off, the drain disconnected
+            RW = "!vd_s[1] || !reset_n_s || !locked_s || !(wv_clear_done || wclr_to) || !rp_vf_done || !u1_ok || !wram_clr_done || u1_mhold;"
+            for cn, cause in (("vd", "!vd_s[1]"), ("reset-n", "!reset_n_s"), ("locked", "!locked_s"), ("wave-clear", "!(wv_clear_done || wclr_to)"),
+                              ("verify", "!rp_vf_done"), ("cfg-ok", "!u1_ok"), ("wram-clear", "!wram_clr_done"), ("mhold", "u1_mhold")):
+                neg(f"ana-reset-cause-off-{cn}", "C9", src_sub(RT, RW, RW.replace(cause, "1'b0", 1)))
+            neg("ana-rst-from-want", "C9", src_sub(RT, "if (rd_go) begin rst_r <= 1'b1;", "if (rd_want) begin rst_r <= 1'b1;"))
+            neg("ana-core-reset-bypasses-drain", "C9", src_sub(RT, ".rst(rst_r), .video_rst(vrst_r),", ".rst(rst_r || !reset_n_s), .video_rst(vrst_r),"))   # CX5 r2
+            neg("ana-drain-bypassed", "C9", src_sub(RT, ".now(!locked_s || rst_r),", ".now(1'b1),"))   # CX5 r2: every cause acts at once
+            neg("ana-adapter-reset-off", "C9", src_sub(ANA_CORE, ".clk(clk_sys), .ce(ce_cpu), .rst(rst), .fast(u10_fast_ok),", ".clk(clk_sys), .ce(ce_cpu), .rst(1'b0), .fast(u10_fast_ok),"))   # CX5 r2
+            neg("ana-drain-busy-off", "C9", src_sub(RT, ".busy(pw_busy), .go(rd_go)", ".busy(1'b0), .go(rd_go)"))
+            neg("ana-core-pw-hold-off", "C9", src_sub(RT, ".pw_hold(rd_hold), .pw_busy(pw_busy),", ".pw_hold(1'b0), .pw_busy(pw_busy),"))
+            neg("ana-post-window-bypassed", "C9", src_sub(ANA_CORE, ".post_en(u10_post_ok),", ".post_en(1'b1),"))
+            neg("ana-post-en-tied-off", "C9", src_sub(ANA_CORE, ".post_en(u10_post_ok),", ".post_en(1'b0),"))
+            neg("ana-post-window-address", "C9", src_sub(ANA_CORE, "m32_post_win post_win (.a(u10_ca),", "m32_post_win post_win (.a(24'd0),"))
+            neg("ana-post-window-overridden", "C9", src_sub(ANA_CORE, "wire u10_post_ok;", "wire u10_post_ok; assign u10_post_ok = 1'b1;"))
+            neg("ana-diag-at-screen", "C9", src_sub(RT, ".DIAG_ADDR(32'h9000001C)", ".DIAG_ADDR(32'h90000014)"))   # HW2 collision matrix
+            neg("ana-diag-default", "C9", src_sub(RT, "fx_opreq #(.DIAG_ADDR(32'h9000001C)) opreq (", "fx_opreq opreq ("))   # fx's default = 0x90000014
+            neg("ana-decodes-screen", "C9", src_sub(RT, "bridge_addr == 32'h90000018)", "bridge_addr == 32'h90000014)"))   # any decode at 0x14
+            neg("ana-adapter-pw-hold-off", "C9", src_sub(ANA_CORE, ".pw_hold(pw_hold), .pw_busy(pw_busy),", ".pw_hold(1'b0), .pw_busy(pw_busy),"))
+            # Codex CX1 r2 #2: the drained SRAM mode switch, and the shipped configurations against the top's compiled scope
+            neg("ana-sram-mode-unfixed", "C9", src_sub(RT, "u1_sram_mode_dr sram_mode (", "u1_sram_mode sram_mode ("))
+            neg("ana-sram-mode-wpend-off", "C9", src_sub(RT, ".w_pend(xw_busy),", ".w_pend(1'b0),"))
+            neg("ana-sram-mode-dr-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_sram_mode_dr.sv" not in l) + "\n"))
+            neg("ana-sram-mode-dr-stale", "C9", src_sub(SRAM_DR, "(!sext || (arb_idle && !w_pend))", "(!sext || arb_idle)"))
+            neg("ana-scope-sext-off", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(.SCOPE_SEXT(1'b0)) cfg ("))   # lib/m32 T12's refusal
+            neg("ana-scope-desc-dropped", "C9", src_sub(RT, "(dsc == 32'h80009008 && w[6] == 16'h0004) /* slipstrm / slipstrmh */) &&", "1'b0) &&"))   # slipstrm out of scope
+            neg("ana-scope-only-jpark", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(.SCOPE_ONLY(32'h83000408)) cfg ("))   # radm / radr / slipstrm refused
+            # Codex CX7 r1 #1: spellings the former parser read as the default (SCOPE_SEXT 1) while the RTL elaborates 0, and overrides it cannot
+            # account for (refused, never defaulted)
+            neg("ana-scope-sext-space", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(.SCOPE_SEXT (1'b0)) cfg ("))
+            neg("ana-scope-sext-unsized", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(.SCOPE_SEXT(0)) cfg ("))
+            neg("ana-scope-sext-truncated", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #( .SCOPE_SEXT ( 2 ) ) cfg ("))   # [0:0]: 2 -> 0
+            neg("ana-scope-positional", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(32'd0, 1'b1, 1'b1) cfg ("))
+            neg("ana-scope-expression", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "u1_board_cfg_ana #(.SCOPE_SEXT(1'b1 & 1'b1)) cfg ("))
+            neg("ana-scope-defparam", "C9", src_sub(RT, "u1_board_cfg_ana cfg (", "defparam cfg.SCOPE_SEXT = 1'b0;\nu1_board_cfg_ana cfg ("))
+        if REL_PROFILE == "std2":   # lib/ana: its own files and core variant
+            neg("std2-univ-core", "C9", qip_sub(STD2_CORE, U + "s32_core_d2_univ.sv"))
+            # Codex CX7 r1 #1: the std2 instance's scope, spelled as the former parser could not read it
+            neg("std2-scope-only-space", "C9", src_sub(RT, ".SCOPE_ONLY(32'h83000026),", ".SCOPE_ONLY (32'h83000027),"))   # Arabian Fight out of scope
+            neg("std2-scope-positional", "C9", src_sub(RT, "u1_board_cfg_std2 #(.SCOPE_ONLY(32'h83000026), .SCOPE_GUN(1'b0), .SCOPE_SEXT(1'b0)) cfg (",
+                                                       "u1_board_cfg_std2 #(32'h83000026, 1'b0, 1'b0) cfg ("))
+            neg("std2-opreq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_opreq.sv" not in l) + "\n"))   # v0.4.0 operator entries
+            V25S = "U1-universal/rtl/derived/s32_v25_cpu_std2.sv"   # the divider / pause text the structure check reads (CX3 r2 N1 form)
+            neg("std2-v25-pause-ungated", "C9", src_sub(V25S, "wire       v25_ce = v25_ce_q & ~pause_v25;", "wire       v25_ce = v25_ce_q;"))
+            neg("std2-v25-pck-bypassed", "C9", src_sub(V25S, "v25_ce_q    <= v25_pck_cnt >= v25_pck_last;", "v25_ce_q    <= 1'b1;"))
+            neg("std2-upstream-v25-also", "C9", qip_add_r("references/s32/rtl/cpu/v25/s32_v25_cpu.sv"))   # Quartus 10228 (fit 50478367725): duplicate modules
+            neg("std2-v25-divider-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "s32_v25_cpu_std2.sv" not in l) + "\n"))
+            neg("std2-p5owner-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "std2_p5_owner.sv" not in l) + "\n"))
+            neg("std2-std-top", "C9", qip_sub(RT, U + "d2_core_top_std.sv"))
+            def std2_obs(d):   # Codex CX3 #8: the simulation-only V25 observer put into the synthesis list must be refused (C9 want0)
+                rel = os.path.relpath(ROOT / "experiments/ANA-profile/std2/std2_v25_obs.sv", d).replace(os.sep, "/")
+                edit("d2_core.qip", lambda q: q + f"set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) {rel}]\n")(d)
+            neg("std2-v25-observer-in-qip", "C9", std2_obs)
+        if REL_PROFILE in FXB:     # lib/xfit: the fx-only files and the core variant (lib/ana: the fx-base ones for ana too)
+            if REL_PROFILE == "fx":
+                neg("fx-univ-core", "C9", qip_sub(FX_CORE, U + "s32_core_d2_univ.sv"))
+                neg("fx-controls-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_controls.sv" not in l) + "\n"))
             neg("fx-pr-hold-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_pr_hold.sv" not in l) + "\n"))
-            neg("fx-opreq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_opreq.sv" not in l) + "\n"))   # FX2
+            if REL_PROFILE == "fx":
+                neg("fx-opreq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "fx_opreq.sv" not in l) + "\n"))   # FX2
             neg("fx-sdc-wrong-entity", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60_fy:v60|v2_core_fx:core", 1)))
             neg("fx-sdc-u11-core-name", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60_fx:v60|v2_core:core")))
             neg("fx-sdc-not-replaced", "C4", edit("core/core_constraints.sdc", lambda s: s.replace("s32_v60_fx:v60|v2_core_fx:core", "s32_v60:v60|v2_core:core")))
@@ -1109,7 +1487,8 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
             neg("fx-image-check-run-json", "C11", edit("run.json", lambda t: t.replace(" offenders=0", " offenders=1", 1)))
             neg("fx-cs-run-json", "C11", edit("run.json", lambda t: re.sub(r'\s*"cs_split": \{[^}]*\},?', "", t, count=1)))
             neg("fx-useq-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "v2_useq_fx.sv" not in l) + "\n"))
-            neg("fx-std-top-beside", "C9", edit("d2_core.qip", lambda q: "".join(l + "\n" + (l.replace("d2_core_top_fx.sv", "d2_core_top_std.sv") + "\n" if "d2_core_top_fx.sv" in l else "")
+            _pt = REL_TOPS_ALL[REL_PROFILE]   # lib/ana: the profile's own top (d2_core_top_fx.sv for fx, unchanged)
+            neg("fx-std-top-beside", "C9", edit("d2_core.qip", lambda q: "".join(l + "\n" + (l.replace(_pt, "d2_core_top_std.sv") + "\n" if _pt in l else "")
                                                                       for l in q.splitlines())))
         neg("wq4-queue", "C9", qip_sub("rtl/derived/d2_load_wq3.sv", "rtl/derived/d2_load_wq4.sv"))
         neg("rom-psram-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "d2_rom_psram" not in l) + "\n"))
@@ -1119,11 +1498,6 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
         neg("eeprom-variant", "C9", qip_sub("references/s32/rtl/io/s32_io.sv", "experiments/WC-sim/rtl/sim_variants/s32_io_eep_mame.sv"))
         neg("eep-readback-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "sm_eep_bridge_rd" not in l) + "\n"))
         neg("board-cfg-missing", "C9", edit("d2_core.qip", lambda q: "\n".join(l for l in q.splitlines() if "u1_board_cfg" not in l) + "\n"))
-        def qip_add_r(rel_to_root):
-            def go(d):
-                r_ = os.path.relpath(ROOT / rel_to_root, d).replace(os.sep, "/")
-                edit("d2_core.qip", lambda q: q + f"set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) {r_}]\n")(d)
-            return go
         neg("au3-top-also", "C9", qip_add_r("experiments/D2-pocket-top/rtl/derived/d2_core_top_au3.sv"))
         neg("sp-core-also", "C9", qip_add_r("experiments/D2-pocket-top/rtl/derived/s32_core_d2_sp.sv"))
         neg("univ-top-also", "C9", qip_add_r("experiments/U1-universal/rtl/derived/d2_core_top_univ.sv"))
@@ -1294,7 +1668,10 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
             print(f"FAIL  negative control {name}: tamper did not apply ({e})")
             bad += 1
             continue
-        res = run_checks(d, tpl, seed, alt if alt is not None else pin, config)
+        try:
+            res = run_checks(d, tpl, seed, alt if alt is not None else pin, config)
+        finally:
+            _SRC_EDIT.clear()   # v050 INT-A
         failed = sorted({cid for cid, ok, _ in res if not ok})
         good = expect in failed
         print(("ok    " if good else "FAIL  ") + f"negative control {name}: expected {expect} to fail; failing checks {failed}")
@@ -1303,7 +1680,18 @@ def selftest(proj, tpl, tag, seed=None, pin=None, config="fit"):
     return 1 if bad else 0
 
 
+SEED_JOB = None   # --seed-job: C16 takes ci_request.py's SEEDS[SEED_JOB] (release/s32-v0.5: the xfit job passes --seed-job xfit, as lib/m32)
+
+
 def main():
+    # release/s32-v0.5 (consolidation, 2026-12-21): profile m32 is checked by lib/m32's own checker, byte for byte
+    # (d2_project_check_m32.py = lib/m32 4ed0ae9e's d2_project_check.py), so its accepted checks and negatives are unchanged; every other
+    # profile by this file (lib/v050-int + lib/ana, 9d782307, + --seed-job and u1_hiscore_n).
+    av = sys.argv[1:]
+    if any(x == "--rel-profile=m32" for x in av) or any(x == "--rel-profile" and y == "m32" for x, y in zip(av, av[1:])):
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name("d2_project_check_m32.py")), run_name="__main__")
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("project", type=Path)
     ap.add_argument("--template", type=Path, required=True)
@@ -1312,12 +1700,14 @@ def main():
     ap.add_argument("--seed", type=int, help="the request seed (checked against ci_request.py's allowed set and run.json)")
     ap.add_argument("--microcode-pin", type=Path, help="expected microcode hashes from this pin (tools/microcode_pin.py) instead of BASELINE_S2.md section 9")
     ap.add_argument("--config", choices=("fit", "sp", "spid", "univ", "au", "au3", "rel"), default="fit", help="the configuration the project must be (default fit)")
+    ap.add_argument("--seed-job", choices=("xfit",), help="C16: the seed set of this ci_request.py job instead of the configuration's (xfit)")
     ap.add_argument("--rel-profile", choices=tuple(REL_TOPS_ALL), default="univ", help="--config rel only (PROF): the build profile the project must be (default univ = the universal release top)")
     a = ap.parse_args()
     if a.rel_profile != "univ" and a.config != "rel":
         ap.error("--rel-profile is for --config rel only")
-    global REL_PROFILE
+    global REL_PROFILE, SEED_JOB
     REL_PROFILE = a.rel_profile
+    SEED_JOB = a.seed_job
     if a.selftest:
         return selftest(a.project, a.template, a.neg_tag, a.seed, a.microcode_pin, a.config)
     n = report(run_checks(a.project, a.template, a.seed, a.microcode_pin, a.config))

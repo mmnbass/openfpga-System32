@@ -1,0 +1,38 @@
+{
+  "set": "radru",
+  "parent": "radr",
+  "title": "Rad Rally (US)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Rad Rally.mra",
+  "descriptor": "08908081000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc; byte 1 = 0x90: analog_profile DRIVING + gear_toggle; byte 2 = 0x80: comm_link_hle (the EPR-14084 link-board responder in the core); byte 3 = 0x81: sprite banks (8 MB)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring; P1_A bit 0 (gear) and the ADC from ana_io",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( radru ), parent radr",
+  "differences_from_parent": "program EPROM ic21 epr-14240 (parent epr-14241); tile ROM epr-14105 is labelled ic16 instead of ic18 (same CRC, same image); factory EEPROM the parent's (eeprom-radr.ic76); input ports, machine, layout and init_radr are the parent's",
+  "hiscore_status": "CONFIGURED and accepted (S2 2026-12-25): the parent's table with its own save tag 0022; score judge VERDICT PASS on b_ana_full (s2/ana/hs/radru/judge.txt; V050-REGIONAL score section)",
+  "expected_sums": {
+    "sum0": "6f5415f0",
+    "fl0": "9992409c",
+    "sum1": "cd08adf4",
+    "fl1": "62b7177e",
+    "sum2": "f3317fcd",
+    "fl2": "63c03ffc"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release ana build (b_ana_full) with the shipped factory EEPROM (radr_eeprom.bin, sha256 e38b6af2): seat isolation (own_s2_radrueep, 11 runs + 6 links; mp_isolation PASS, 6 observations, 0 wrong, 0 missing: radru_eep_full.mpcheck.txt; judge_eep.sh: factory image loaded in every run, E1-E3; attract credit 0, not free play), operator menu (op PASS: s2/ana/op/radru), score persistence (score judge VERDICT PASS: s2/ana/hs/radru/judge.txt); evidence V050-REGIONAL.md and core build_roms.py pin (50c75c3f)",
+  "hiscore": {
+    "wram_offset": "f120",
+    "bytes": 80,
+    "first_byte": "99",
+    "marker_byte": "4a",
+    "marker_offset": "4e",
+    "tag": "0022",
+    "marker_passes": 2
+  },
+  "hiscore_note": "score / ranking table CANDIDATE: work RAM 0x20F120, 80 bytes (10 records of 8 bytes with 3-letter default initials); no MAME hiscore.dat entry; headless MAME census (lib/ana README, 'Score-table census'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. Markers: byte 0 = 0x99, byte 0x4E = 0x4A (a default initial). The write by a ranking entry is not yet shown.",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags, as spidman / spidmanu / spidmanj 1 / 2 / 3; 0x21-0x28 reserved for the v0.5.0 regional clones: radmu 21, radru 22, radrj 23, slipstrmh 24, arabfgtu 25, arabfgtj 26, orunnersu 27, orunnersj 28)",
+  "hiscore_passes_note": "marker_passes 2 as INT-B's radr finding (2026-12-20, uncommitted at the time: the game writes its default table twice, frames 8 and 246); to be confirmed on this set by the INT-C write trace"
+}

@@ -10,6 +10,13 @@ QSF. Every other assignment (physical synthesis, router duplication, fast I/O re
   balmux     "BALANCED"                   BALANCED                 ON
   area       "AGGRESSIVE AREA"            AREA                     ON
   speedmux   "HIGH PERFORMANCE EFFORT"    SPEED                    AUTO
+  speedmuxpk "HIGH PERFORMANCE EFFORT"    SPEED                    AUTO      + ALM_REGISTER_PACKING_EFFORT HIGH (ADDED; m32 only)
+
+ADDED keys (lib/m32, primary 2026-12-19): fitter assignments the production QSF does NOT make (Quartus's default applies). A set
+naming one ADDS exactly one global line after MUX_RESTRUCTURE's; apply() refuses a base QSF that already assigns it. speedmuxpk is
+speedmux + ALM_REGISTER_PACKING_EFFORT HIGH (dense ALM register packing; the fitter spreads logic at 100 % of LABs, h1 fits); only
+m32 may request it (tools/ci_request.py SET_PROFILES). Its post-fit check (`postfit` below) reads the fit report and log and FAILS
+unless the Fitter Settings table reports the ALM register packing effort as High and no warning / error names the assignment.
 
 A set other than speed is an EXPERIMENT: its project is refused by d2_project_check.py (C6 and the explicit synth-set check) and by
 the configuration identity (the QSF hash), run.json carries "synth_set", and the CI artifacts carry the set in their names.
@@ -48,7 +55,14 @@ SETS = {
     "balmux": {"OPTIMIZATION_MODE": '"BALANCED"', "OPTIMIZATION_TECHNIQUE": "BALANCED", "MUX_RESTRUCTURE": "ON"},
     "area": {"OPTIMIZATION_MODE": '"AGGRESSIVE AREA"', "OPTIMIZATION_TECHNIQUE": "AREA", "MUX_RESTRUCTURE": "ON"},
     "speedmux": {"MUX_RESTRUCTURE": "AUTO"},
+    "speedmuxpk": {"MUX_RESTRUCTURE": "AUTO", "ALM_REGISTER_PACKING_EFFORT": "HIGH"},
 }
+ADDED = ("ALM_REGISTER_PACKING_EFFORT",)   # absent from the production QSF (value None = not assigned); a set may add one line
+# Where Quartus records an ADDED fitter assignment: the flow report's "Flow Non-Default Global Settings" row (Assignment Name ; Value ;
+# ...). The fit report's Fitter Settings table does NOT list ALM_REGISTER_PACKING_EFFORT (Quartus 25.1std Lite, measured on xfit p1 seed 3,
+# run 50477952510: no row, while ga2_d2.flow.rpt has '; ALM_REGISTER_PACKING_EFFORT ; High ;'); the first form of this check read the fit
+# report and therefore failed closed on every run.
+FLOW_ROW = {"ALM_REGISTER_PACKING_EFFORT": re.compile(r"(?m)^;\s*(ALM_REGISTER_PACKING_EFFORT)\s*;\s*([^;]*?)\s*;")}
 QSF, RUN = "ga2_d2.qsf", "run.json"
 # what Quartus reports (map report "Analysis & Synthesis Settings" rows; Info 16303 in the map log)
 REPORT_ROW = {"OPTIMIZATION_TECHNIQUE": "Optimization Technique", "MUX_RESTRUCTURE": "Restructure Multiplexers"}
@@ -65,7 +79,7 @@ def values(name):
     """-> {key: QSF value} of the set (all three keys)."""
     if name not in SETS:
         raise SetError(f"unknown synthesis-settings set {name!r} (known: {', '.join(SETS)})")
-    return {**BASE, **SETS[name]}
+    return {**BASE, **{k: None for k in ADDED}, **SETS[name]}
 
 
 def line(key, value):
@@ -95,6 +109,13 @@ def apply(qsf, name):
             raise SetError(f"{key}: the QSF has {body!r}, the production line is {line(key, BASE[key])!r}")
         if key in SETS[name]:
             lines[idx[0]] = line(key, vals[key]) + lines[idx[0]][len(body):]
+    for key in ADDED:                            # absent in production; a set naming it adds one line after MUX_RESTRUCTURE's
+        if _find(lines, key):
+            raise SetError(f"{key}: the QSF already assigns it (the production QSF must not)")
+    at = _find(lines, "MUX_RESTRUCTURE")[0]
+    eol = "\r" if lines[at].endswith("\r") else ""
+    for key in reversed([k for k in ADDED if k in SETS[name]]):
+        lines.insert(at + 1, line(key, vals[key]) + eol)
     return "\n".join(lines)
 
 
@@ -105,6 +126,9 @@ def qsf_values(qsf):
     for key in KEYS:
         idx = _find(lines, key)
         out[key] = lines[idx[0]].rstrip("\r").split(f"-name {key}", 1)[1].strip() if len(idx) == 1 else None
+    for key in ADDED:                            # None = not assigned (production); more than one line never matches a set
+        idx = _find(lines, key)
+        out[key] = None if not idx else lines[idx[0]].rstrip("\r").split(f"-name {key}", 1)[1].strip() if len(idx) == 1 else "<several>"
     return out
 
 
@@ -157,8 +181,15 @@ def experiment(base, exp, name):
         if qe != want:
             fails.append("E3 the experimental QSF is not apply(base QSF, set)")
         lb, le = qb.split("\n"), qe.split("\n")
+        added = [b.rstrip("\r") for b in le if any(re.match(r"^\s*set_global_assignment\s+-name\s+" + k + r"(\s|$)", b) for k in ADDED)]
+        le = [b for b in le if b.rstrip("\r") not in added]
+        want_added = [line(k, vals[k]) for k in ADDED if k in SETS[name]]
+        if added != want_added:
+            fails.append(f"E3 QSF lines added {added}, want exactly {want_added}")
+        elif added:
+            notes.append(f"E3 QSF: {len(added)} line(s) added, exactly the set's: " + "; ".join(a.split("-name ")[1] for a in added))
         changed = [(a.rstrip("\r"), b.rstrip("\r")) for a, b in zip(lb, le) if a != b] if len(lb) == len(le) else None
-        expect = [(line(k, BASE[k]), line(k, vals[k])) for k in KEYS if k in SETS[name]]
+        expect = [(line(k, BASE[k]), line(k, vals[k])) for k in KEYS if k in SETS[name] and vals[k] != BASE[k]]
         if changed is None or sorted(changed) != sorted(expect):
             fails.append(f"E3 QSF lines changed {changed}, want exactly {expect}")
         else:
@@ -234,6 +265,38 @@ def postmap(map_rpt, map_log, name):
         fails.append(f"P3 the map log has {len(bad)} warning / error line(s) naming a settings assignment: {bad[0]}")
     else:
         notes.append("P3 no warning or error names " + ", ".join(KEYS))
+    bad = [ln.strip()[:200] for ln in map_log.splitlines() if re.match(r"\s*(Warning|Critical Warning|Error)\b", ln) and any(k in ln for k in ADDED)]
+    if bad:
+        fails.append(f"P3 the map log has {len(bad)} warning / error line(s) naming an added assignment: {bad[0]}")
+    return fails, notes
+
+
+FIT_START = re.compile(r"(?m)^Info: Running Quartus Prime Fitter\s*$")
+FIT_DONE = re.compile(r"(?m)^Info: Quartus Prime Fitter was successful\. 0 errors")
+
+
+def postfit(flow_rpt, fit_log, name):
+    """-> (fails, notes): the fitter used exactly the set's ADDED assignments (none: the Quartus default, no row asserted)."""
+    vals = values(name)
+    fails, notes = [], []
+    starts, dones = FIT_START.findall(fit_log), FIT_DONE.findall(fit_log)
+    if len(starts) != 1 or len(dones) != 1 or not flow_rpt.strip():
+        return ["F0 the fit log / report is missing, empty or incomplete (one 'Running Quartus Prime Fitter', one 'Fitter was "
+                "successful', a flow report)"], notes
+    notes.append("F0 complete fit log of a successful run, flow report present")
+    for key in ADDED:
+        rows = FLOW_ROW[key].findall(flow_rpt)
+        if vals[key] is None:
+            notes.append(f"F1 {key} not assigned by set {name!r}: the Quartus default (flow report rows {rows[:1] or 'none'})")
+        elif len(rows) != 1 or rows[0][1].upper() != vals[key].upper():
+            fails.append(f"F1 flow report non-default global {key} rows {rows}, want exactly one = {vals[key]!r}")
+        else:
+            notes.append(f"F1 flow report non-default global '{rows[0][0]}' = {rows[0][1]}")
+    bad = [ln.strip()[:200] for ln in fit_log.splitlines() if re.match(r"\s*(Warning|Critical Warning|Error)\b", ln) and any(k in ln for k in ADDED)]
+    if bad:
+        fails.append(f"F2 the fit log has {len(bad)} warning / error line(s) naming an added assignment: {bad[0]}")
+    else:
+        notes.append("F2 no warning or error names " + ", ".join(ADDED))
     return fails, notes
 
 
@@ -293,15 +356,19 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("experiment"); e.add_argument("--set", required=True); e.add_argument("--base", type=Path, required=True); e.add_argument("--exp", type=Path, required=True)
     p = sub.add_parser("postmap"); p.add_argument("--set", required=True); p.add_argument("--map-rpt", type=Path, required=True); p.add_argument("--map-log", type=Path, required=True)
+    f = sub.add_parser("postfit"); f.add_argument("--set", required=True); f.add_argument("--flow-rpt", type=Path, required=True); f.add_argument("--fit-log", type=Path, required=True)
     r = sub.add_parser("refusal"); r.add_argument("--set", required=True); r.add_argument("--identity-json", type=Path, required=True); r.add_argument("--project-check", type=Path, required=True)
     a = ap.parse_args(argv)
-    title = {"experiment": "SYNTH-SETTINGS PROJECT CHECK", "postmap": "SYNTH-SETTINGS POST-MAP CHECK", "refusal": "SYNTH-SETTINGS REFUSAL CHECK"}[a.cmd]
+    title = {"experiment": "SYNTH-SETTINGS PROJECT CHECK", "postmap": "SYNTH-SETTINGS POST-MAP CHECK", "postfit": "SYNTH-SETTINGS POST-FIT CHECK", "refusal": "SYNTH-SETTINGS REFUSAL CHECK"}[a.cmd]
     try:
         if a.cmd == "experiment":
             fails, notes = experiment(a.base, a.exp, a.set)
         elif a.cmd == "refusal":
             values(a.set)
             fails, notes = refusal(a.identity_json, a.project_check, a.set)
+        elif a.cmd == "postfit":
+            rd = lambda f: f.read_text(errors="replace") if f.is_file() else ""
+            fails, notes = postfit(rd(a.flow_rpt), rd(a.fit_log), a.set)
         else:
             rd = lambda f: f.read_text(errors="replace") if f.is_file() else ""
             fails, notes = postmap(rd(a.map_rpt), rd(a.map_log), a.set)

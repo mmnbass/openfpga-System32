@@ -82,10 +82,58 @@ UNIV_SDC_FRAGMENT = "experiments/U1-universal/pocket/u1_fit_hold.sdc"
 # each with the occurrence count the shared SDC has today (a different count refuses the project); the repository SDC files never change.
 # Every other profile / configuration: no replacement, bytes unchanged. Recorded in run.json as sdc_profile_subst (fx only).
 PROFILE_SDC_SUBST = {"fx": (("s32_v60:v60|v2_core:core", "s32_v60_fx:v60|v2_core_fx:core", 2),)}
+PROFILE_SDC_SUBST["ana"] = PROFILE_SDC_SUBST["fx"]   # lib/ana: the ana core instantiates the same fx CPU wrapper / core (same hierarchy)
 # lib/xfit HOLD_MULDIV (2026-12-08): the fx-only fitter-only hold target A13 (experiments/FX-profile/fx_fit_hold.sdc), appended AFTER the
 # replaced rel SDC (its text names the fx hierarchy itself and is not replaced); recorded in run.json as sdc_profile_fragment {path, sha256}.
 # Every other profile / configuration: no fragment, bytes unchanged.
 PROFILE_SDC_FRAGMENT = {"fx": "experiments/FX-profile/fx_fit_hold.sdc"}
+PROFILE_SDC_FRAGMENT["ana"] = PROFILE_SDC_FRAGMENT["fx"]   # lib/ana: the same v2_muldiv (fx CPU base), the same A13 hold target
+# lib/m32: the m32 skeleton compiles fx's CPU (same entity names), plus three M32 RPS replacements (step 4b, experiments/M32-profile
+# README "SDC for the MultiPCM sample path"). The m32 top ties d2_wave_psram wvps's read port off (.sdr_p4_dout() unconnected: the Multi 32
+# board has no RF5C68), so the AU appendix's capture registers wvps|sdr_p4_dout do not exist and nothing captures cram0_dq; the MultiPCM
+# samples are read by d2_rom_psram rmps (the m32 copy, d2_rom_psram_m32.sv) from cram1 into rmps|sdr_p4_dout, at the same edge E5 of the
+# same 5 + 1 clk_sys access as the Z80's sdr_p3_dout. So, for m32 only: (1) the AU block REQUIRES the wvps capture registers to be ABSENT
+# and applies none of AU1-AU3 (no path); (2) / (3) the AU3 block's AR1-AR3 commands cover rmps|sdr_p3_dout AND rmps|sdr_p4_dout, each set
+# required on its own (fail-closed). Every value (75.2 / 0.0 / 5 / 4) is unchanged.
+M32_SDC_AU = (
+    '    [d2_require [expr {[get_collection_size $au_wv_q] > 0}] "d2_wave_psram:wvps|sdr_p4_dout registers"]} {',
+    '    [d2_require [expr {[get_collection_size $au_wv_q] == 0}] "the ABSENCE of d2_wave_psram:wvps|sdr_p4_dout registers (m32 RPS:'
+    ' wvps read port tied off, cram0_dq captured by nothing)"] &&\n'
+    '    0} {   # lib/m32 (prepare_quartus_d2.py M32_SDC_AU): AU1-AU3 constrain no path in m32; the commands below are not applied',
+    1)
+M32_SDC_AR_Q = (
+    'set ar_rp_q    [get_registers -nowarn {*|d2_rom_psram:rmps|sdr_p3_dout[*]}]',
+    '# lib/m32 (prepare_quartus_d2.py M32_SDC_AR_Q / M32_SDC_AR_REQ, M32 RPS): rmps (d2_rom_psram_m32.sv) also serves s32_core\'s p4, the\n'
+    '# MultiPCM samples / descriptors, and takes cram1_dq into sdr_p4_dout at the SAME edge E5 of the SAME access schedule (acc_who 3; one\n'
+    '# sequencer, one access at a time), so AR1-AR3 apply to sdr_p4_dout unchanged; each capture-register set is required on its own.\n'
+    'set ar_p3_q    [get_registers -nowarn {*|d2_rom_psram:rmps|sdr_p3_dout[*]}]\n'
+    'set ar_p4_q    [get_registers -nowarn {*|d2_rom_psram:rmps|sdr_p4_dout[*]}]\n'
+    'set ar_rp_q    [get_registers -nowarn {*|d2_rom_psram:rmps|sdr_p3_dout[*] *|d2_rom_psram:rmps|sdr_p4_dout[*]}]',
+    1)
+M32_SDC_AR_REQ = (
+    '    [d2_require [expr {[get_collection_size $ar_rp_q] > 0}] "d2_rom_psram:rmps|sdr_p3_dout registers"]} {',
+    '    [d2_require [expr {[get_collection_size $ar_p3_q] > 0}] "d2_rom_psram:rmps|sdr_p3_dout registers"] &&\n'
+    '    [d2_require [expr {[get_collection_size $ar_p4_q] > 0}] "d2_rom_psram:rmps|sdr_p4_dout registers (m32 RPS, MultiPCM samples)"] &&\n'
+    '    [d2_require [expr {[get_collection_size $ar_rp_q] == [get_collection_size $ar_p3_q] + [get_collection_size $ar_p4_q]}] '
+    '"both rmps capture-register sets in the AR3 target collection (m32 RPS)"]} {',
+    1)
+PROFILE_SDC_SUBST["m32"] = PROFILE_SDC_SUBST["fx"] + (M32_SDC_AU, M32_SDC_AR_Q, M32_SDC_AR_REQ)
+# lib/xfit HOLD_MULDIV (2026-12-08): the fx-only fitter-only hold target A13 (experiments/FX-profile/fx_fit_hold.sdc), appended AFTER the
+# replaced rel SDC (its text names the fx hierarchy itself and is not replaced); recorded in run.json as sdc_profile_fragment {path, sha256}.
+# Every other profile / configuration: no fragment, bytes unchanged.
+# lib/m32 (U6 M10K measurement, M3d): QSF lines of the m32 profile only (every other profile's QSF unchanged). The YM3438 cores' shift
+# registers stay out of RAM inference: in M3b (fit 50285508192) Quartus moved them into the M10K the register-file RAMs freed (audio 17 ->
+# 25 M10K, every one 'fits in MLABs'), so the M10K total did not show the design's need.
+M32_MLAB_FIFOS = ("core_top:ic|data_loader:slots_loader|dcfifo:dcfifo_component",       # clk_74a -> clk_sys, 4 x 44 bits
+                  "core_top:ic|data_loader:slot4_loader|dcfifo:dcfifo_component",       # clk_74a -> clk_sys, 4 x 44 bits
+                  "core_top:ic|sound_i2s:sound_i2s|sync_fifo:sync_fifo|dcfifo:dcfifo_component")   # clk_sys -> clk_74a, 4 x 32 bits
+PROFILE_QSF = {"m32": [
+    "# lib/m32 (prepare_quartus_d2.py PROFILE_QSF): YM3438 shift registers not inferred as RAM (M10K need measurement, U6)",
+    'set_instance_assignment -name AUTO_SHIFT_REGISTER_RECOGNITION OFF -to "core_top:ic|s32_core:core|s32_soundsys:sound|jt12:fm1"']   # review M32-CPU1 #10: fm2's line dropped (MIX removed jt12:fm2, M3e)
+    + ["# lib/m32 (prepare_quartus_d2.py PROFILE_QSF, primary 2026-12-19): the storage of the three clock-crossing dcfifos (4 words, use_eab",
+       "# OFF in the HDL = registers) in MLAB; pointers, gray code, dffpipe synchronisers and their entity false paths are the dcfifo's own"]
+    + [f'set_parameter -name {n} {v} -to "{i}"' for i in M32_MLAB_FIFOS for n, v in (("use_eab", "ON"), ("lpm_hint", '"RAM_BLOCK_TYPE=MLAB"'))]}
+PROFILE_SDC_FRAGMENT["m32"] = PROFILE_SDC_FRAGMENT["fx"]   # lib/m32: fx's A13 (same v2_muldiv)
 
 
 # lib/xfit (profile fx, U12 M10K): the fx store is two ROMs, cstore (words 0 .. CS_LO-1, v2_cstore.hex) and cstore_hi (CS_LO .. depth-1,
@@ -150,14 +198,14 @@ def fx_seq(macros=()):
     return seq, src
 
 
-def fx_image_check(mc_dir, macros=()):
+def fx_image_check(mc_dir, macros=(), st=0):
     """run lib/u10's u11_image_check.py on the built images with the project's store depth and sequencer form; -> its summary line.
     Refuses (SystemExit) when the tool refuses the image (out-of-range targets, stack imbalance, image / SEQ_FX mismatch)."""
     depth, _split = fx_store_shape(macros)
     seq, _src = fx_seq(macros)
     ff, _fsrc = fx_define("U13_SEQ_FF", macros)   # lib/u13 merge: the decoder form the project compiles (QSF macro, else wrapper default)
-    r = subprocess.run([sys.executable, "-B", str(ROOT / FX_IMAGE_CHECK), str(mc_dir), "--depth", str(depth), "--seq", str(seq), "--ff", str(ff)],
-                       capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-B", str(ROOT / FX_IMAGE_CHECK), str(mc_dir), "--depth", str(depth), "--seq", str(seq), "--ff", str(ff)]
+                       + (["--st", "1"] if st else []), capture_output=True, text=True)   # lib/m32 ff3: m32 compiles the ST decoder (41-bit entries)
     out = (r.stdout + r.stderr).strip()
     line = next((l for l in out.splitlines() if l.startswith("U11IMG ")), "")
     if r.returncode != 0 or not line:
@@ -414,9 +462,9 @@ def main():
     for src_n, dst_n in (("m1_cstore.hex", "v2_cstore.hex"), ("m1_dispatch.hex", "v2_dispatch.hex"), ("m1_mode.hex", "v2_mode.hex")):
         shutil.copy2(mc_out / src_n, out / dst_n)
     cs_rec = (fx_cs_split(mc_out / "m1_cstore.hex", out, qmacros)          # lib/xfit U12: fx only (the split store's two files)
-              if src["config"] == "rel" and src.get("rel_profile") == "fx" else None)
+              if src["config"] == "rel" and src.get("rel_profile") in ("fx", "ana", "m32") else None)   # lib/ana: the fx CPU base
     if cs_rec is not None:                   # LIB-U12 r1 #2: the image must match the compiled sequencer form (and the store depth)
-        cs_rec["image_check"] = {"tool": FX_IMAGE_CHECK, "tool_sha256": sha(ROOT / FX_IMAGE_CHECK), "summary": fx_image_check(mc_out, qmacros)}
+        cs_rec["image_check"] = {"tool": FX_IMAGE_CHECK, "tool_sha256": sha(ROOT / FX_IMAGE_CHECK), "summary": fx_image_check(mc_out, qmacros, st=src.get("rel_profile") == "m32")}
     shutil.copy2(ROOT / "references/s32/rtl/cpu/v25/s80x86/generated/microcode.bin", out / "microcode.bin")
     qlines = ["# SPDX-License-Identifier: GPL-3.0-or-later",
               "# GENERATED by experiments/D2-pocket-top/pocket/prepare_quartus_d2.py from gen_d2.py's d2_core.qip: paths rebased",
@@ -445,6 +493,8 @@ def main():
     add += ["set_global_assignment -name SEARCH_PATH ."]
     add += [f'set_global_assignment -name SEARCH_PATH "{rel_to((D2 / p).resolve(), out)}"' for p in qsearch]
     add += [f"set_global_assignment -name SEED {a.seed}"]
+    if src["config"] == "rel":
+        add += PROFILE_QSF.get(src.get("rel_profile"), [])   # lib/m32 only
     full = qsf + "\n".join(add) + "\n"
     # One line-ending convention for the whole file: the template's CRLF (d2_pocket_io's appended block and the lines above
     # are LF). Line endings only; no assignment text changes (d2_project_check C6 compares after the same normalisation).

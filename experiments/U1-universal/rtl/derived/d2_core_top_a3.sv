@@ -104,6 +104,8 @@ import s32_pkg::*;
 // g stays 0 and the outputs equal the profile's own line. Idle (no key): p1a = p2a = ppa = ppb = svc12 = FF, ppi_pc = 0F.
 module u1_controls (
     input  wire        clk,
+    input  wire        clk_74a,      // v050 INT-A (Codex CX6 #2): the controller registers' clock (slots 2-4 cross as coherent words)
+    input  wire        rst,          // v050 INT-A (Codex CX6 #2): clk domain, the crossings' reset (u1_cdc_word rst_dst)
     input  wire [15:0] key,
     input  wire [31:0] key2, key3, key4,
     input  wire  [1:0] profile,      // 0: GA2 US (ga2u) wiring; 1: World wiring (spidman)
@@ -120,13 +122,13 @@ module u1_controls (
     output wire [15:0] q1o, q2o     // A3: the guarded keys of players 1 / 2 (u1_gun)
 );
     reg  [15:0] key_m = 16'd0, key_s = 16'd0;
-    reg  [19:0] k2_m = 20'd0, k2_s = 20'd0, k3_m = 20'd0, k3_s = 20'd0, k4_m = 20'd0, k4_s = 20'd0;   // {type, keys}
+    wire [19:0] k2_s, k3_s, k4_s;   // {type, keys}; v050 INT-A (Codex CX6 #2): one coherent word per slot (u1_cdc_word), RST 0 = no controller
 always @(posedge clk) begin
     key_m <= key; key_s <= key_m;
-    k2_m <= {key2[31:28], key2[15:0]}; k2_s <= k2_m;
-    k3_m <= {key3[31:28], key3[15:0]}; k3_s <= k3_m;
-    k4_m <= {key4[31:28], key4[15:0]}; k4_s <= k4_m;
 end
+u1_cdc_word #(.W(20)) k2x (.clk_src(clk_74a), .d({key2[31:28], key2[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k2_s), .valid());
+u1_cdc_word #(.W(20)) k3x (.clk_src(clk_74a), .d({key3[31:28], key3[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k3_s), .valid());
+u1_cdc_word #(.W(20)) k4x (.clk_src(clk_74a), .d({key4[31:28], key4[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k4_s), .valid());
     wire        world = profile[0];
     function automatic [15:0] pad(input [19:0] k, input gate);   // only a docked game controller (type 2 / 3) counts
         pad = (!gate || k[19:16] == 4'd2 || k[19:16] == 4'd3) ? k[15:0] : 16'd0;
@@ -141,13 +143,23 @@ always @(posedge clk) begin sw_d <= {p1off, swap}; if (snp) s1 <= key_s; end
     wire        hx = hold || gx || ({p1off, swap} != sw_d);   // MX: players 1 / 2 treat a routing change as a pause (guard; released on its clock)
     wire [15:0] r1 = p1off ? 16'd0 : kk1, r2 = swap ? kk1 : pad(k2_s, 1'b1), r3 = pad(k3_s, 1'b1), r4 = pad(k4_s, 1'b1);   // PT: every profile filters by type
     reg  [15:0] g1 = 16'd0, g2 = 16'd0, g3 = 16'd0, g4 = 16'd0;   // resume guard
+    // v050 INT-A (Codex CX6 r2 #10): bounded resume guard. Worst case from a source-register change just before hold falls to its commit
+    // in clk: the round in flight plus the round carrying it, each at most (S + 4) T_dst + 4 T_src with one late synchroniser observation
+    // each way (u1_cdc_word, S = 16: 20 x 20.697 + 4 x 13.468 = 467.8 ns), 935.6 ns = 45.2 clk_sys, plus the fitted routes (< 8 ns) and
+    // slot 1's two flops: <= 48 clk_sys. GUARD = 64 clk_sys (1.32 us) leaves 16 (331 ns). A press in the 1.32 us after a resume is
+    // treated as held through the pause (masked until released): it cannot be told from one made just before.
+    localparam int GUARD = 64;
+    reg   [6:0] gw = 7'd0;   // clk_sys left in the window after hold / hx fell
+    wire        hw = gw != 7'd0;
+    wire        hxg = hx || hw, hg = hold || hw;
+always @(posedge clk) gw <= hx ? 7'(GUARD) : (hw ? gw - 7'd1 : 7'd0);   // hx includes hold
 always @(posedge clk) begin
-    g1 <= hx ? (g1 | r1) : (g1 & r1);   // MX: hx
-    g2 <= hx ? (g2 | r2) : (g2 & r2);
-    g3 <= hold ? (g3 | r3) : (g3 & r3);
-    g4 <= hold ? (g4 | r4) : (g4 & r4);
+    g1 <= hxg ? (g1 | r1) : (g1 & r1);   // MX: hx
+    g2 <= hxg ? (g2 | r2) : (g2 & r2);
+    g3 <= hg ? (g3 | r3) : (g3 & r3);
+    g4 <= hg ? (g4 | r4) : (g4 & r4);
 end
-    wire [15:0] q1 = r1 & ~g1 & {16{~hx}}, q2 = r2 & ~g2 & {16{~hx}}, q3 = r3 & ~g3 & {16{~hold}}, q4 = r4 & ~g4 & {16{~hold}};
+    wire [15:0] q1 = r1 & ~g1 & {16{~hxg}}, q2 = r2 & ~g2 & {16{~hxg}}, q3 = r3 & ~g3 & {16{~hg}}, q4 = r4 & ~g4 & {16{~hg}};
     wire [15:0] dmask = trackball ? 16'hfff0 : 16'hffff;   // SN
     wire [15:0] xmask = trackball ? 16'hff3f : 16'hffff;   // MP: SegaSonic: P1_A bit 2 is player 3's button, not P1's X / Y
 assign q1o = q1; assign q2o = q2;   // A3
@@ -911,8 +923,9 @@ u1_sram_arb sram_arb (.clk(clk_sys), .rst(xa_rst), .stop(xa_stop), .idle(xa_idle
     .p_addr(xp_addr), .p_wdata(xp_wdata), .p_be(xp_be), .p_we(xp_we), .p_rd(xp_rd), .p_q(lp_q), .p_rdy(lp_rdy && u1_sext), .p_a16(xp_a16),
     .owner(xa_owner), .n_grant(xa_ngrant));
 assign xa_we[2] = 1'b0; assign xa_wdata[2] = 16'h0000; assign xa_be[2] = 2'b11;   // the engine client only reads
-u1_sram_mode sram_mode (.clk(clk_sys), .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),
-    .init_done(sx_init_done), .arb_idle(xa_idle), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2
+u1_sram_mode_dr sram_mode (.clk(clk_sys),   // v050 INT-A: CX1 r2 #2 (sram_mode_dr.py)
+    .locked(locked_s), .clr_done(wram_clr_done), .cpu_held(rst_r), .cfg_ext(u1c_spr_ext),
+    .init_done(sx_init_done), .arb_idle(xa_idle), .w_pend(xw_busy), .sext(u1_sext), .hold(u1_mhold), .arb_rst(xa_rst), .arb_stop(xa_stop),   // A3-IMP r1 #3, r2 #1 / #2
     .w_addr(wp_addr), .w_wdata(wp_wdata), .w_be(wp_be), .w_we(wp_we), .w_rd(wp_rd), .w_rst(rst_r && wram_clr_done),
     .x_addr(xp_addr), .x_wdata(xp_wdata), .x_be(xp_be), .x_we(xp_we), .x_rd(xp_rd), .x_a16(xp_a16),
     .p_addr(pp_addr), .p_wdata(pp_wdata), .p_be(pp_be), .p_we(pp_we), .p_rd(pp_rd), .p_rst(pp_rst), .a16(u1_a16));
@@ -983,8 +996,9 @@ always @(posedge clk_sys) op_s <= {op_s[0], op_74};
 // A3: Mouse speed (interact.json "Mouse speed": bridge 0x90000004, list 0-3, persisted; NOT cleared by reset_n: the host writes persisted values at boot step 14, BEFORE Reset Exit (Analogue core boot process), A3M2 #2; 0 = Normal at configuration)
     (* altera_attribute = "-name POWER_UP_LEVEL LOW" *) reg [1:0] ms_74 = 2'd0;   // PROF a3 F2: Normal at configuration, guaranteed
 always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000004) ms_74 <= bridge_wr_data[1:0];
-    reg   [3:0] ms_s = 4'd0;
-always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};
+    wire  [1:0] ms_q;   // v050 INT-A: Mouse speed as a coherent word (u1_cdc_word, Codex CX4 #1); ms_s[3:2] = the committed value
+    wire  [3:0] ms_s = {ms_q, 2'b00};
+u1_cdc_word #(.W(2)) ms_sync (.clk_src(clk_74a), .d(ms_74), .clk_dst(clk_sys), .rst_dst(!locked_s), .q(ms_q), .valid());
 // MX (rc3): Controller 1 + mouse (interact.json: bridge 0x90000008, list, persisted; 0 = Plays P2, 1 = Shares P1 = the default and,
 // PROF a3 F2 / default (Michael 2026-12-04), the guaranteed configuration value). Like Mouse speed NOT cleared by reset_n (the host writes persisted values before Reset Exit); quasi-static,
 // two-flop synchronised in u1_gun (clk_sys).
@@ -996,17 +1010,19 @@ u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bi
     .cab_en(u1c_cb_en), .cab_bit(u1c_cb_bit), .cab_word(u1c_cb_word), .cab(u1_cab),   // CB
     .rd_busy(sv_act), .eep_q(eep_rd_data), .rd_addr(ch_addr), .shared(u1_ch_shared));
     wire  [7:0] g_p1a, g_p2a, g_ppa, g_ppb, g_svc12, g_ppi_pc;   // 2P: + g_p2a; 4P: + g_ppa / g_ppb
-u1_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard
+u1_controls ctl (.clk(clk_sys), .clk_74a(clk_74a), .rst(!locked_s), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard; v050 INT-A: + CX6 #2 crossing
     .profile(u1_profile), .hold(pause_r), .trackball(1'b0), .trk1(g_trk1), .trk2(g_trk2),   // SN; PROF a3: no trackball
     .trk3(g_trk3), .op_en(op_en_s), .cshared(u1_cshared), .cab(u1_cab),   // MP; CB
     .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing
 u1_gun_a3 gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),   // A3; PROF a3 F1: the generated u1_gun_a3 (end of file)
+    .clk_74a(clk_74a), .xrst(!locked_s),   // v050 INT-A: the live {type, stick} words of slots 1 / 2 cross coherently (u1_gun_a3)
     .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),
     .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)
     .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)
     .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing
     .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),
-    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));
+    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12),
+    .ten(1'b0), .mtk(), .mux(), .muy(), .mbq(), .mco());   // SNA: the trackball mouse off (prof_derive.py std connects it)
 
 s32_core core (
     .clk_sys(clk_sys), .clk_ram(clk_ram), .clk_v25(clk_v25),
@@ -1300,6 +1316,8 @@ endmodule
 `default_nettype none
 module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_derive.py from rtl/u1_gun.sv; edit the generator
     input  wire        clk,               // clk_sys
+    input  wire        clk_74a,           // v050 INT-A: the controller registers' clock (the live {type, stick} words cross coherently)
+    input  wire        xrst,              // v050 INT-A: clk domain, the crossings' reset (u1_cdc_word rst_dst; the top: !locked_s)
     input  wire        rst,
     input  wire        en,                // descriptor gun_aim (Alien3)
     input  wire        hold,
@@ -1321,7 +1339,15 @@ module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_deri
     input  wire  [2:0] mbtn,              // APF cont4_joy[18:16] (clk_74a): {middle, right, left}
     input  wire  [1:0] svc_test,          // u1_controls' SERVICE12 bits 1:0 (active low)
     output wire  [7:0] adc0, adc1, adc2, adc3,
-    output wire  [7:0] p1a, p2a, svc12
+    output wire  [7:0] p1a, p2a, svc12,
+    // SNA (input/sn-analog, 2026-12-06): the Dock mouse as SegaSonic's player-1 trackball (std profile). ten enables the mouse report
+    // decoder above ALONE (slot-4 type check, completed-poll settle, baseline, report take, button guard): every gun, routing and coin
+    // output still requires en. ten = 0 (a3, rel, every non-trackball game) leaves the module exactly as before.
+    input  wire        ten,               // SNA: trackball mouse enable (descriptor trackball profile)
+    output wire        mtk,               // SNA: a new report taken (one clk_sys clock; = m_take)
+    output wire signed [8:0] mux, muy,    // SNA: that report's deltas, -128..+127 counts (X right +, Y down +, as the aim)
+    output wire  [2:0] mbq,               // SNA: the guarded buttons {middle, right, left}
+    output wire        mco                // SNA2: player 1's coin from the trackball mouse's middle button (the COIN1 pulse below)
 );
     reg  [3:0] t1_m = 4'd0, t1_s = 4'd0, t2_m = 4'd0, t2_s = 4'd0;
     reg [15:0] j1_m = 16'h0, j1_s = 16'h0, j2_m = 16'h0, j2_s = 16'h0;
@@ -1340,7 +1366,7 @@ module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_deri
         j1_m <= joy1; j1_s <= j1_m; j2_m <= joy2; j2_s <= j2_m;
         t4_m <= ty4; t4_s <= t4_m; mc_m <= mcnt; mc_s <= mc_m; mb_m <= mbtn; mb_s <= mb_m; sp_m <= mspd; sp_s <= sp_m; mx_m <= mxs; mx_s <= mx_m;
     end
-    wire       mouse = en && t4_s == 4'd5;
+    wire       mouse = (en || ten) && t4_s == 4'd5;   // SNA: or the trackball mouse alone
     function automatic [7:0] addc(input [7:0] v, input signed [9:0] d, input [7:0] lo);   // v + d within [lo, 255]
         reg signed [10:0] r; begin r = $signed({3'b000, v}) + d;
             addc = (r > 11'sd255) ? 8'd255 : (r < $signed({3'b000, lo})) ? lo : r[7:0]; end
@@ -1358,9 +1384,13 @@ module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_deri
         else if (snp) begin pm <= pm_c; p1off <= p1off_c; swap <= sw_c; st1 <= t1_s; sj1 <= j1_s; end
     always @(posedge clk) sw_q <= {p1off, swap};
     wire       sw_chg = {p1off, swap} != sw_q;   // the clock a routing change takes effect
-    wire [3:0] tq1 = pm ? st1 : t1_s;  wire [15:0] jy1 = pm ? sj1 : j1_s;   // slot 1 as taken (pm) or live
-    wire [3:0] t1e = p1off ? 4'd0 : tq1, t2e = swap ? tq1 : t2_s;   // the player-1 / player-2 controller's type and stick
-    wire [15:0] j2e = swap ? jy1 : j2_s;
+    wire [19:0] c1_q, c2_q;   // v050 INT-A: slots 1 / 2 {type, stick} as coherent words (u1_cdc_word), RST 0 = no controller
+u1_cdc_word #(.W(20)) j1x (.clk_src(clk_74a), .d({ty1, joy1}), .clk_dst(clk), .rst_dst(xrst), .q(c1_q), .valid());
+u1_cdc_word #(.W(20)) j2x (.clk_src(clk_74a), .d({ty2, joy2}), .clk_dst(clk), .rst_dst(xrst), .q(c2_q), .valid());
+    wire [3:0] t1_c = c1_q[19:16], t2_c = c2_q[19:16]; wire [15:0] j1_c = c1_q[15:0], j2_c = c2_q[15:0];   // v050 INT-A: the live words
+    wire [3:0] tq1 = pm ? st1 : t1_c;  wire [15:0] jy1 = pm ? sj1 : j1_c;   // slot 1 as taken (pm) or live (v050 INT-A: coherent)
+    wire [3:0] t1e = p1off ? 4'd0 : tq1, t2e = swap ? tq1 : t2_c;   // the player-1 / player-2 controller's type and stick (v050 INT-A: slot 2 coherent)
+    wire [15:0] j2e = swap ? jy1 : j2_c;
     always @(posedge clk) begin   // the 8-bit deltas through two flops, then a stability filter (8 clocks without change)
         dx_m <= mdx; dx_s <= dx_m; dy_m <= mdy; dy_s <= dy_m;
         if (dx_s != dx_q || dy_s != dy_q) begin dx_q <= dx_s; dy_q <= dy_s; d_st <= 3'd7; end
@@ -1465,14 +1495,19 @@ module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_deri
     reg  [1:0] c_t = 2'd0;    // frames left in the high phase / the gap
     reg  [2:0] c_pd = 3'd0;   // events waiting
     wire       c_blk = hold_e || rst || rz != 2'd0;
+    // SNA2 (2026-12-07, Michael: middle click = coin, as Alien3): with ten alone the same serializer runs on the middle button
+    // only (controller 1 Select keeps its own direct coin line in u1_controls, so it never enters here: ev_g needs en); the pulse
+    // leaves on mco, never on the gun's svc12. ten = 0: cr = en, the logic exactly as before.
+    wire       cr   = en || ten;
     wire       ev_m = mb_q[2] && !mc_p && !c_blk, ev_s = q1[14] && !sc_p && !c_blk;
+    wire       ev_g = en && ev_s;   // SNA2: Select enters only with en
     wire       c_go = !c_hi && c_t == 2'd0 && c_pd != 3'd0 && !hold;
-    wire [3:0] c_n  = {1'b0, c_pd} + {3'd0, ev_m} + {3'd0, ev_s} - {3'd0, c_go};
+    wire [3:0] c_q  = {1'b0, c_pd} + {3'd0, ev_m} + {3'd0, ev_g} - {3'd0, c_go};   // SNA2: was c_n (ev_s)
     always @(posedge clk) begin
         mc_p <= mb_q[2]; sc_p <= q1[14];
-        if (rst || !en) begin c_hi <= 1'b0; c_t <= 2'd0; c_pd <= 3'd0; end
+        if (rst || !cr) begin c_hi <= 1'b0; c_t <= 2'd0; c_pd <= 3'd0; end
         else begin
-            c_pd <= (c_n > 4'd7) ? 3'd7 : c_n[2:0];
+            c_pd <= (c_q > 4'd7) ? 3'd7 : c_q[2:0];
             if (frame && !hold && c_t != 2'd0) begin
                 if (c_hi && c_t == 2'd1) begin c_hi <= 1'b0; c_t <= 2'd3; end else c_t <= c_t - 2'd1;
             end
@@ -1484,5 +1519,7 @@ module u1_gun_a3 (   // PROF a3 (F1, Michael 2026-12-04): GENERATED by prof_deri
     assign p1a   = {6'h3f, ~b2_1, ~trig1};
     assign p2a   = {6'h3f, ~b2_2, ~trig2};
     assign svc12 = {4'hF, ~coin1, ~coin2, svc_test};
+    assign mtk = m_take; assign mux = ux; assign muy = uy; assign mbq = mb_q;   // SNA
+    assign mco = ten && c_hi;   // SNA2
 endmodule
 `default_nettype wire

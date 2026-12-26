@@ -1,0 +1,28 @@
+{
+ "args": [
+  "--reset-native",
+  "--mc-pack=tail,zero",
+  "--gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,a3,fx,sq,fu,ff,fs,dc,bf,bi,sb,mx,jr,tk",
+  "--pack-budget=20000"
+ ],
+ "builder": "experiments/M1-functional/m1_m11_microcode.py",
+ "builder_sha256": "91a5f6ad5a4049c6e14d5852b6ee4375e9bab9b566242f028b73e2d43cf5462e",
+ "command": "m1_m11_microcode.py <out> --reset-native --mc-pack=tail,zero --gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,a3,fx,sq,fu,ff,fs,dc,bf,bi,sb,mx,jr,tk --pack-budget=20000",
+ "images_sha256": {
+  "m1_cstore.hex": "605cd6db293f0fe73d7e8841405c1e28cad8d3d54a19f5850366bd5122a63214",
+  "m1_dispatch.hex": "794618ee22a489a5361419eafb286d401cd20c4823afcf0441c55c2144d808ec",
+  "m1_mode.hex": "78cbdb0517087319fb0f1addd0c7f5aae9f2a0faca61ffa0547e6f45b7852ff4"
+ },
+ "schema": 1,
+ "source": {
+  "m1_functional_tree": "2feadd4270ca4aa8ae8c1aaf4c4f34511783b19b",
+  "repo_commit": "f0c99fabced980bfb4f232b46540c3ebfdac8792"
+ },
+ "v25_microcode_bin_sha256": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
+ "what": "Microcode pin for the D2 d2rbf build: sha256 of the V2 microcode images produced by the builder below at source.repo_commit (experiments/M1-functional, --reset-native); see tools/microcode_pin.py (lib/ana: profile ana = the fx image + groups dc (ADDDC / SUBDC), bf (EXTBFS / EXTBFZ), bi (INSBFR), sb (SCH0BSU), mx (MULX / MULUX), jr (JSR [Rn+]), tk (CHLVL / STTASK / LDTASK, the stack-bank switch in RETIS and the IRQ entry); experiments/ANA-profile/README.md) Re-pinned at 0c6ccef3 (Codex CX1 r2 #11: bus-rule check, the bit-field / DIVX RT dependency; builder hash only): images unchanged (cstore 605cd6db). Re-pinned at 28238746 (Codex CX7 r1 #5: a comment in the bus-rule check; builder hash only): images unchanged. Re-pinned on release/s32-v0.5 (2026-12-21) at f0c99fab: the merged builder (lib/v050-int + lib/ana + lib/m32) reproduces the same three images.",
+ "word_counts": {
+  "m1_cstore.hex": 2877,
+  "m1_dispatch.hex": 256,
+  "m1_mode.hex": 512
+ }
+}

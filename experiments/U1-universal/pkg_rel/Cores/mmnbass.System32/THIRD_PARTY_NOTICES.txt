@@ -1,7 +1,7 @@
 Sega System 32 for Analogue Pocket (mmnbass.System32): third-party notices
 
-The three bitstreams in this folder (bitstream.rbf_r, a3.rbf_r and fx.rbf_r) are
-synthesized forms of the source code at
+The six bitstreams in this folder (bitstream.rbf_r, a3.rbf_r, fx.rbf_r,
+ana.rbf_r, std2.rbf_r and m32.rbf_r) are synthesized forms of the source code at
 https://github.com/mmnbass/openfpga-System32 . They are
 distributed under the GNU General Public License version 3 or later; the full
 licence text is in LICENSE.txt next to this file. The complete corresponding
@@ -156,7 +156,64 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-4. Analogue Pocket openFPGA framework and Intel megafunctions
+4. MAME: V25 opcode translation tables (since 0.5.0 also used by std2.rbf_r)
+==============================================================================
+
+The V25 wrapper of the upstream core (rtl/cpu/v25/s32_v25_cpu.sv, and its
+std2 copy s32_v25_cpu_std2.sv) contains the opcode translation tables of the
+Golden Axe (28 entries) and Arabian Fight (32 entries) sound / protection
+microcontrollers, taken from MAME's src/mame/sega/segas32_m.cpp
+(license: BSD-3-Clause; copyright-holders: Aaron Giles). The tables are
+present in synthesized form in these bitstreams; std2.rbf_r selects the
+Arabian Fight table. Its notice, reproduced as the licence requires:
+
+Copyright Aaron Giles
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+5. Game-derived values (not ROM images)
+==============================================================================
+
+No game program or data is included. The bitstreams and Game files hold
+only small descriptive values, listed in THIRD_PARTY_NOTICES.md of the
+corresponding source: 18 numeric bytes of Golden Axe's shared RAM
+(bitstream.rbf_r); the opcode translation tables above; behavioural
+protection responders that use work-RAM addresses and small constants;
+the Rad Mobile moving-cabinet mailbox, a stand-in that answers with a
+fixed "ready, no fault" status (ana.rbf_r); the score-persistence settings
+of the Game files (work-RAM offset, length, marker byte and tag of each
+game's high-score table); and input and board wiring that follows MAME's
+input-port and memory-map descriptions. Handshake texts are read at load
+time from the user's own ROM images.
+
+==============================================================================
+6. Analogue Pocket openFPGA framework and Intel megafunctions
 ==============================================================================
 
 The Analogue Pocket Framework (APF) files from Analogue's core template
@@ -175,6 +232,7 @@ are kept. The modification is documented in the corresponding source
 (experiments/D2-pocket-top/pocket/apf_overlay/OVERLAY.md).
 
 Sega, System 32 and Golden Axe are trademarks of Sega Corporation. Spider-Man
-is a trademark of Marvel. Alien3 is a trademark of its respective owner. Analogue and Analogue Pocket are trademarks of
+is a trademark of Marvel. Alien3, Jurassic Park and Dragon Ball Z are
+trademarks of their respective owners. Analogue and Analogue Pocket are trademarks of
 Analogue Enterprises Limited. This project is not affiliated with or endorsed
 by any of them.

@@ -1,0 +1,28 @@
+{
+ "args": [
+  "--reset-native",
+  "--mc-pack=tail,zero",
+  "--gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,cr",
+  "--pack-budget=20000"
+ ],
+ "builder": "experiments/M1-functional/m1_m11_microcode.py",
+ "builder_sha256": "91a5f6ad5a4049c6e14d5852b6ee4375e9bab9b566242f028b73e2d43cf5462e",
+ "command": "m1_m11_microcode.py <out> --reset-native --mc-pack=tail,zero --gen=var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,cr --pack-budget=20000",
+ "images_sha256": {
+  "m1_cstore.hex": "d81ceb514e752ffdccf2a31374e56a53d1866312e4e3c8f08e12fddb9a5579fa",
+  "m1_dispatch.hex": "689a00f519cfe6acface36ad5183454a7dfc8a351c582c261213649a4fb1ee50",
+  "m1_mode.hex": "3af06d0b27baef2048da9f09a0c0fce80a6cece74359000468f1e6cc5e046814"
+ },
+ "schema": 1,
+ "source": {
+  "m1_functional_tree": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+  "repo_commit": "0c9789096d5a0827133114bc2dff5f754f32645b"
+ },
+ "v25_microcode_bin_sha256": "243e3c78e0390153e5b0a6dd36c5a941a91038992b6fd09b1182c5df9c6dc7d7",
+ "what": "Microcode pin for the D2 d2rbf build: sha256 of the V2 microcode images produced by the builder below at source.repo_commit (experiments/M1-functional, --reset-native); see tools/microcode_pin.py (lib/ana: profile std2 = the std-family successor for v0.5.0 (Arabian Fight): the release groups without a3 + cr (CALL / RET #q alone, fx's two routines); 1,996 words for the 2,048-word store; std's own pin is unchanged) Re-pinned at 0c6ccef3 (Codex CX1 r2 #11: bus-rule check, the bit-field / DIVX RT dependency; builder hash only): images unchanged (cstore d81ceb51). Re-pinned at 28238746 (Codex CX7 r1 #5: a comment in the bus-rule check; builder hash only): images unchanged. Re-pinned on release/s32-v0.5 (2026-12-21) at f0c99fab: the merged builder (lib/v050-int + lib/ana + lib/m32) reproduces the same three images.",
+ "word_counts": {
+  "m1_cstore.hex": 1996,
+  "m1_dispatch.hex": 256,
+  "m1_mode.hex": 512
+ }
+}

@@ -1,0 +1,45 @@
+{
+  "set": "arabfgtu",
+  "parent": "arabfgt",
+  "title": "Arabian Fight (US)",
+  "build_profile": "std2",
+  "mra": "references/s32/releases/Arabian Fight (World).mra",
+  "descriptor": "26000083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x26: has_v25 (bit 1), v25_table (bit 2: Arabian Fight's opcode table), has_ppi (bit 5); byte 3 = 0x83: sprite banks",
+  "input_profile": 0,
+  "input_profile_note": "0 = US wiring (MAME arabfgtu = ga2u / spidmanu layout: COIN1 / COIN2 on 8255 PC b3 / b2, COIN3 / COIN4 on SERVICE12 b3 / b2); with the coin_chute field the game's own EEPROM setting decides the routing",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( arabfgtu ), parent arabfgt",
+  "differences_from_parent": "program EPROM ic8 epr-14608 (parent epr-14609); the V25 program (epr-14468-01.u3) and every other part are the parent's. INPUT PORTS DIFFER: MAME INPUT_PORTS_START( arabfgtu ) = arabfgt + four coin chutes: COIN4 / COIN3 on SERVICE12_A bits 2 / 3 and COIN2 / COIN1 on EXTRA3 bits 2 / 3 (the US cabinet's per-player chutes); the World set has two. std2's coin routing for this set (input_profile) must be decided and verified with mp_isolation before it ships: NOT done",
+  "hiscore_status": "INHERITED and accepted (S2 2026-12-24): parent arabfgt score PASS (f194a645); no differing byte is score code, table RAM or layout; own save tag; save isolation PASS (V050-REGIONAL, arabfgtu score inheritance)",
+  "expected_sums": {
+    "sum0": "438ff7c6",
+    "fl0": "057560b0",
+    "sum1": "3e006aa7",
+    "fl1": "22a841a6",
+    "sum2": "9c719bd6",
+    "fl2": "5eab12d1"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data; slot 2 = the tiles + the descrambled V25 program); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release std2 build (b_std2_r05): seat isolation in its own settings: factory 4P INDIVIDUAL (F2c mpcheck PASS, 12 observations, 0 wrong, 0 missing; exact per-seat counter deltas +2 / -2, none + p1..p4) and 2P INDIVIDUAL (2I2c mpcheck PASS; exact counter deltas PASS, Codex V050-FULL r2 #5), one-credit negchecks PASS (2 credits to start); 2C / 4C / 4I by the parent matrix + program identity (V050-REGIONAL section 2); routing bench tb_s2_af_route PASS; operator menu (menu_ref against MAME's rendering of arabfgtu's menu + op_menu_check PASS); Arabian Fight ships no factory EEPROM (erased = release configuration); evidence V050-REGIONAL.md and core build_roms.py pin (e72998d)",
+  "hiscore": {
+    "wram_offset": "8300",
+    "bytes": 74,
+    "first_byte": "53",
+    "marker_byte": "17",
+    "marker_offset": "45",
+    "tag": "0025"
+  },
+  "hiscore_note": "ranking: work RAM 0x208300, one block = MAME hiscore.dat (208300, 0x49 bytes, start 0x53, 0x208345 = 0x17); 74 bytes (even length); headless MAME census (lib/ana README, 'Arabian Fight score table'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. EEPROM holds settings only.",
+  "coin_chute": {
+    "eeprom_word": 11,
+    "bit": 8,
+    "individual_value": 1
+  },
+  "coin_chute_note": "measured 2026-12-21 (INT-C) on headless MAME 0.289 in the game's own test menu, diffing the saved EEPROM ([H]-equivalent for the program, not hardware): COIN ASSIGNMENTS > COIN CHUTE TYPE is EEPROM word 11 bit 8 (high byte 0x01 = INDIVIDUAL, 0x00 = COMMON); GAME & SYSTEM SETTING > cabinet type is word 12 bits 1:0 (0 = 2P, 2 = 4P; the menu offers only 2P and 4P); the same layout in arabfgtu and arabfgtj (factory: US 4P INDIVIDUAL, Japan 2P COMMON). Coin lines per player (MAME, each chute alone, credit counters read on screen): INDIVIDUAL 4P: 8255 PC b3 / PC b2 / SERVICE12 b3 / SERVICE12 b2 credit players 1 / 2 / 3 / 4; INDIVIDUAL 2P: only SERVICE12 b3 / b2, players 1 / 2; COMMON: only SERVICE12 b3 / b2, one shared credit; the PC lines are ignored. This is the Golden Axe / Spider-Man rule (an N-player cabinet counts the last N lines; u1_controls CB wiring): no new RTL",
+  "cabinet": {
+    "eeprom_word": 12,
+    "low_bit": 0
+  },
+  "cabinet_note": "see coin_chute_note",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags, as spidman / spidmanu / spidmanj 1 / 2 / 3; 0x21-0x28 reserved for the v0.5.0 regional clones: radmu 21, radru 22, radrj 23, slipstrmh 24, arabfgtu 25, arabfgtj 26, orunnersu 27, orunnersj 28)"
+}

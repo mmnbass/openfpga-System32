@@ -1,0 +1,3292 @@
+{
+ "profiles": {
+  "a3": {
+   "blobs": {
+    "experiments/D2-pocket-top/gen_d2.py": {
+     "head": "60c7712280d7ef530114bbe0c596a8f33515132e",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "3e5e42b4d7e834b41a5b2b714210d5bba56e9a7a"
+    },
+    "experiments/D2-pocket-top/pocket/d2_project_check.py": {
+     "head": "b2e63adf0fed26e36a8701704960ff20b5dafb6d",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "1d15270cfc0d0a5d7b09673290e96c87175c31c2"
+    },
+    "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": {
+     "head": "24532418ce8897a6ef3dd0c80bd2455caceee2eb",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "51aea26313f1d12c2f4caa98a705530c9fa6a041"
+    },
+    "experiments/D2-pocket-top/pocket/synth_settings.py": {
+     "head": "92e7d99435f5b63df79a786b2f6aec672fb2295a",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "bf4731e108ac7b39e9ecf0f435b6c57d60e90063"
+    },
+    "experiments/U1-universal/prof_derive.py": {
+     "head": "d39b3a0222567210186c8d77c55d096bcce19c13",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "a4496627dbd6fc5bf356f2a19c5a3f790533b341"
+    },
+    "experiments/U1-universal/u1_cfg.py": {
+     "head": "6c3254e647fa67d27a8ad9cc82771080c5fc4822",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "2c7df7a6b17670d9c2eee19ce57e409b811acc29"
+    },
+    "experiments/U10-throughput/u11_image_check.py": {
+     "head": "deda1708b54e9b89ada4c3d854bd89db2c5b9a1b",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "cb0a1b45d36b2e02a9a3818b4215f9080dd60dd9"
+    },
+    "tools/microcode_pin.py": {
+     "head": "95e6621493d8fe6875024fbdb88e7ac1dbca17f7",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "5b1e1e31d2ca6589bfa924d712c8dcc650f93174"
+    }
+   },
+   "tool_fields": {
+    "microcode.builder_sha256": {
+     "public": "91a5f6ad5a4049c6e14d5852b6ee4375e9bab9b566242f028b73e2d43cf5462e",
+     "reference": "2b65eeecdc35dbbeeeb75dad9353a03f7e45e8eba55cad462025ca83a19af0f0",
+     "tool": "experiments/M1-functional/m1_m11_microcode.py"
+    }
+   },
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "m1_m11_microcode.py": {
+       "fitted": [
+        "100644",
+        "blob",
+        "d013d2aa4a52d802f5d649319e93dd4978c28da2"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "4fb7198084aee1df32a0e1e106b02f663df47915"
+       ],
+       "reason": "the microcode builder, updated after this fit (merge of the m32 builder); it rebuilds the three images byte-identically (public pin check; C4 hashes the images)"
+      },
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "82967e068ad40b84188cb7d4a522204085051da7"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "ana_io.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "699c8e0b5cde8137588af37061d504686dd3c6fd"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "8bcf39e37f1f5f0602701a3149d973df12e34cda"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "f2d34512018a67740fa61fb14929d50bc6f797ac"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "978f05324b47c875336e70a8eddcb619b18f1353"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "aee0f84ba6965f87307d7442011723ab08c1af2f"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v25_cpu_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "d88d04dd59ca2c4d62d470fda2064b4925570c3d"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v60_bus_fm_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "b892daba79fc92e55c11d55f21be4bb5ee5ef7a3"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "std2_p5_owner.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "87365d2b10cae95b8e876563b19b39b8c043a4b5"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_hiscore_n.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "799c4a9b82ecf4613d08115af840dbf18b0ff5ab"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "26dc8a67fe29e5b022477d9040464777e3624c17"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  },
+  "ana": {
+   "blobs": {},
+   "tool_fields": {},
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "2feadd4270ca4aa8ae8c1aaf4c4f34511783b19b"
+    },
+    "experiments/U1-universal/games_ana": {
+     "differs": {
+      "jparkj.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "0d6a954ba26dc02439ba9f262e03872f6383f93f"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "jparkja.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "19b7f63b6e73b7a10e284df0db6f86b87306148b"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "jparkjc.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "275b133e85418126762c07c49499df155cefbe0a"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "radmu.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "d2984b7647dcd5456fe78531498b532d93bd9f80"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "radrj.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "31b6af80f36f197647938544f25bb9b5a8a3f627"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "radru.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "bdcc85b7e67e54cfc7256157bf7d90aa1c665ce5"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "slipstrmh.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "3f68a84b23a4f20acc91a2f58165172b4fdff9c9"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      }
+     },
+     "head": "550eeae1ba768d7dd8bd77147f5b43e397d73c75",
+     "reference": "21b8c02d8984405ff8cd2dd9cda30fa471d393af"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "3975932173d079774a4dab4de4cd86ed318ad4a3"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  },
+  "fx": {
+   "blobs": {
+    "experiments/D2-pocket-top/gen_d2.py": {
+     "head": "60c7712280d7ef530114bbe0c596a8f33515132e",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "3e5e42b4d7e834b41a5b2b714210d5bba56e9a7a"
+    },
+    "experiments/D2-pocket-top/pocket/d2_project_check.py": {
+     "head": "b2e63adf0fed26e36a8701704960ff20b5dafb6d",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "1d15270cfc0d0a5d7b09673290e96c87175c31c2"
+    },
+    "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": {
+     "head": "24532418ce8897a6ef3dd0c80bd2455caceee2eb",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "51aea26313f1d12c2f4caa98a705530c9fa6a041"
+    },
+    "experiments/D2-pocket-top/pocket/synth_settings.py": {
+     "head": "92e7d99435f5b63df79a786b2f6aec672fb2295a",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "bf4731e108ac7b39e9ecf0f435b6c57d60e90063"
+    },
+    "experiments/U1-universal/prof_derive.py": {
+     "head": "d39b3a0222567210186c8d77c55d096bcce19c13",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "a4496627dbd6fc5bf356f2a19c5a3f790533b341"
+    },
+    "experiments/U1-universal/u1_cfg.py": {
+     "head": "6c3254e647fa67d27a8ad9cc82771080c5fc4822",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "2c7df7a6b17670d9c2eee19ce57e409b811acc29"
+    },
+    "experiments/U10-throughput/u11_image_check.py": {
+     "head": "deda1708b54e9b89ada4c3d854bd89db2c5b9a1b",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "cb0a1b45d36b2e02a9a3818b4215f9080dd60dd9"
+    },
+    "tools/microcode_pin.py": {
+     "head": "95e6621493d8fe6875024fbdb88e7ac1dbca17f7",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "5b1e1e31d2ca6589bfa924d712c8dcc650f93174"
+    }
+   },
+   "tool_fields": {
+    "cs_split.image_check.tool_sha256": {
+     "public": "61ff523c8f41f7087557fe723b7ff3c579a41a9a9adab816168386d1d3b082b7",
+     "reference": "14d5098ff5000890b9870e4ef77a6e191b9ef0227ec06ca535dc8981133e07a3",
+     "tool": "experiments/U10-throughput/u11_image_check.py"
+    },
+    "microcode.builder_sha256": {
+     "public": "91a5f6ad5a4049c6e14d5852b6ee4375e9bab9b566242f028b73e2d43cf5462e",
+     "reference": "2b65eeecdc35dbbeeeb75dad9353a03f7e45e8eba55cad462025ca83a19af0f0",
+     "tool": "experiments/M1-functional/m1_m11_microcode.py"
+    }
+   },
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "m1_m11_microcode.py": {
+       "fitted": [
+        "100644",
+        "blob",
+        "d013d2aa4a52d802f5d649319e93dd4978c28da2"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "4fb7198084aee1df32a0e1e106b02f663df47915"
+       ],
+       "reason": "the microcode builder, updated after this fit (merge of the m32 builder); it rebuilds the three images byte-identically (public pin check; C4 hashes the images)"
+      },
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "82967e068ad40b84188cb7d4a522204085051da7"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "ana_io.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "699c8e0b5cde8137588af37061d504686dd3c6fd"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "8bcf39e37f1f5f0602701a3149d973df12e34cda"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "f2d34512018a67740fa61fb14929d50bc6f797ac"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "978f05324b47c875336e70a8eddcb619b18f1353"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "aee0f84ba6965f87307d7442011723ab08c1af2f"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v25_cpu_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "d88d04dd59ca2c4d62d470fda2064b4925570c3d"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v60_bus_fm_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "b892daba79fc92e55c11d55f21be4bb5ee5ef7a3"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "std2_p5_owner.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "87365d2b10cae95b8e876563b19b39b8c043a4b5"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_hiscore_n.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "799c4a9b82ecf4613d08115af840dbf18b0ff5ab"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "26dc8a67fe29e5b022477d9040464777e3624c17"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  },
+  "m32": {
+   "blobs": {
+    "experiments/U1-universal/prof_derive.py": {
+     "head": "d39b3a0222567210186c8d77c55d096bcce19c13",
+     "reason": "updated after this fit (v0.5.0 full scope: the ana top's CFG_DROP_LOAD parameter); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "bc17d3a0d28ddd5656bab5ab54501a59fa40a2f5"
+    }
+   },
+   "overlays": {
+    "experiments/U1-universal/rtl/u1_hiscore_n.sv": {
+     "blob": "44bce76f74f0df124dc04768eb2cebcb07b2fab0",
+     "overlay": "experiments/M32-profile/fitted-source/u1_hiscore_n.sv",
+     "reason": "COMPILED by m32 and changed after this fit (parameter CFG_DROP_LOAD, default 0, set only by the ana top; with m32's parameters the old and new text are formally equivalent). The fitted text is kept in this tree as experiments/M32-profile/fitted-source/u1_hiscore_n.sv (same blob as the fitted tree's): it is copied over this file to rebuild m32.rbf_r, and verify_release_inputs.py accepts exactly that replaced file (overlay, checked)",
+     "sha256": "27025e723bbce4f7fe65bdca30c392dfe9eee6d3977aec4f8f810065fdc48434"
+    }
+   },
+   "tool_fields": {},
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "2feadd4270ca4aa8ae8c1aaf4c4f34511783b19b"
+    },
+    "experiments/M32-profile/games_m32": {
+     "differs": {
+      "orunnersj.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "4935e77ab4a96207574ee943986eda3945a44bec"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "orunnersu.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "f328172df5d090d5a700bde767f4729af9aabd41"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      }
+     },
+     "head": "2f0e665f8743b9a16e2d26159b34751309e2e862",
+     "reference": "027e73a588bcefd6f99eeeb279e3a20c2bef5fa4"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "ana_io.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "acb85696d7d194ca901f48618bec63c3e5cacd9f"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "699c8e0b5cde8137588af37061d504686dd3c6fd"
+       ],
+       "reason": "changed after this fit for the v0.5.0 full-scope ana rebuild (Jurassic Park coin chutes and mouse Start; release/s32-v0.5-full 940f5836); not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_ana.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "e09108e7f32a79169630006421c5a2fc64821652"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "8bcf39e37f1f5f0602701a3149d973df12e34cda"
+       ],
+       "reason": "changed after this fit for the v0.5.0 full-scope ana rebuild (Jurassic Park coin chutes and mouse Start; release/s32-v0.5-full 940f5836); not in this profile's file list (C4)"
+      },
+      "u1_hiscore_n.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "44bce76f74f0df124dc04768eb2cebcb07b2fab0"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "799c4a9b82ecf4613d08115af840dbf18b0ff5ab"
+       ],
+       "reason": "COMPILED by m32 and changed after this fit (parameter CFG_DROP_LOAD, default 0, set only by the ana top; with m32's parameters the old and new text are formally equivalent). The fitted text is kept in this tree as experiments/M32-profile/fitted-source/u1_hiscore_n.sv (same blob as the fitted tree's): it is copied over this file to rebuild m32.rbf_r, and verify_release_inputs.py accepts exactly that replaced file (overlay, checked)"
+      },
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "cd795aef3ba9b8370d5ff8f3d54b3113fbcfb734"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  },
+  "std": {
+   "blobs": {
+    "experiments/D2-pocket-top/gen_d2.py": {
+     "head": "60c7712280d7ef530114bbe0c596a8f33515132e",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "3e5e42b4d7e834b41a5b2b714210d5bba56e9a7a"
+    },
+    "experiments/D2-pocket-top/pocket/d2_project_check.py": {
+     "head": "b2e63adf0fed26e36a8701704960ff20b5dafb6d",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "1d15270cfc0d0a5d7b09673290e96c87175c31c2"
+    },
+    "experiments/D2-pocket-top/pocket/prepare_quartus_d2.py": {
+     "head": "24532418ce8897a6ef3dd0c80bd2455caceee2eb",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "51aea26313f1d12c2f4caa98a705530c9fa6a041"
+    },
+    "experiments/D2-pocket-top/pocket/synth_settings.py": {
+     "head": "92e7d99435f5b63df79a786b2f6aec672fb2295a",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "bf4731e108ac7b39e9ecf0f435b6c57d60e90063"
+    },
+    "experiments/U1-universal/prof_derive.py": {
+     "head": "d39b3a0222567210186c8d77c55d096bcce19c13",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "a4496627dbd6fc5bf356f2a19c5a3f790533b341"
+    },
+    "experiments/U1-universal/u1_cfg.py": {
+     "head": "6c3254e647fa67d27a8ad9cc82771080c5fc4822",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "2c7df7a6b17670d9c2eee19ce57e409b811acc29"
+    },
+    "experiments/U10-throughput/u11_image_check.py": {
+     "head": "deda1708b54e9b89ada4c3d854bd89db2c5b9a1b",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "cb0a1b45d36b2e02a9a3818b4215f9080dd60dd9"
+    },
+    "tools/microcode_pin.py": {
+     "head": "95e6621493d8fe6875024fbdb88e7ac1dbca17f7",
+     "reason": "updated after this fit (release/s32-v0.5: the ana / std2 / m32 profiles merged, Codex V050-PUB fixes); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "5b1e1e31d2ca6589bfa924d712c8dcc650f93174"
+    }
+   },
+   "tool_fields": {
+    "microcode.builder_sha256": {
+     "public": "91a5f6ad5a4049c6e14d5852b6ee4375e9bab9b566242f028b73e2d43cf5462e",
+     "reference": "2b65eeecdc35dbbeeeb75dad9353a03f7e45e8eba55cad462025ca83a19af0f0",
+     "tool": "experiments/M1-functional/m1_m11_microcode.py"
+    }
+   },
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "m1_m11_microcode.py": {
+       "fitted": [
+        "100644",
+        "blob",
+        "d013d2aa4a52d802f5d649319e93dd4978c28da2"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "4fb7198084aee1df32a0e1e106b02f663df47915"
+       ],
+       "reason": "the microcode builder, updated after this fit (merge of the m32 builder); it rebuilds the three images byte-identically (public pin check; C4 hashes the images)"
+      },
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "82967e068ad40b84188cb7d4a522204085051da7"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "ana_io.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "699c8e0b5cde8137588af37061d504686dd3c6fd"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "8bcf39e37f1f5f0602701a3149d973df12e34cda"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "f2d34512018a67740fa61fb14929d50bc6f797ac"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "978f05324b47c875336e70a8eddcb619b18f1353"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_core_d2_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "aee0f84ba6965f87307d7442011723ab08c1af2f"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v25_cpu_std2.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "d88d04dd59ca2c4d62d470fda2064b4925570c3d"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "derived/s32_v60_bus_fm_ana.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "b892daba79fc92e55c11d55f21be4bb5ee5ef7a3"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "std2_p5_owner.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "87365d2b10cae95b8e876563b19b39b8c043a4b5"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_hiscore_n.sv": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "799c4a9b82ecf4613d08115af840dbf18b0ff5ab"
+       ],
+       "reason": "added after this fit for the ana / std2 profiles or the fixed score engine; not in this profile's file list (C4)"
+      },
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "26dc8a67fe29e5b022477d9040464777e3624c17"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  },
+  "std2": {
+   "blobs": {
+    "experiments/U1-universal/prof_derive.py": {
+     "head": "d39b3a0222567210186c8d77c55d096bcce19c13",
+     "reason": "updated after this fit (v0.5.0 full scope: the ana top's CFG_DROP_LOAD parameter); the profile's generated files (C1 gen_dir_files), every compiled source and project file and the three microcode images (C4) are byte-identical to the fit's",
+     "reference": "bc17d3a0d28ddd5656bab5ab54501a59fa40a2f5"
+    }
+   },
+   "tool_fields": {},
+   "trees": {
+    "experiments/M1-functional": {
+     "differs": {
+      "results/r4b_identity_2026-11-04.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "c89b34331d7cebd63009aa35ba6c2d43c04df77c"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "9926f4b65f28e4787828eeaa5067a39fcdc15509"
+       ],
+       "reason": "research log, a local home path replaced by <repo> (read by no build step)"
+      }
+     },
+     "head": "daf7d9c1bdca41148d44562ed350365e2f12c73d",
+     "reference": "2feadd4270ca4aa8ae8c1aaf4c4f34511783b19b"
+    },
+    "experiments/U1-universal/games_std2": {
+     "differs": {
+      "arabfgt.json": {
+       "fitted": [
+        "100644",
+        "blob",
+        "e4b1c51aed4b3d46ed5c06783b0b1a7a6ac61f6f"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "01ee10359e6b910fb985703d277cb1f85d21996a"
+       ],
+       "reason": "game data for the Game file configuration (u1_cfg.py), not a bitstream input: coin_chute {11, 8, 1} and cabinet {12, 0} added after the fit (INT-A, ec5de00a; without them the parent routed every coin as COMMON); not in the profile's file list (C4)"
+      },
+      "arabfgtj.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "7051a0d94bccee0d0d0d04b244fdb72fb7a22896"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      },
+      "arabfgtu.json": {
+       "fitted": null,
+       "public": [
+        "100644",
+        "blob",
+        "c3407472600d9b5dd297dad1f2eba47deb92605d"
+       ],
+       "reason": "game data of a regional version (v0.5.0 full scope), added after this fit: the input of its Game file configuration (u1_cfg.py), not a bitstream input; not in the profile's file list (C4)"
+      }
+     },
+     "head": "5b4f1eecddbfff5d812ef174d5a1a222fbb81a8b",
+     "reference": "80d72c2ec8dfd0907eff01fcf766142bf079af77"
+    },
+    "experiments/U1-universal/rtl": {
+     "differs": {
+      "ana_io.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "acb85696d7d194ca901f48618bec63c3e5cacd9f"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "699c8e0b5cde8137588af37061d504686dd3c6fd"
+       ],
+       "reason": "changed after this fit for the v0.5.0 full-scope ana rebuild (Jurassic Park coin chutes and mouse Start; release/s32-v0.5-full 940f5836); not in this profile's file list (C4)"
+      },
+      "derived/d2_core_top_ana.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "e09108e7f32a79169630006421c5a2fc64821652"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "8bcf39e37f1f5f0602701a3149d973df12e34cda"
+       ],
+       "reason": "changed after this fit for the v0.5.0 full-scope ana rebuild (Jurassic Park coin chutes and mouse Start; release/s32-v0.5-full 940f5836); not in this profile's file list (C4)"
+      },
+      "u1_hiscore_n.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "44bce76f74f0df124dc04768eb2cebcb07b2fab0"
+       ],
+       "public": [
+        "100644",
+        "blob",
+        "799c4a9b82ecf4613d08115af840dbf18b0ff5ab"
+       ],
+       "reason": "changed after this fit (parameter CFG_DROP_LOAD, default 0, set only by the ana top; Codex V050-PUB R2-1); not in this profile's file list (C4)"
+      },
+      "u1_in_diag.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "5324eee41cac861188bad5d3249f9c54d5559e4c"
+       ],
+       "public": null,
+       "reason": "the private input readout (research diagnostic, never in a release build); not compiled"
+      }
+     },
+     "head": "3e76ab9289b84338a61af585c8f8b062f3d8341f",
+     "reference": "cd795aef3ba9b8370d5ff8f3d54b3113fbcfb734"
+    },
+    "experiments/WC-sim/rtl": {
+     "differs": {
+      "wc_v25_stub.sv": {
+       "fitted": [
+        "100644",
+        "blob",
+        "2ce452f00ed3e50979d4d526cb0c37b80af86648"
+       ],
+       "public": null,
+       "reason": "research simulation stub that quotes the V25 handshake text (O5); not compiled"
+      }
+     },
+     "head": "2ecbccb9a73ca40882099a95cd10a7fef309cda8",
+     "reference": "f193239f74fee40ad422f4b866e4ab7b15156832"
+    }
+   }
+  }
+ },
+ "schema": 1,
+ "trees": {
+  "027e73a588bcefd6f99eeeb279e3a20c2bef5fa4": [
+   [
+    "100644",
+    "blob",
+    "49aeb430c71db124d9eed46cc17ecc0e36d5fc8f",
+    "orunners.json"
+   ]
+  ],
+  "21b8c02d8984405ff8cd2dd9cda30fa471d393af": [
+   [
+    "100644",
+    "blob",
+    "76f810e63b57d18a305add88564b08d8f16797f3",
+    "jpark.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "cd7cc2e208c8b2292edaad9e14ac38cfa6f371a1",
+    "radm.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "e82bf7f1bfd43dc3da439a4ad5320d0c0b7b85d8",
+    "radr.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "e4c017012ebfcdc942fbf4df30b89d63ba000624",
+    "slipstrm.json"
+   ]
+  ],
+  "26dc8a67fe29e5b022477d9040464777e3624c17": [
+   [
+    "100644",
+    "blob",
+    "79db061e04173a5521e48d0f7a05402463862ee5",
+    "derived/d2_core_top_a3.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "90328c5339cba5db4a8521c68a20e5288dff6577",
+    "derived/d2_core_top_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ea7eac6b3fd7765952ff333cd50161f171b2c84",
+    "derived/d2_core_top_rel.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "92b3d8d034b28f70019241fe0edfee8fbc011dde",
+    "derived/d2_core_top_std.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6070c0a2a15499ac754f892af575ce0c890c0a75",
+    "derived/d2_core_top_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ad92b7d026b03c7173928118570bc9e131365452",
+    "derived/s32_core_d2_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ce6d7faeffe6ff663684e8f86bb90f0ef432fa24",
+    "derived/s32_core_d2_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "9529a149d49e3311aa3325764d6568664f40df12",
+    "derived/s32_sprite_u1.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ff775129baede89c1e42ca92b8ba8591e34123fe",
+    "derived/s32_v60_bus_fm.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6ff7db7c1c5fc3a7c9830c133f20552763d9c610",
+    "derived/s32_v60_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "23a60532459a7729ac0ee42929476c9aefb05972",
+    "derived/sp_sdram_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "45acc3bb4a84c9ee2f81a34c6af4fad5f189aab2",
+    "derived/u1_sram_mode_dr.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "29a53e20751d8a8027eae016b48b2e45d7bd8948",
+    "derived/v2_core_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "deae4b503b8c72330296673b78c6e3f998706791",
+    "derived/v2_decode_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cb9bcf3845cab0490ac606b336add8a4c7128591",
+    "derived/v2_useq_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1104ed2e04b80e7ce72970b612cd7e924990c22e",
+    "fx_controls.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1b8c2cf00eaa4a0a4a5014b03fd6b15cb85ea657",
+    "fx_opreq.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1943c9b9a25a62f269c632496b5e862c09ac6a02",
+    "fx_pr_hold.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e509792b475e237e4edc9dc308e71b65f6f7125e",
+    "u1_analog.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e32efb135c7e8a6bbfd990b4d427b4909fe6169a",
+    "u1_board_cfg.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cc5792938af070f9bfef4d42e5d0308c97af2099",
+    "u1_cdc_word.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "4bc22ec94ca75d24dcfea29cdc49e3c83188b94a",
+    "u1_gun.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e07ed3469a83f3e6738934a4683ddf21d7421b1a",
+    "u1_hiscore.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "5324eee41cac861188bad5d3249f9c54d5559e4c",
+    "u1_in_diag.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1066f568fb62c722f216c83d375023550f6ccf35",
+    "u1_save_rd.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b731775707f80bb1451929df3d878811ee5b6eb4",
+    "u1_spr_eng_if.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6d647da89a6bb796f36e7afcf91e68c0524292d4",
+    "u1_sram_arb.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "82422bb54c495f0d08678d9804195a824b9b1065",
+    "u1_v25_text.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "27c4ca0e29df0e79c74f7ef41388f6141b0aeca8",
+    "u1_video.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "d12e57b6e786ca682d191bd1b032a775614b638d",
+    "u1_wram_pr.sv"
+   ]
+  ],
+  "2feadd4270ca4aa8ae8c1aaf4c4f34511783b19b": [
+   [
+    "100644",
+    "blob",
+    "ac09f954503b9936bbc2671e39fd85dc83a00ace",
+    "README.md"
+   ],
+   [
+    "100644",
+    "blob",
+    "49e3366f9bdd0e6d5d1e8a33629a4b3b33578fc7",
+    "b1_lane_mutant.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "ba65b44d1a2649e9e067aa5dce5eaa5b2478f4df",
+    "b1_s0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "2904e2b4abde7470b7d907e6c761b2aca7c8bfc8",
+    "b2_build.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "4829efba52c3d0a6d820277fdeb9816ce6babce7",
+    "b2_lane_mutant.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "946fd852398c02ce60477ad636870dbaadcccd15",
+    "b2_s0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "e7cf0e6b0c243fbb09b9460c54093485177f953c",
+    "b2_wc.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "000f6af4547f300ac49285efcb0668c6bedf4d83",
+    "b3_reach.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "e7c65a444a56f3f25097aadfd624d57a66267849",
+    "c1_s0.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "920dbbcc984f5dd0e52320bbad04fbcd55420c35",
+    "d1_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "e736f1c0723594c9a5c342b962b43be567a40124",
+    "dbcc_boundary_progs.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "33be41c9740caee34bf7e00b13e7e62ed940a6e7",
+    "m11_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3e6f3f4be2167f74e8f4fc9df45d6522d402e0a2",
+    "m1_b1.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "ed2c015ea28eb6d3f12a2e1cafd0e6b8dd65d4f1",
+    "m1_b2.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8015844650bb5879b79c66f5edf1e1bc69a33f4f",
+    "m1_b3_sub.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "4a52840e10e4e825d6b072e3831fa73cda0a05c4",
+    "m1_compare.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "560407dd1e61d0b6d37ce01e4b8a4944fc325b28",
+    "m1_costs.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "d83ab6e43541f5ca03404ec8f4ab443511b5527b",
+    "m1_directed.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "70f5db40d38390232965fc336027f83050671cee",
+    "m1_image.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8306fb0ce359d32250192c352abf184430743645",
+    "m1_lockstep.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c1e3a2596406ab496514f138fc5db388df281cf6",
+    "m1_m11.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "4fb7198084aee1df32a0e1e106b02f663df47915",
+    "m1_m11_microcode.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "014b8d1c35bbdfec809a61ad1cfca7dadc6258eb",
+    "m1_m12.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f35b3fe67d82d480573734b6cc3147bfd53dd3d9",
+    "m1_microcode.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "bfd452b54c908890adfc31cde50e26e1ee7cde60",
+    "m1_probe_movea.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "b0464f1bc6a1423926fca3f0b3cb4a787296befc",
+    "m1_r1.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "45ff33ae44568c2466db9fc3097f387078f4820e",
+    "m1_r1_check.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "1318543b5c3ef8b432ee96e5dd89be5a2c14e5c2",
+    "m1_r1_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8324d4482b96207d998d0eb0e6eac66d18202b81",
+    "m1_r1b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8f62788afb8b142eae3a297d297e622424ae01e8",
+    "m1_r2.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "da4628e63ef5d74aab58de34c544d5efe97bdb00",
+    "m1_r2_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "91cfca98f6761f03bf2157125a63f426b272bef6",
+    "m1_r2_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "db853fb57bf117cb2ca2ec3f31ec4b9b3b99e949",
+    "m1_r2a_catchers.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c941948591c2807185afd9f54136cba7f5c33381",
+    "m1_r2b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "78fbec639371b89c127a3ee49e28eb51ac7f51e3",
+    "m1_r2b_simbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ae4ba8e99a9ecfe9dc25401f138236e46e8f8be",
+    "m1_r3.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "0a743adefa0a97ab43c520f07db1a080edf656be",
+    "m1_r3_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "b81caf8ec46e97319260aba08001f672d1357fa1",
+    "m1_r3_fixture.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c5880d7188be740326eeac6b30d3520d7d1cd7a5",
+    "m1_r3_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "bbd0a497fe3ac17069425b6c68c7a564f8b1aa70",
+    "m1_r3a_catchers.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "ee3cee7e4ce8219ffb02b6596320016e304add3d",
+    "m1_r3a_identity.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "fb81cf0eaa183a8f65434d0abfc2b7db7be93cd6",
+    "m1_r3a_negctl.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3bccfcb647817dd8422fe61879faa48ab9074dd2",
+    "m1_r3a_s0.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "533649a3fa83da186139a0afc767a23470cc204f",
+    "m1_r3b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "642f1be874926b84a8344f5b4a1cdbaa753e3653",
+    "m1_r3b_simbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "5742bb787c15889f3d86ff88a9fa164486062216",
+    "m1_r4.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f4abf8bdcc961ad70a3b3f57ddadf9345ce1e76a",
+    "m1_r4_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "a3ba6c3b018020ae7ba851725f850544be717431",
+    "m1_r4_fixbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "2afd4f426b1ff96aea73f3973b574dce981ffd2e",
+    "m1_r4_fixture.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f1f9facc749edf554f009be619b060ada66d53c8",
+    "m1_r4_identity.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f6a53cb25d22e5d9e3a61f119243b8819f0d0a64",
+    "m1_r4_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "1d283bee0142242d463dfdffb4fdd3fa01c2de7f",
+    "m1_r4_s0.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "02892a93a7a7d5f6182ed46f667c7d62ca6586dd",
+    "m1_r4_tagscan.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "503e45c466ae22607343ab23a1e6025a8356ce65",
+    "m1_r4b_mutants.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "20e113098e665aa687add59ce765b1a58b39b01d",
+    "m1_ref.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "df2adc35aa3c3d556431483133e7265e8a4a0b81",
+    "m1_ref_ext.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "9aa2a55a16a9fd7a57822fb53e2d9c1f9b896d53",
+    "mc_basebits.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "5ccea4081d19e8fe9a345668ad9de3e7f84f1794",
+    "mc_pack.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "720ed759184331e6976416dcb3979ef9f8e9f8e4",
+    "ref/compare.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "4046fd76c78366552b345a097b845dc5dde21fe6",
+    "ref/gen_diff_program.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3079ceb74f3cfa7cff78fc78d482152154190911",
+    "ref/v60_ref.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8412aa287a3713bcdf09daf62b62419ddd5bb5ee",
+    "results/b1_costs_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "37065a30a67fc954144bf906d086d31cb731ef00",
+    "results/b1_results_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "7f4e76769e14b3863f0e2128c6b4042f29481f84",
+    "results/b1_s0_result_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "01ce3253945231715769dea2fd337602015f88a8",
+    "results/b3_results_2026-11-05.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "0826bd78c41672a3c2b9b6d3cdcbf95eda0ec4ee",
+    "results/c1_results_2026-11-05.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "e38b220095e56a692c521a7491b9d0bf45c349a9",
+    "results/r1a_final_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "d705dca99830605bd53370eaf183f0c5e0fc151d",
+    "results/r1b_costs_delta_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "a9a32ea2ed3ead0be07a7c5af2e8e1d7d62bb455",
+    "results/r1b_final_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "6927f17a8ec3ee0a3b3aa27cc90318971e034f57",
+    "results/r1b_s0_result_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "fda08e3a559488980a4b8d7db89693a75984ce85",
+    "results/r2a_pre_r2_fixture_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "172a086f718487bdadf77880c71a7e3377c073ac",
+    "results/r2a_table_pins_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "eeb6997810ad154b8a71ae671da7e8d36a01e1f1",
+    "results/r2a_verification_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "c7bfa1ea365eb52344b60f4d9bce74d23b3e609c",
+    "results/r2a_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "2eef686984008b6bcc1f4430e73dc3033b395fcf",
+    "results/r2b_costs_default_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "2d9145d892a48993d776f6c067c0349c66b5b877",
+    "results/r2b_mutants_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "2fdeb66067ceda613c07981b8fcc125d8ad6afb8",
+    "results/r2b_s0_check_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "537517a14a1d6d194597208260dd9c34b95242bb",
+    "results/r2b_s0_result_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f82d7b996db1ede0bb2043c208ed0e7ae5131cf0",
+    "results/r2b_verification_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f3698589d6f58bbe7051fb32dff0c095473583d4",
+    "results/r2b_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "aa7869612260a46517c886c6c29cdbe3735b8ee7",
+    "results/r3a_fixes2_verification_2026-10-30.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "0a5abc96f43b8a2a080081176ed8e755e68fbdf3",
+    "results/r3a_fixes2_verification_2026-10-30.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "777de2cf72a667ca5299b88cbb277523acf5dc93",
+    "results/r3a_fixes3_verification_2026-10-31.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "e9287150858709a106d145861c50dd64f26163d6",
+    "results/r3a_fixes3_verification_2026-10-31.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "39149d5d5c2f830e49c7e84deb8624662e17ac22",
+    "results/r3a_fixes4_verification_2026-11-01.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "782733eeafba285518c02a1883ab909a70c5f907",
+    "results/r3a_fixes4_verification_2026-11-01.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "5a70a5659ed83e565c930a92ad275d6e41e226bd",
+    "results/r3a_fixes5_verification_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7910377b4cf0cda5bbd90274fd8b6f1c2ce57e79",
+    "results/r3a_fixes5_verification_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ae619b2e0b8ccfdaea71fc1a932680304ae2fd1",
+    "results/r3a_fixes_verification_2026-10-30.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "2fbe4e0ba44461d929172c0d46851b00dfce7ed1",
+    "results/r3a_fixes_verification_2026-10-30.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "3857dbfeb76d5cfc85f7728c263030ed1cde6e94",
+    "results/r3a_frozen_expectations_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "4f21d39a71cd0e9b1db8d04ec4f0290f0b6dfde8",
+    "results/r3a_pre_r3_fixture_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f8f0cde4163f7a97a69d43f6f010e6355bf62853",
+    "results/r3a_table_pins_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7e282f36cf288c552c6f23912f5a3af710702367",
+    "results/r3a_verification_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "be52aad6b2a41f02c9f8e9d476571bf9483c7595",
+    "results/r3a_verification_2026-10-29.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "dc363c1b5f5c4277f71ab5a31a14735336f60c99",
+    "results/r3b_costs_default_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "14d3b67c795118005a9d5b840b8eeb72ce07bd59",
+    "results/r3b_mutants_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7e7d1eb9e10c12fa7749d166baa33c76996d0d63",
+    "results/r3b_results_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "3461c9c68e7b8ab9932f3fe506283de499e26534",
+    "results/r3b_results_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "1fb93f44e7d9e2314442e23245618ac4fb19477f",
+    "results/r3b_s0_result_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "61529ada5402424527d7a540324176b2686f59dd",
+    "results/r4a_frozen_expectations_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "3a2808de8a798aab500292a620ba3914a4b1bdfd",
+    "results/r4a_pre_r4_fixture_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "59d56d7b5e74f4bbee316af587879c85889f2a3e",
+    "results/r4a_table_pins_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "83f4f806faecc89ee443bb925642bb959c923009",
+    "results/r4a_tagscan_pre_r4_builder_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "396f504e6849bf0bdaa7aba459429d9aa95a0917",
+    "results/r4b_costs_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "080529b5c7086e94f8144141c7d20cad83cce461",
+    "results/r4b_costs_per_instruction_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "c89b34331d7cebd63009aa35ba6c2d43c04df77c",
+    "results/r4b_identity_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "71eaad7a6a41ee08d71bb7727d352f635bf7ded6",
+    "results/r4b_mutants_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "aff49c518c70223cacdde398ce1a01fffda05443",
+    "results/r4b_results_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "8e12d0e0d24ff24801162b4a3694e3c935b7577b",
+    "results/r4b_results_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "b63dc82bf67f8f173aedeaaa1d831329c120fa41",
+    "results/r4b_s0_result_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "5ea707933235a58db95104352f2a2a81abe473e7",
+    "results/r4b_tagscan_2026-11-04.json"
+   ],
+   [
+    "100755",
+    "blob",
+    "6ee29f04af94bf9463b5a1c77c1e41048529ba1d",
+    "run_d1.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "a8cdbee6d5c24c8159003314f9246e0ab8c3af68",
+    "run_dbcc_boundary.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "c7201e542d26052dc07eb5134e58bb2fdf31b1ea",
+    "run_m11.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "33d516eb17743036daa1aa371c8f0e3f22949b2c",
+    "run_m11_mutants.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "7517ee196eb5d5fd570d5bcb3695de217f82511e",
+    "run_m1_0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "424c9d1c6abf8871299d0cc1ffb3d5ecb0110348",
+    "run_r1.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "647f708b962a22c1e354a3f58d12aaf4f665a136",
+    "run_r2.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "97ed71b57e7589dfb4b26c5e1d630e22c4424fd1",
+    "run_r3.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "f179df0a47dab313b5ca84114c71b9de659a7a03",
+    "run_r4.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "67614b8022737696b38a24a457261821d298029e",
+    "run_refs.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "27093e5af07b2f072da53f955317ce69de1ec606",
+    "run_v2.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "97d46418511a5f66a30b3efebf79054a29d9cf3d",
+    "tb/m1_mem.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "7a496f34d4723fc7a116371714af878ba043dc6f",
+    "tb/tb_d1_fetch.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "2781590c7bb9e0ee79650dea5e5acedfe5b75e2f",
+    "tb/tb_m1_up.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "773baa6bec28b40bd212dcb36b04b7fff10df3e0",
+    "tb/tb_m1_v2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ef91f2cdf0f1e714a8a5003071339937a71645ad",
+    "tb/v2_sim_checks.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "facd3fe194a830b97d2d2cc6ed0dbc099f6bf6c9",
+    "tb/v2_sim_observer.sv"
+   ]
+  ],
+  "3975932173d079774a4dab4de4cd86ed318ad4a3": [
+   [
+    "100644",
+    "blob",
+    "699c8e0b5cde8137588af37061d504686dd3c6fd",
+    "ana_io.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "79db061e04173a5521e48d0f7a05402463862ee5",
+    "derived/d2_core_top_a3.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "8bcf39e37f1f5f0602701a3149d973df12e34cda",
+    "derived/d2_core_top_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "90328c5339cba5db4a8521c68a20e5288dff6577",
+    "derived/d2_core_top_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ea7eac6b3fd7765952ff333cd50161f171b2c84",
+    "derived/d2_core_top_rel.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "92b3d8d034b28f70019241fe0edfee8fbc011dde",
+    "derived/d2_core_top_std.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "f2d34512018a67740fa61fb14929d50bc6f797ac",
+    "derived/d2_core_top_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6070c0a2a15499ac754f892af575ce0c890c0a75",
+    "derived/d2_core_top_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "978f05324b47c875336e70a8eddcb619b18f1353",
+    "derived/s32_core_d2_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ad92b7d026b03c7173928118570bc9e131365452",
+    "derived/s32_core_d2_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "aee0f84ba6965f87307d7442011723ab08c1af2f",
+    "derived/s32_core_d2_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ce6d7faeffe6ff663684e8f86bb90f0ef432fa24",
+    "derived/s32_core_d2_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "9529a149d49e3311aa3325764d6568664f40df12",
+    "derived/s32_sprite_u1.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "d88d04dd59ca2c4d62d470fda2064b4925570c3d",
+    "derived/s32_v25_cpu_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ff775129baede89c1e42ca92b8ba8591e34123fe",
+    "derived/s32_v60_bus_fm.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b892daba79fc92e55c11d55f21be4bb5ee5ef7a3",
+    "derived/s32_v60_bus_fm_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6ff7db7c1c5fc3a7c9830c133f20552763d9c610",
+    "derived/s32_v60_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "23a60532459a7729ac0ee42929476c9aefb05972",
+    "derived/sp_sdram_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "45acc3bb4a84c9ee2f81a34c6af4fad5f189aab2",
+    "derived/u1_sram_mode_dr.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "29a53e20751d8a8027eae016b48b2e45d7bd8948",
+    "derived/v2_core_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "deae4b503b8c72330296673b78c6e3f998706791",
+    "derived/v2_decode_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cb9bcf3845cab0490ac606b336add8a4c7128591",
+    "derived/v2_useq_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1104ed2e04b80e7ce72970b612cd7e924990c22e",
+    "fx_controls.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1b8c2cf00eaa4a0a4a5014b03fd6b15cb85ea657",
+    "fx_opreq.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1943c9b9a25a62f269c632496b5e862c09ac6a02",
+    "fx_pr_hold.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "87365d2b10cae95b8e876563b19b39b8c043a4b5",
+    "std2_p5_owner.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e509792b475e237e4edc9dc308e71b65f6f7125e",
+    "u1_analog.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e32efb135c7e8a6bbfd990b4d427b4909fe6169a",
+    "u1_board_cfg.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cc5792938af070f9bfef4d42e5d0308c97af2099",
+    "u1_cdc_word.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "4bc22ec94ca75d24dcfea29cdc49e3c83188b94a",
+    "u1_gun.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e07ed3469a83f3e6738934a4683ddf21d7421b1a",
+    "u1_hiscore.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "799c4a9b82ecf4613d08115af840dbf18b0ff5ab",
+    "u1_hiscore_n.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "5324eee41cac861188bad5d3249f9c54d5559e4c",
+    "u1_in_diag.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1066f568fb62c722f216c83d375023550f6ccf35",
+    "u1_save_rd.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b731775707f80bb1451929df3d878811ee5b6eb4",
+    "u1_spr_eng_if.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6d647da89a6bb796f36e7afcf91e68c0524292d4",
+    "u1_sram_arb.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "82422bb54c495f0d08678d9804195a824b9b1065",
+    "u1_v25_text.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "27c4ca0e29df0e79c74f7ef41388f6141b0aeca8",
+    "u1_video.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "d12e57b6e786ca682d191bd1b032a775614b638d",
+    "u1_wram_pr.sv"
+   ]
+  ],
+  "80d72c2ec8dfd0907eff01fcf766142bf079af77": [
+   [
+    "100644",
+    "blob",
+    "e4b1c51aed4b3d46ed5c06783b0b1a7a6ac61f6f",
+    "arabfgt.json"
+   ]
+  ],
+  "82967e068ad40b84188cb7d4a522204085051da7": [
+   [
+    "100644",
+    "blob",
+    "ac09f954503b9936bbc2671e39fd85dc83a00ace",
+    "README.md"
+   ],
+   [
+    "100644",
+    "blob",
+    "49e3366f9bdd0e6d5d1e8a33629a4b3b33578fc7",
+    "b1_lane_mutant.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "ba65b44d1a2649e9e067aa5dce5eaa5b2478f4df",
+    "b1_s0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "2904e2b4abde7470b7d907e6c761b2aca7c8bfc8",
+    "b2_build.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "4829efba52c3d0a6d820277fdeb9816ce6babce7",
+    "b2_lane_mutant.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "946fd852398c02ce60477ad636870dbaadcccd15",
+    "b2_s0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "e7cf0e6b0c243fbb09b9460c54093485177f953c",
+    "b2_wc.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "000f6af4547f300ac49285efcb0668c6bedf4d83",
+    "b3_reach.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "e7c65a444a56f3f25097aadfd624d57a66267849",
+    "c1_s0.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "920dbbcc984f5dd0e52320bbad04fbcd55420c35",
+    "d1_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "e736f1c0723594c9a5c342b962b43be567a40124",
+    "dbcc_boundary_progs.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "33be41c9740caee34bf7e00b13e7e62ed940a6e7",
+    "m11_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3e6f3f4be2167f74e8f4fc9df45d6522d402e0a2",
+    "m1_b1.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "ed2c015ea28eb6d3f12a2e1cafd0e6b8dd65d4f1",
+    "m1_b2.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8015844650bb5879b79c66f5edf1e1bc69a33f4f",
+    "m1_b3_sub.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "4a52840e10e4e825d6b072e3831fa73cda0a05c4",
+    "m1_compare.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "560407dd1e61d0b6d37ce01e4b8a4944fc325b28",
+    "m1_costs.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "d83ab6e43541f5ca03404ec8f4ab443511b5527b",
+    "m1_directed.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "70f5db40d38390232965fc336027f83050671cee",
+    "m1_image.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8306fb0ce359d32250192c352abf184430743645",
+    "m1_lockstep.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c1e3a2596406ab496514f138fc5db388df281cf6",
+    "m1_m11.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "d013d2aa4a52d802f5d649319e93dd4978c28da2",
+    "m1_m11_microcode.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "014b8d1c35bbdfec809a61ad1cfca7dadc6258eb",
+    "m1_m12.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f35b3fe67d82d480573734b6cc3147bfd53dd3d9",
+    "m1_microcode.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "bfd452b54c908890adfc31cde50e26e1ee7cde60",
+    "m1_probe_movea.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "b0464f1bc6a1423926fca3f0b3cb4a787296befc",
+    "m1_r1.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "45ff33ae44568c2466db9fc3097f387078f4820e",
+    "m1_r1_check.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "1318543b5c3ef8b432ee96e5dd89be5a2c14e5c2",
+    "m1_r1_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8324d4482b96207d998d0eb0e6eac66d18202b81",
+    "m1_r1b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8f62788afb8b142eae3a297d297e622424ae01e8",
+    "m1_r2.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "da4628e63ef5d74aab58de34c544d5efe97bdb00",
+    "m1_r2_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "91cfca98f6761f03bf2157125a63f426b272bef6",
+    "m1_r2_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "db853fb57bf117cb2ca2ec3f31ec4b9b3b99e949",
+    "m1_r2a_catchers.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c941948591c2807185afd9f54136cba7f5c33381",
+    "m1_r2b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "78fbec639371b89c127a3ee49e28eb51ac7f51e3",
+    "m1_r2b_simbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ae4ba8e99a9ecfe9dc25401f138236e46e8f8be",
+    "m1_r3.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "0a743adefa0a97ab43c520f07db1a080edf656be",
+    "m1_r3_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "b81caf8ec46e97319260aba08001f672d1357fa1",
+    "m1_r3_fixture.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "c5880d7188be740326eeac6b30d3520d7d1cd7a5",
+    "m1_r3_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "bbd0a497fe3ac17069425b6c68c7a564f8b1aa70",
+    "m1_r3a_catchers.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "ee3cee7e4ce8219ffb02b6596320016e304add3d",
+    "m1_r3a_identity.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "fb81cf0eaa183a8f65434d0abfc2b7db7be93cd6",
+    "m1_r3a_negctl.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3bccfcb647817dd8422fe61879faa48ab9074dd2",
+    "m1_r3a_s0.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "533649a3fa83da186139a0afc767a23470cc204f",
+    "m1_r3b_mutants.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "642f1be874926b84a8344f5b4a1cdbaa753e3653",
+    "m1_r3b_simbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "5742bb787c15889f3d86ff88a9fa164486062216",
+    "m1_r4.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f4abf8bdcc961ad70a3b3f57ddadf9345ce1e76a",
+    "m1_r4_check.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "a3ba6c3b018020ae7ba851725f850544be717431",
+    "m1_r4_fixbuilder.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "2afd4f426b1ff96aea73f3973b574dce981ffd2e",
+    "m1_r4_fixture.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f1f9facc749edf554f009be619b060ada66d53c8",
+    "m1_r4_identity.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "f6a53cb25d22e5d9e3a61f119243b8819f0d0a64",
+    "m1_r4_run.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "1d283bee0142242d463dfdffb4fdd3fa01c2de7f",
+    "m1_r4_s0.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "02892a93a7a7d5f6182ed46f667c7d62ca6586dd",
+    "m1_r4_tagscan.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "503e45c466ae22607343ab23a1e6025a8356ce65",
+    "m1_r4b_mutants.py"
+   ],
+   [
+    "100755",
+    "blob",
+    "20e113098e665aa687add59ce765b1a58b39b01d",
+    "m1_ref.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "df2adc35aa3c3d556431483133e7265e8a4a0b81",
+    "m1_ref_ext.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "9aa2a55a16a9fd7a57822fb53e2d9c1f9b896d53",
+    "mc_basebits.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "5ccea4081d19e8fe9a345668ad9de3e7f84f1794",
+    "mc_pack.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "720ed759184331e6976416dcb3979ef9f8e9f8e4",
+    "ref/compare.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "4046fd76c78366552b345a097b845dc5dde21fe6",
+    "ref/gen_diff_program.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "3079ceb74f3cfa7cff78fc78d482152154190911",
+    "ref/v60_ref.py"
+   ],
+   [
+    "100644",
+    "blob",
+    "8412aa287a3713bcdf09daf62b62419ddd5bb5ee",
+    "results/b1_costs_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "37065a30a67fc954144bf906d086d31cb731ef00",
+    "results/b1_results_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "7f4e76769e14b3863f0e2128c6b4042f29481f84",
+    "results/b1_s0_result_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "01ce3253945231715769dea2fd337602015f88a8",
+    "results/b3_results_2026-11-05.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "0826bd78c41672a3c2b9b6d3cdcbf95eda0ec4ee",
+    "results/c1_results_2026-11-05.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "e38b220095e56a692c521a7491b9d0bf45c349a9",
+    "results/r1a_final_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "d705dca99830605bd53370eaf183f0c5e0fc151d",
+    "results/r1b_costs_delta_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "a9a32ea2ed3ead0be07a7c5af2e8e1d7d62bb455",
+    "results/r1b_final_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "6927f17a8ec3ee0a3b3aa27cc90318971e034f57",
+    "results/r1b_s0_result_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "fda08e3a559488980a4b8d7db89693a75984ce85",
+    "results/r2a_pre_r2_fixture_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "172a086f718487bdadf77880c71a7e3377c073ac",
+    "results/r2a_table_pins_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "eeb6997810ad154b8a71ae671da7e8d36a01e1f1",
+    "results/r2a_verification_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "c7bfa1ea365eb52344b60f4d9bce74d23b3e609c",
+    "results/r2a_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "2eef686984008b6bcc1f4430e73dc3033b395fcf",
+    "results/r2b_costs_default_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "2d9145d892a48993d776f6c067c0349c66b5b877",
+    "results/r2b_mutants_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "2fdeb66067ceda613c07981b8fcc125d8ad6afb8",
+    "results/r2b_s0_check_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "537517a14a1d6d194597208260dd9c34b95242bb",
+    "results/r2b_s0_result_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f82d7b996db1ede0bb2043c208ed0e7ae5131cf0",
+    "results/r2b_verification_2026-10-28.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f3698589d6f58bbe7051fb32dff0c095473583d4",
+    "results/r2b_verification_2026-10-28.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "aa7869612260a46517c886c6c29cdbe3735b8ee7",
+    "results/r3a_fixes2_verification_2026-10-30.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "0a5abc96f43b8a2a080081176ed8e755e68fbdf3",
+    "results/r3a_fixes2_verification_2026-10-30.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "777de2cf72a667ca5299b88cbb277523acf5dc93",
+    "results/r3a_fixes3_verification_2026-10-31.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "e9287150858709a106d145861c50dd64f26163d6",
+    "results/r3a_fixes3_verification_2026-10-31.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "39149d5d5c2f830e49c7e84deb8624662e17ac22",
+    "results/r3a_fixes4_verification_2026-11-01.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "782733eeafba285518c02a1883ab909a70c5f907",
+    "results/r3a_fixes4_verification_2026-11-01.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "5a70a5659ed83e565c930a92ad275d6e41e226bd",
+    "results/r3a_fixes5_verification_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7910377b4cf0cda5bbd90274fd8b6f1c2ce57e79",
+    "results/r3a_fixes5_verification_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ae619b2e0b8ccfdaea71fc1a932680304ae2fd1",
+    "results/r3a_fixes_verification_2026-10-30.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "2fbe4e0ba44461d929172c0d46851b00dfce7ed1",
+    "results/r3a_fixes_verification_2026-10-30.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "3857dbfeb76d5cfc85f7728c263030ed1cde6e94",
+    "results/r3a_frozen_expectations_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "4f21d39a71cd0e9b1db8d04ec4f0290f0b6dfde8",
+    "results/r3a_pre_r3_fixture_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "f8f0cde4163f7a97a69d43f6f010e6355bf62853",
+    "results/r3a_table_pins_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7e282f36cf288c552c6f23912f5a3af710702367",
+    "results/r3a_verification_2026-10-29.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "be52aad6b2a41f02c9f8e9d476571bf9483c7595",
+    "results/r3a_verification_2026-10-29.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "dc363c1b5f5c4277f71ab5a31a14735336f60c99",
+    "results/r3b_costs_default_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "14d3b67c795118005a9d5b840b8eeb72ce07bd59",
+    "results/r3b_mutants_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "7e7d1eb9e10c12fa7749d166baa33c76996d0d63",
+    "results/r3b_results_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "3461c9c68e7b8ab9932f3fe506283de499e26534",
+    "results/r3b_results_2026-11-02.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "1fb93f44e7d9e2314442e23245618ac4fb19477f",
+    "results/r3b_s0_result_2026-11-02.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "61529ada5402424527d7a540324176b2686f59dd",
+    "results/r4a_frozen_expectations_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "3a2808de8a798aab500292a620ba3914a4b1bdfd",
+    "results/r4a_pre_r4_fixture_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "59d56d7b5e74f4bbee316af587879c85889f2a3e",
+    "results/r4a_table_pins_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "83f4f806faecc89ee443bb925642bb959c923009",
+    "results/r4a_tagscan_pre_r4_builder_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "396f504e6849bf0bdaa7aba459429d9aa95a0917",
+    "results/r4b_costs_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "080529b5c7086e94f8144141c7d20cad83cce461",
+    "results/r4b_costs_per_instruction_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "c89b34331d7cebd63009aa35ba6c2d43c04df77c",
+    "results/r4b_identity_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "71eaad7a6a41ee08d71bb7727d352f635bf7ded6",
+    "results/r4b_mutants_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "aff49c518c70223cacdde398ce1a01fffda05443",
+    "results/r4b_results_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "8e12d0e0d24ff24801162b4a3694e3c935b7577b",
+    "results/r4b_results_2026-11-04.txt"
+   ],
+   [
+    "100644",
+    "blob",
+    "b63dc82bf67f8f173aedeaaa1d831329c120fa41",
+    "results/r4b_s0_result_2026-11-04.json"
+   ],
+   [
+    "100644",
+    "blob",
+    "5ea707933235a58db95104352f2a2a81abe473e7",
+    "results/r4b_tagscan_2026-11-04.json"
+   ],
+   [
+    "100755",
+    "blob",
+    "6ee29f04af94bf9463b5a1c77c1e41048529ba1d",
+    "run_d1.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "a8cdbee6d5c24c8159003314f9246e0ab8c3af68",
+    "run_dbcc_boundary.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "c7201e542d26052dc07eb5134e58bb2fdf31b1ea",
+    "run_m11.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "33d516eb17743036daa1aa371c8f0e3f22949b2c",
+    "run_m11_mutants.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "7517ee196eb5d5fd570d5bcb3695de217f82511e",
+    "run_m1_0.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "424c9d1c6abf8871299d0cc1ffb3d5ecb0110348",
+    "run_r1.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "647f708b962a22c1e354a3f58d12aaf4f665a136",
+    "run_r2.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "97ed71b57e7589dfb4b26c5e1d630e22c4424fd1",
+    "run_r3.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "f179df0a47dab313b5ca84114c71b9de659a7a03",
+    "run_r4.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "67614b8022737696b38a24a457261821d298029e",
+    "run_refs.sh"
+   ],
+   [
+    "100755",
+    "blob",
+    "27093e5af07b2f072da53f955317ce69de1ec606",
+    "run_v2.sh"
+   ],
+   [
+    "100644",
+    "blob",
+    "97d46418511a5f66a30b3efebf79054a29d9cf3d",
+    "tb/m1_mem.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "7a496f34d4723fc7a116371714af878ba043dc6f",
+    "tb/tb_d1_fetch.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "2781590c7bb9e0ee79650dea5e5acedfe5b75e2f",
+    "tb/tb_m1_up.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "773baa6bec28b40bd212dcb36b04b7fff10df3e0",
+    "tb/tb_m1_v2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ef91f2cdf0f1e714a8a5003071339937a71645ad",
+    "tb/v2_sim_checks.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "facd3fe194a830b97d2d2cc6ed0dbc099f6bf6c9",
+    "tb/v2_sim_observer.sv"
+   ]
+  ],
+  "cd795aef3ba9b8370d5ff8f3d54b3113fbcfb734": [
+   [
+    "100644",
+    "blob",
+    "acb85696d7d194ca901f48618bec63c3e5cacd9f",
+    "ana_io.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "79db061e04173a5521e48d0f7a05402463862ee5",
+    "derived/d2_core_top_a3.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e09108e7f32a79169630006421c5a2fc64821652",
+    "derived/d2_core_top_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "90328c5339cba5db4a8521c68a20e5288dff6577",
+    "derived/d2_core_top_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "3ea7eac6b3fd7765952ff333cd50161f171b2c84",
+    "derived/d2_core_top_rel.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "92b3d8d034b28f70019241fe0edfee8fbc011dde",
+    "derived/d2_core_top_std.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "f2d34512018a67740fa61fb14929d50bc6f797ac",
+    "derived/d2_core_top_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6070c0a2a15499ac754f892af575ce0c890c0a75",
+    "derived/d2_core_top_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "978f05324b47c875336e70a8eddcb619b18f1353",
+    "derived/s32_core_d2_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ad92b7d026b03c7173928118570bc9e131365452",
+    "derived/s32_core_d2_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "aee0f84ba6965f87307d7442011723ab08c1af2f",
+    "derived/s32_core_d2_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ce6d7faeffe6ff663684e8f86bb90f0ef432fa24",
+    "derived/s32_core_d2_univ.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "9529a149d49e3311aa3325764d6568664f40df12",
+    "derived/s32_sprite_u1.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "d88d04dd59ca2c4d62d470fda2064b4925570c3d",
+    "derived/s32_v25_cpu_std2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "ff775129baede89c1e42ca92b8ba8591e34123fe",
+    "derived/s32_v60_bus_fm.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b892daba79fc92e55c11d55f21be4bb5ee5ef7a3",
+    "derived/s32_v60_bus_fm_ana.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6ff7db7c1c5fc3a7c9830c133f20552763d9c610",
+    "derived/s32_v60_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "23a60532459a7729ac0ee42929476c9aefb05972",
+    "derived/sp_sdram_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "45acc3bb4a84c9ee2f81a34c6af4fad5f189aab2",
+    "derived/u1_sram_mode_dr.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "29a53e20751d8a8027eae016b48b2e45d7bd8948",
+    "derived/v2_core_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "deae4b503b8c72330296673b78c6e3f998706791",
+    "derived/v2_decode_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cb9bcf3845cab0490ac606b336add8a4c7128591",
+    "derived/v2_useq_fx.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1104ed2e04b80e7ce72970b612cd7e924990c22e",
+    "fx_controls.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1b8c2cf00eaa4a0a4a5014b03fd6b15cb85ea657",
+    "fx_opreq.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1943c9b9a25a62f269c632496b5e862c09ac6a02",
+    "fx_pr_hold.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "87365d2b10cae95b8e876563b19b39b8c043a4b5",
+    "std2_p5_owner.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e509792b475e237e4edc9dc308e71b65f6f7125e",
+    "u1_analog.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e32efb135c7e8a6bbfd990b4d427b4909fe6169a",
+    "u1_board_cfg.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "cc5792938af070f9bfef4d42e5d0308c97af2099",
+    "u1_cdc_word.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "4bc22ec94ca75d24dcfea29cdc49e3c83188b94a",
+    "u1_gun.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "e07ed3469a83f3e6738934a4683ddf21d7421b1a",
+    "u1_hiscore.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "44bce76f74f0df124dc04768eb2cebcb07b2fab0",
+    "u1_hiscore_n.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "5324eee41cac861188bad5d3249f9c54d5559e4c",
+    "u1_in_diag.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1066f568fb62c722f216c83d375023550f6ccf35",
+    "u1_save_rd.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b731775707f80bb1451929df3d878811ee5b6eb4",
+    "u1_spr_eng_if.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "6d647da89a6bb796f36e7afcf91e68c0524292d4",
+    "u1_sram_arb.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "82422bb54c495f0d08678d9804195a824b9b1065",
+    "u1_v25_text.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "27c4ca0e29df0e79c74f7ef41388f6141b0aeca8",
+    "u1_video.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "d12e57b6e786ca682d191bd1b032a775614b638d",
+    "u1_wram_pr.sv"
+   ]
+  ],
+  "f193239f74fee40ad422f4b866e4ab7b15156832": [
+   [
+    "100644",
+    "blob",
+    "d9bf30070a994e0ce1b0b3e0e0587e90789a84c2",
+    "sim_variants/s32_core_v25stub.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "1578281509375ecd8403e6cf5bafea2706b3c947",
+    "sim_variants/s32_io_eep_mame.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "b69dba3184da382eb4f6c4f44438b312c6638ea0",
+    "wc_replay_v60.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "7972d8166b88dc15e4993deee7441a929e96372a",
+    "wc_top.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "68cf003451c3e24cb999c6052d63b1dd40997807",
+    "wc_top_v2.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "2ce452f00ed3e50979d4d526cb0c37b80af86648",
+    "wc_v25_stub.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "dd780b7d0825c74e6f1577cf0667f68a5051584f",
+    "wc_v2_shim.sv"
+   ],
+   [
+    "100644",
+    "blob",
+    "68310af81617734b76e21bb69958f59a9aaacd58",
+    "wc_watchdog.sv"
+   ]
+  ]
+ },
+ "what": "Documented differences between this public tree and the research commits of the six v0.5.0 fits, made by make_v050_differences.py; read by tools/verify_release_inputs.py"
+}

@@ -104,6 +104,8 @@ import s32_pkg::*;
 // g stays 0 and the outputs equal the profile's own line. Idle (no key): p1a = p2a = ppa = ppb = svc12 = FF, ppi_pc = 0F.
 module u1_controls (
     input  wire        clk,
+    input  wire        clk_74a,      // v050 INT-A (Codex CX6 #2): the controller registers' clock (slots 2-4 cross as coherent words)
+    input  wire        rst,          // v050 INT-A (Codex CX6 #2): clk domain, the crossings' reset (u1_cdc_word rst_dst)
     input  wire [15:0] key,
     input  wire [31:0] key2, key3, key4,
     input  wire  [1:0] profile,      // 0: GA2 US (ga2u) wiring; 1: World wiring (spidman)
@@ -120,13 +122,13 @@ module u1_controls (
     output wire [15:0] q1o, q2o     // A3: the guarded keys of players 1 / 2 (u1_gun)
 );
     reg  [15:0] key_m = 16'd0, key_s = 16'd0;
-    reg  [19:0] k2_m = 20'd0, k2_s = 20'd0, k3_m = 20'd0, k3_s = 20'd0, k4_m = 20'd0, k4_s = 20'd0;   // {type, keys}
+    wire [19:0] k2_s, k3_s, k4_s;   // {type, keys}; v050 INT-A (Codex CX6 #2): one coherent word per slot (u1_cdc_word), RST 0 = no controller
 always @(posedge clk) begin
     key_m <= key; key_s <= key_m;
-    k2_m <= {key2[31:28], key2[15:0]}; k2_s <= k2_m;
-    k3_m <= {key3[31:28], key3[15:0]}; k3_s <= k3_m;
-    k4_m <= {key4[31:28], key4[15:0]}; k4_s <= k4_m;
 end
+u1_cdc_word #(.W(20)) k2x (.clk_src(clk_74a), .d({key2[31:28], key2[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k2_s), .valid());
+u1_cdc_word #(.W(20)) k3x (.clk_src(clk_74a), .d({key3[31:28], key3[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k3_s), .valid());
+u1_cdc_word #(.W(20)) k4x (.clk_src(clk_74a), .d({key4[31:28], key4[15:0]}), .clk_dst(clk), .rst_dst(rst), .q(k4_s), .valid());
     wire        world = profile[0];
     function automatic [15:0] pad(input [19:0] k, input gate);   // only a docked game controller (type 2 / 3) counts
         pad = (!gate || k[19:16] == 4'd2 || k[19:16] == 4'd3) ? k[15:0] : 16'd0;
@@ -141,13 +143,23 @@ always @(posedge clk) begin sw_d <= {p1off, swap}; if (snp) s1 <= key_s; end
     wire        hx = hold || gx || ({p1off, swap} != sw_d);   // MX: players 1 / 2 treat a routing change as a pause (guard; released on its clock)
     wire [15:0] r1 = p1off ? 16'd0 : kk1, r2 = swap ? kk1 : pad(k2_s, 1'b1), r3 = pad(k3_s, 1'b1), r4 = pad(k4_s, 1'b1);   // PT: every profile filters by type
     reg  [15:0] g1 = 16'd0, g2 = 16'd0, g3 = 16'd0, g4 = 16'd0;   // resume guard
+    // v050 INT-A (Codex CX6 r2 #10): bounded resume guard. Worst case from a source-register change just before hold falls to its commit
+    // in clk: the round in flight plus the round carrying it, each at most (S + 4) T_dst + 4 T_src with one late synchroniser observation
+    // each way (u1_cdc_word, S = 16: 20 x 20.697 + 4 x 13.468 = 467.8 ns), 935.6 ns = 45.2 clk_sys, plus the fitted routes (< 8 ns) and
+    // slot 1's two flops: <= 48 clk_sys. GUARD = 64 clk_sys (1.32 us) leaves 16 (331 ns). A press in the 1.32 us after a resume is
+    // treated as held through the pause (masked until released): it cannot be told from one made just before.
+    localparam int GUARD = 64;
+    reg   [6:0] gw = 7'd0;   // clk_sys left in the window after hold / hx fell
+    wire        hw = gw != 7'd0;
+    wire        hxg = hx || hw, hg = hold || hw;
+always @(posedge clk) gw <= hx ? 7'(GUARD) : (hw ? gw - 7'd1 : 7'd0);   // hx includes hold
 always @(posedge clk) begin
-    g1 <= hx ? (g1 | r1) : (g1 & r1);   // MX: hx
-    g2 <= hx ? (g2 | r2) : (g2 & r2);
-    g3 <= hold ? (g3 | r3) : (g3 & r3);
-    g4 <= hold ? (g4 | r4) : (g4 & r4);
+    g1 <= hxg ? (g1 | r1) : (g1 & r1);   // MX: hx
+    g2 <= hxg ? (g2 | r2) : (g2 & r2);
+    g3 <= hg ? (g3 | r3) : (g3 & r3);
+    g4 <= hg ? (g4 | r4) : (g4 & r4);
 end
-    wire [15:0] q1 = r1 & ~g1 & {16{~hx}}, q2 = r2 & ~g2 & {16{~hx}}, q3 = r3 & ~g3 & {16{~hold}}, q4 = r4 & ~g4 & {16{~hold}};
+    wire [15:0] q1 = r1 & ~g1 & {16{~hxg}}, q2 = r2 & ~g2 & {16{~hxg}}, q3 = r3 & ~g3 & {16{~hg}}, q4 = r4 & ~g4 & {16{~hg}};
     wire [15:0] dmask = trackball ? 16'hfff0 : 16'hffff;   // SN
     wire [15:0] xmask = trackball ? 16'hff3f : 16'hffff;   // MP: SegaSonic: P1_A bit 2 is player 3's button, not P1's X / Y
 assign q1o = q1; assign q2o = q2;   // A3
@@ -976,8 +988,9 @@ always @(posedge clk_sys) op_s <= {op_s[0], op_74};
 // A3: Mouse speed (interact.json "Mouse speed": bridge 0x90000004, list 0-3, persisted; NOT cleared by reset_n: the host writes persisted values at boot step 14, BEFORE Reset Exit (Analogue core boot process), A3M2 #2; 0 = Normal at configuration)
     reg   [1:0] ms_74 = 2'd0;
 always @(posedge clk_74a) if (bridge_wr && bridge_addr == 32'h90000004) ms_74 <= bridge_wr_data[1:0];
-    reg   [3:0] ms_s = 4'd0;
-always @(posedge clk_sys) ms_s <= {ms_s[1:0], ms_74};
+    wire  [1:0] ms_q;   // v050 INT-A: Mouse speed as a coherent word (u1_cdc_word, Codex CX4 #1); ms_s[3:2] = the committed value
+    wire  [3:0] ms_s = {ms_q, 2'b00};
+u1_cdc_word #(.W(2)) ms_sync (.clk_src(clk_74a), .d(ms_74), .clk_dst(clk_sys), .rst_dst(!locked_s), .q(ms_q), .valid());
 // MX (rc3): Controller 1 + mouse (interact.json: bridge 0x90000008, list, persisted; 0 = Plays P2 = the default and the configuration
 // value, 1 = Shares P1). Like Mouse speed NOT cleared by reset_n (the host writes persisted values before Reset Exit); quasi-static,
 // two-flop synchronised in u1_gun (clk_sys).
@@ -989,17 +1002,27 @@ u1_chute chute (.clk(clk_sys), .en(u1c_ch_en), .pol(u1c_ch_pol), .bitn(u1c_ch_bi
     .cab_en(u1c_cb_en), .cab_bit(u1c_cb_bit), .cab_word(u1c_cb_word), .cab(u1_cab),   // CB
     .rd_busy(sv_act), .eep_q(eep_rd_data), .rd_addr(ch_addr), .shared(u1_ch_shared));
     wire  [7:0] g_p1a, g_p2a, g_ppa, g_ppb, g_svc12, g_ppi_pc;   // 2P: + g_p2a; 4P: + g_ppa / g_ppb
-u1_controls ctl (.clk(clk_sys), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard
+u1_controls ctl (.clk(clk_sys), .clk_74a(clk_74a), .rst(!locked_s), .key(cont1_key[15:0]), .key2(cont2_key), .key3(cont3_key), .key4(cont4_key),   // rel: profile + guard; v050 INT-A: + CX6 #2 crossing
     .profile(u1_profile), .hold(pause_r), .trackball(u1_trk), .trk1(g_trk1), .trk2(g_trk2),   // SN
     .trk3(g_trk3), .op_en(op_en_s), .cshared(u1_cshared), .cab(u1_cab),   // MP; CB
     .p1a(g_p1a), .p2a(g_p2a), .ppa(g_ppa), .ppb(g_ppb), .svc12(g_svc12), .ppi_pc(g_ppi_pc), .q1o(g_q1), .q2o(g_q2), .p1off(g_p1off), .swap(g_swap), .pm(g_pm), .snp(g_snp), .gx(g_gx));   // A3: + guarded keys; MX: routing
+    localparam bit SN_MOUSE = 1'b1;   // PROF std SNA: the Dock mouse as player 1's trackball (0: analog sticks only)
+    wire        sn_mtk, sn_mstb; wire signed [8:0] sn_mux, sn_muy, sn_mdx, sn_mdy; wire [2:0] sn_mbq; wire sn_mco;   // PROF std SNA
+    wire  [7:0] sn_sx1, sn_sy1, sn_sx2, sn_sy2, sn_sx3, sn_sy3;   // PROF std SNA
 u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(1'b0), .hold(pause_r), .vs(vs),   // A3; PROF std: never enabled
     .q1(g_q1), .q2(g_q2), .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]),
     .ty4(cont4_key[31:28]), .mcnt(cont4_key[15:0]), .mdx(cont4_joy[15:8]), .mdy(cont4_trig[15:8]), .mbtn(cont4_joy[18:16]), .mspd(ms_s[3:2]),   // Dock mouse (rc2: + middle = COIN1)
     .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)
     .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing
     .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),
-    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));
+    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12),
+    .ten(u1_trk && SN_MOUSE), .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mbq(sn_mbq), .mco(sn_mco));   // PROF std SNA: the trackball profile's Dock mouse
+u1_trkin #(.MOUSE(SN_MOUSE)) trkin (.clk(clk_sys), .en(u1_trk), .hold(pause_r),   // PROF std SNA: stick / mouse -> trackball adapter
+    .ty1(cont1_key[31:28]), .ty2(cont2_key[31:28]), .ty3(cont3_key[31:28]),
+    .joy1(cont1_joy[15:0]), .joy2(cont2_joy[15:0]), .joy3(cont3_joy[15:0]),
+    .mtk(sn_mtk), .mux(sn_mux), .muy(sn_muy), .mspd(ms_s[3:2]),   // SNA3: menu Mouse speed (mouse only)
+    .sx1(sn_sx1), .sy1(sn_sy1), .sx2(sn_sx2), .sy2(sn_sy2), .sx3(sn_sx3), .sy3(sn_sy3),
+    .mdx(sn_mdx), .mdy(sn_mdy), .mstb(sn_mstb));
 
 s32_core core (
     .clk_sys(clk_sys), .clk_ram(clk_ram), .clk_v25(clk_v25),
@@ -1037,15 +1060,15 @@ s32_core core (
     .eep_ld_wr(eep_ld_wr), .eep_ld_addr(eep_ld_addr), .eep_ld_data(eep_ld_data),   // SM1.2: Save / default slots (EEPROM persistence)
     .eep_rd_data(eep_rd_data), .eep_rd_addr(eu_addr),
     .eep_upload(1'b0), .eep_modified(eep_modified_unused),
-    .in_p1a(g_p1a), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns
-    .in_svc12(g_svc12), .in_svc34(8'hff),   // PROF std: always u1_controls
+    .in_p1a(g_p1a & ~{7'd0, sn_mbq[0]}), .in_p2a(g_p2a), .in_portc(8'hff),   // 2P: player 2 = Pocket controller 2; A3: guns
+    .in_svc12(g_svc12 & ~{1'b0, sn_mco & ~u1_cshared, 1'b0, sn_mbq[1], 1'b0, sn_mco & u1_cshared, 2'b00}), .in_svc34(8'hff),   // PROF std: u1_controls; SNA2: + the mouse's middle click as player 1's coin (SegaSonic: b6 INDIVIDUAL, b2 COMMON, as controller 1 Select); SNA4: + the right button as player 1's START1 (b4, as controller 1 Start)
     .in_p1b(8'hff), .in_p2b(8'hff),
     .in_portc_b(8'hff), .in_svc12_b(8'hff), .in_svc34_b(8'hff),
     .adc_ch(adc_ch),
-    .track_p1_x(8'd0), .track_p1_y(8'd0), .track_p2_x(8'd0), .track_p2_y(8'd0),
-    .track_p3_x(8'd0), .track_p3_y(8'd0),
+    .track_p1_x(sn_sx1), .track_p1_y(sn_sy1), .track_p2_x(sn_sx2), .track_p2_y(sn_sy2),   // PROF std SNA: analog sticks (u1_trkin)
+    .track_p3_x(sn_sx3), .track_p3_y(sn_sy3),
     .track_p1_dir(g_trk1), .track_p2_dir(g_trk2), .track_p3_dir(g_trk3),   // SN; MP: player 3
-    .track_mouse_dx(9'sd0), .track_mouse_dy(9'sd0), .track_mouse_strobe(1'b0),
+    .track_mouse_dx(sn_mdx), .track_mouse_dy(sn_mdy), .track_mouse_strobe(sn_mstb),   // PROF std SNA: the Dock mouse (u1_trkin)
     .trackball_y_invert(1'b0),
     .ppi_pa(g_ppa), .ppi_pb(g_ppb), .ppi_pc(g_ppi_pc),   // 4P: players 3 / 4 = Pocket controllers 3 / 4
     .rgb_a(rgb_a), .rgb_b(rgb_b_unused),

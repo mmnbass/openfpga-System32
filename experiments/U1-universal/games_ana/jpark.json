@@ -1,0 +1,22 @@
+{
+  "set": "jpark",
+  "title": "Jurassic Park (World, Rev A)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Jurassic Park.mra",
+  "descriptor": "08040083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc (MSM6253, the guns' position pots); byte 1 = 0x04: gun_aim (Jurassic Park's positional guns: ana_io / u1_gun_ana); byte 3 = 0x83: sprite banks (16 MB)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring: coins / starts / operator buttons from u1_controls; the gun board drives P1_A / P2_A bit 0 (the triggers) and the ADC (ana_io)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "expected_sums": {
+    "sum0": "d7d42f69",
+    "fl0": "428d259c",
+    "sum1": "0632fa83",
+    "fl1": "280ddb4b",
+    "sum2": "d3b03b30",
+    "fl2": "a05f240a"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "lib/ana 2026-12-18: simulation bring-up; no hiscore / coin-chute fields yet (census pending)"
+}

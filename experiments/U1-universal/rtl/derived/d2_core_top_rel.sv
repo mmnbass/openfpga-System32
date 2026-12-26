@@ -991,7 +991,8 @@ u1_gun gun (.clk(clk_sys), .rst(rst_r), .en(u1_gunm), .hold(pause_r), .vs(vs),  
     .mpd(cont_poll_done),   // v0.3.0: the APF overlay's completed-poll toggle (A3M2 r2 #1)
     .mxs(mx_74), .pm(g_pm), .p1off(g_p1off), .swap(g_swap), .snp(g_snp), .gx(g_gx),   // MX (rc3): menu Controller 1 + mouse (synchronised in u1_gun); the routing
     .svc_test(g_svc12[1:0]), .adc0(adc_ch[0]), .adc1(adc_ch[1]), .adc2(adc_ch[2]), .adc3(adc_ch[3]),
-    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12));
+    .p1a(gn_p1a), .p2a(gn_p2a), .svc12(gn_svc12),
+    .ten(1'b0), .mtk(), .mux(), .muy(), .mbq(), .mco());   // SNA: the trackball mouse off (prof_derive.py std connects it)
 
 s32_core core (
     .clk_sys(clk_sys), .clk_ram(clk_ram), .clk_v25(clk_v25),

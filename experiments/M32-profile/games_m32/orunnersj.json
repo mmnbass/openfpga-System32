@@ -1,0 +1,38 @@
+{
+  "set": "orunnersj",
+  "parent": "orunners",
+  "title": "OutRunners (Japan)",
+  "build_profile": "m32",
+  "mame": "MAME 0.289 segas32.cpp ROM_START( orunners ) (sega_multi32_analog_state)",
+  "descriptor": "09000083000000000000000000000000",
+  "descriptor_note": "constructed for the m32 measurement skeleton (upstream s32_rom_loader field map; no upstream MRA consulted): byte 0 = 0x09 multi32 + has_adc (MSM6253, MAME multi32_analog_map), byte 1 = 0 (analog profile 0: MAME's ANALOG ports), byte 2 = 0 (not protected), byte 3 = 0x83: 16 MB of sprite ROM",
+  "input_profile": 1,
+  "input_profile_note": "m32_controls (experiments/M32-profile/rtl/m32_controls.sv): the skeleton's two seats; not a product control scheme",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx profile: sprite RAM on the SRAM's bank 1; the 128 KB Multi 32 work RAM fills bank 0",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( orunnersj ), parent orunners",
+  "differences_from_parent": "program EPROM pair ic37 / ic40 epr-15616 / epr-15617 (MAME: 'Need to verify the EPR numbers'); every other part, input ports, machine and init are the parent's (GAME BD 834-9559-03). MAME hiscore.dat lists orunnersj under the parent's entry [D]",
+  "hiscore_status": "configured and verified on this set (INT-B method, V050-REGIONAL section 5)",
+  "expected_sums": {
+    "sum0": "643d5020",
+    "fl0": "fe4840d7",
+    "sum1": "2321ddd6",
+    "fl1": "11345483",
+    "sum2": "24f5a0ca",
+    "fl2": "5caba207"
+  },
+  "expected_sums_source": "checksums of the slot files built privately from this ROM set by experiments/M32-profile/m32_images.py (not ROM data); not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release m32 build (b_rel05_m32 = release/s32-v0.5 0b6c0028 RTL): boot / region, seat isolation (sbs matrix, mp_isolation PASS; coin observed at 910-960 after the 416-dot Japan warning screen), Start (amended judge, OR_START PASS), operator menu (op_menu_check PASS), score persistence (C / R / N_off / N_wrong / N_np1 VERDICT PASS). Images: build_roms.py pins the program image SHA-256 1c21fe84... (core v050/roms 0cd0306). evidence: experiments/U1-universal/V050-REGIONAL.md section 5",
+  "hiscore": {
+    "wram_offset": "e300",
+    "bytes": 60,
+    "first_byte": "53",
+    "first_byte_offset": 1,
+    "marker_byte": "75",
+    "marker_offset": "3b",
+    "marker_passes": 2,
+    "tag": "0028"
+  },
+  "hiscore_note": "score table: MAME hiscore.dat (orunners and clones) lists 0x20E301 + 0x3B (the table) and 0x20E212 + 1 (start 0x78, end 0x78). INT-B write trace (headless MAME 0.289, 7,200 frames with a coin and a start): 0x20E212 is not table data but a counter the game advances by 8 every second frame from frame 154 (hiscore.dat uses it only as a load trigger); the table is 0x20E300-0x20E33B (30 words, 10 entries of 6 bytes; 0x20E300 is 0 at every dump), cleared at frame 5 and written with its defaults TWICE, frames 16 and 151, identical values, nothing afterwards. Marker 0 = 0x53 at block byte 1 (0x20E301), marker 1 = 0x75 at byte 0x3B (0x20E33B, the last byte), each written in both passes: marker_passes 2 so that a restore follows the second pass, not the first. Below the 64 KB the engine watches (word address bit 15 = 0) in the 128 KB Multi 32 work RAM.",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags; 0x21-0x28 reserved for the v0.5.0 regional clones)"
+}

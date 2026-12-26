@@ -1,0 +1,26 @@
+{
+  "set": "jparkjc",
+  "parent": "jpark",
+  "title": "Jurassic Park (Japan, Rev A, Conversion)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Jurassic Park.mra",
+  "descriptor": "08040083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x08: has_adc (MSM6253, the guns' position pots); byte 1 = 0x04: gun_aim (Jurassic Park's positional guns: ana_io / u1_gun_ana); byte 3 = 0x83: sprite banks (16 MB)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring: coins / starts / operator buttons from u1_controls; the gun board drives P1_A / P2_A bit 0 (the triggers) and the ADC (ana_io)",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( jparkjc ), parent jpark",
+  "differences_from_parent": "program EPROM ic8 epr-16400a AND its own sound program ic36 epr-16630 (parent epr-16399; the sample ROMs are the parent's); MAME lists no 'cpu2' cabinet-movement ROM (epr-13908, unused by MAME and by this core). Conversion cabinet (JURASSIC PARK CVT); input ports, machine and init are the parent's",
+  "hiscore_status": "none: the game keeps no high-score table (main program = jparkj's; MAME census go_jparkj_analysis.txt; V050-REGIONAL section 5, JP)",
+  "expected_sums": {
+    "sum0": "d76372b5",
+    "fl0": "adec15f2",
+    "sum1": "0632fa83",
+    "fl1": "280ddb4b",
+    "sum2": "d3b03b30",
+    "fl2": "a05f240a"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release ana build (b_ana_full): its main program is jparkj's (0 bytes differ; jparkj validated: D / I / C seat isolation, mouse, operator menu), so those matrices hold by identity (necessity review 2026-12-24, partial plan); own sound program shown running and distinct (snd_check PASS against jparkj D_none); own P1 coin / start isolation PASS (jparkjc_D.p1start.mpcheck.txt, 3 observations, 0 wrong; the rest by identity); evidence V050-REGIONAL.md and core build_roms.py pins (3a52b73)"
+}

@@ -1,0 +1,33 @@
+{
+  "set": "orunners",
+  "title": "OutRunners (World)",
+  "build_profile": "m32",
+  "mame": "MAME 0.289 segas32.cpp ROM_START( orunners ) (sega_multi32_analog_state)",
+  "descriptor": "09000083000000000000000000000000",
+  "descriptor_note": "constructed for the m32 measurement skeleton (upstream s32_rom_loader field map; no upstream MRA consulted): byte 0 = 0x09 multi32 + has_adc (MSM6253, MAME multi32_analog_map), byte 1 = 0 (analog profile 0: MAME's ANALOG ports), byte 2 = 0 (not protected), byte 3 = 0x83: 16 MB of sprite ROM",
+  "input_profile": 1,
+  "input_profile_note": "m32_controls (experiments/M32-profile/rtl/m32_controls.sv): the skeleton's two seats; not a product control scheme",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx profile: sprite RAM on the SRAM's bank 1; the 128 KB Multi 32 work RAM fills bank 0",
+  "expected_sums": {
+    "sum0": "672979a0",
+    "fl0": "6e3c8fb3",
+    "sum1": "2321ddd6",
+    "fl1": "11345483",
+    "sum2": "24f5a0ca",
+    "fl2": "5caba207"
+  },
+  "expected_sums_source": "checksums of the slot files built privately from this ROM set by experiments/M32-profile/m32_images.py (not ROM data); not consumed",
+  "hiscore": {
+    "wram_offset": "e300",
+    "bytes": 60,
+    "first_byte": "53",
+    "first_byte_offset": 1,
+    "marker_byte": "75",
+    "marker_offset": "3b",
+    "marker_passes": 2,
+    "tag": "0010"
+  },
+  "hiscore_note": "score table: MAME hiscore.dat (orunners and clones) lists 0x20E301 + 0x3B (the table) and 0x20E212 + 1 (start 0x78, end 0x78). INT-B write trace (headless MAME 0.289, 7,200 frames with a coin and a start): 0x20E212 is not table data but a counter the game advances by 8 every second frame from frame 154 (hiscore.dat uses it only as a load trigger); the table is 0x20E300-0x20E33B (30 words, 10 entries of 6 bytes; 0x20E300 is 0 at every dump), cleared at frame 5 and written with its defaults TWICE, frames 16 and 151, identical values, nothing afterwards. Marker 0 = 0x53 at block byte 1 (0x20E301), marker 1 = 0x75 at byte 0x3B (0x20E33B, the last byte), each written in both passes: marker_passes 2 so that a restore follows the second pass, not the first. Below the 64 KB the engine watches (word address bit 15 = 0) in the 128 KB Multi 32 work RAM.",
+  "hiscore_status": "CONFIGURED 2026-12-20 (INT-B) for the v0.5.0 consolidation: u1_hiscore_n (m32_derive.py T14); simulation evidence in experiments/M32-profile/HISCORE-V050.md"
+}

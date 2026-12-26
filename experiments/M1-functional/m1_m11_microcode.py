@@ -162,7 +162,7 @@ def check_tag(p, sym, mtab, smc_test, mut=None):
             or f(w_, "RES_SEL") in (RES["AGU"], RES["AGUSTEP"]) or 9 <= f(w_, "CONSUME") <= 11]
     starts0 = sorted((a, n) for n, a in sym.items())
     owner = lambda ix: [n for a, n in starts0 if a <= ix][-1]
-    bad = [(ix, owner(ix)) for ix in live if not ((_FU and owner(ix) == "fxk_dd") or owner(ix).startswith(("ea0", "ea1")) or owner(ix).endswith("_di") or owner(ix).startswith(("movcu", "cmpc")) or owner(ix) in ("irq_core", "src1_imm", "movea_c23", "jsr_rb2", "gf_imm") or owner(ix) in ("movea_rb", "movea_c23_b", "movea_f1_rb", "src0_imm", "movea_f1_idx", "movea_f1_idx_b", "jsr_x"))]
+    bad = [(ix, owner(ix)) for ix in live if not ((_FU and owner(ix) == "fxk_dd") or owner(ix).startswith(("ea0", "ea1")) or owner(ix).endswith("_di") or owner(ix).startswith(("movcu", "cmpc", "m32_md")) or owner(ix) in ("irq_core", "src1_imm", "movea_c23", "jsr_rb2", "gf_imm") or owner(ix) in ("movea_rb", "movea_c23_b", "movea_f1_rb", "src0_imm", "movea_f1_idx", "movea_f1_idx_b", "jsr_x"))]
     assert not bad, f"B2: DEC_EA / AGU words outside the ea0 / ea1 subroutines and movea_rb: {bad}"
     if smc_test:
         assert not live, f"smc_test: DEC_EA words {live}"
@@ -176,15 +176,16 @@ def check_tag(p, sym, mtab, smc_test, mut=None):
     for ix in c23:
         r = [n for a, n in starts if a <= ix][-1]
         assert f(p[ix], "CPOL") == 0, f"condition-23 word {ix} ({r}) has inverted polarity"
-        assert (_FU and r.startswith("ea0f") and r.endswith("_rb")) or r in ("ea0_rb", "ea1_rb", "ea0_idx_rb", "ea1_idx_rb", "movea_rb", "movea_c23_b", "movea_c23_rb", "movea_f1_rb", "jsr_rb", "sm_mvf1x_rb") or any(f(p[j], "NXT") == 3 and names.get(f(p[j], "JADDR"), "").startswith("mstub") for j in range(sym[r], ix)), \
+        assert (_FU and r.startswith("ea0f") and r.endswith("_rb")) or r in ("ea0_rb", "ea1_rb", "ea0_idx_rb", "ea1_idx_rb", "movea_rb", "movea_c23_b", "movea_c23_rb", "movea_f1_rb", "jsr_rb", "sm_mvf1x_rb", "m32_md_ea0_rb", "m32_md_ea1_rb") or any(f(p[j], "NXT") == 3 and names.get(f(p[j], "JADDR"), "").startswith("mstub") for j in range(sym[r], ix)), \
             f"condition-23 word {ix} in {r} is not preceded by an operand() call"
-        got.append((r, names.get(f(p[ix], "JADDR"))))
+        got.append((r, names.get(WIDE.get(ix, f(p[ix], "JADDR")))))       # M32-M1: a target above 4,095 is held in WIDE
     sm_rb = [] if (mut or {}).get("sm_mvf1x_norb") or (mut or {}).get("rp3_idx_anybase") else [("sm_mvf1x_rb", "trap_mode")]   # SM1: movea F1 indexed register-based base
     fu_ = [(r, t) for r, t in got if r.startswith("ea0f")]           # U12 fu: one per fused rb region (its targets are wide, resolved after this check)
     assert sorted(r for r, _ in fu_) == (["ea0f4_rb", "ea0f_d1_rb", "ea0f_f1_rb"] if _FU and not smc_test else []), f"fu: condition-23 words {fu_}"
     got = [x for x in got if x not in fu_]
     assert sorted(got) == sorted([("ea0_idx_rb", "trap_mode"), ("ea0_rb", "ea0_step"), ("ea1_idx_rb", "trap_mode"), ("ea1_rb", "ea1_step"), ("jmp", "jmp_ea"), ("jsr_normal", "jsr_pc"), ("jsr_rb", "trap_mode"), ("jsr_x", "jsr_xb"), ("movea", "movea_pcrel"),
-                           ("movea_c23_rb", "trap_mode"), ("movea_f1", "movea_f1_pc"), ("movea_f1_idx", "movea_f1_idx_b"), ("movea_f1_rb", "movea_f1_idx"), ("movea_rb", "movea_c23")] + sm_rb), f"condition-23 words {got}"
+                           ("movea_c23_rb", "trap_mode"), ("movea_f1", "movea_f1_pc"), ("movea_f1_idx", "movea_f1_idx_b"), ("movea_f1_rb", "movea_f1_idx"), ("movea_rb", "movea_c23")] + sm_rb
+                           + ([("m32_md_ea0_rb", "m32_md_ea0_st")] if _MD and not smc_test else [])), f"condition-23 words {got}"
 
 
 def check_ldpr(p, sym, dtab, fix, start, chk_start, end):
@@ -295,7 +296,20 @@ if __name__ == "__main__":
 # ---- V60 completion stage S3-B (research/v60-s3): integer forms, one switch per group: `rv` RVBIT; `sf` SETF with any condition source and the
 # register-field form; `xc` XCH in the two-specifier format with a memory first operand; `pp` PUSH / POP with bank-1 memory operands; `gp` GETPSW to
 # memory; `js` JSR to a double-displacement target; `up` UPDPSW in the single-specifier format. Each only retargets a trap branch or fills a trap entry.
-assert _C1GEN <= {"var", "dbcc", "cv", "mul", "div", "addc", "bit", "sh", "am", "rv", "sf", "xc", "pp", "gp", "js", "up", "ld", "st", "jx", "mf", "bs", "cc", "a3", "fx", "sq", "fu", "ff", "fs"}, f"C1_GEN: not ported: {_C1GEN}"
+assert _C1GEN <= {"var", "dbcc", "cv", "mul", "div", "addc", "bit", "sh", "am", "rv", "sf", "xc", "pp", "gp", "js", "up", "ld", "st", "jx", "mf", "bs", "cc", "a3", "fx", "sq", "fu", "ff", "fs", "dc", "bf", "bi", "sb", "mx", "jr", "tk", "cr",
+                  "md", "ux", "cd", "mv", "ff2", "ff3"}, f"C1_GEN: not ported: {_C1GEN}"
+# ---- Multi 32 gate M1 (research/m32-m1, experiments/M32-M1/m1-forms.md): three switches for the forms OutRunners executes that trapped; they belong
+# to the Multi 32 profile (`--gen` without jx, bs, cc, plus these) and to no released argument set. Every one only fills a trapping dispatch entry or
+# retargets a trap branch; with all three off this file builds every earlier image byte for byte (null-build proof in the record).
+#   md  MOV.D (3F): 64-bit move, F1 / F2, register pairs Rn:Rn+1 and memory operands (autoincrement / decrement step 8, index scale 8)
+#   ux  DIVUX with a register or memory divisor (F2 D=1) and DIVUX Rs, Rn (F2 D=0, register pair; a3's DIVX Rs, Rn frame, unsigned)
+#   cd  MOVCD.B / .H with unequal lengths (MAME opMOVSTRD*: min(len1, len2) elements; R28 / R27 from each operand's own length)
+_MD, _UX, _CD = ("md" in _C1GEN), ("ux" in _C1GEN), ("cd" in _C1GEN)
+_MV = "mv" in _C1GEN   # lib/m32 (OutRunners, gate M2): MOVEA Format II with a tagged source (index / double displacement / stepped) via ea0
+assert not _MV or "am" in _C1GEN, "mv relies on ea0's full tagged set (dd32, PC bases: am)"
+assert not _UX or "a3" in _C1GEN, "ux reuses a3's DIVX Rs, Rn loop and exit (dsr_*)"
+assert not _CD or "mf" in _C1GEN, "cd relies on mc_parse clearing T15 (mf)"
+assert not _MD or "cv" in _C1GEN, "md uses the generic ea0 / ea1 readers"
 _AM = "am" in _C1GEN
 _S3B = {k: k in _C1GEN for k in ("rv", "sf", "xc", "pp", "gp", "js", "up")}
 assert not any(_S3B.values()) or "cv" in _C1GEN, "S3-B groups use the cv store path"
@@ -310,6 +324,8 @@ _BS = "bs" in _C1GEN          # bit-string moves MOVBSU / MOVBSD (5B, sub-opcode
 _MF = "mf" in _C1GEN          # SegaSonic CPU step 2: MOVCFU (.B / .H): MOVCU, then the rest of the destination filled with R26
 _FX = "fx" in _C1GEN          # lib/fx (build profile fx only; never in the release arguments): SKPCD.H, SCHCU.H, CALL, RET #q in the forms the fx games execute: experiments/FX-profile
 assert not _FX or ("cc" in _C1GEN and "mf" in _C1GEN), "fx extends the end of the string sub-opcode chain (mf, cc)"
+_CR = _FX or "cr" in _C1GEN   # lib/ana, profile std2 (the std-family successor: Arabian Fight; 2026-12-18): CALL and RET #q ALONE, the fx group's two routines unchanged
+                              # (cr without fx emits them at the same place in the program; with fx, cr changes nothing)
 _SQ = "sq" in _C1GEN          # lib/u10 U12 step 1 (fx profile only, with the fx sequencer v2_core_fx SEQ_FX = 1; never in the release arguments):
                               # instruction-boundary sequencing: the dispatch word holds on decode-ready itself (no poll) and jumps to irq_entry
                               # (its JADDR) when an interrupt is pending (no per-routine stubs); `jmp("disp")` without side effects becomes the
@@ -327,6 +343,40 @@ assert not _FF or {"fx", "sq", "fu"} <= _C1GEN, "ff belongs to the fx profile an
 _FS = "fs" in _C1GEN          # lib/u13 U13 stage 2c (README 16.10): fast forms of the one-operand short format (INC / DEC / TEST, routine g_i1; v2_decode_fx
                               # key 1 = opcode >= 0xC0: mode byte = byte 1, modm = opcode bit 0). Appended after every ff word; without fs nothing changes.
 assert not _FS or "ff" in _C1GEN, "fs extends ff"
+_DC = "dc" in _C1GEN          # lib/ana (v0.5.0 analog profile `ana` only; never in the release arguments): ADDDC / SUBDC (59, sub-opcodes 0 / 1, format
+                              # VIIc) on the datapath's BCD unit (experiments/ANA-profile). The routine is placed after every other routine (labels dcx*,
+                              # branch-only: WIDE_LABELS); its dispatch stub dc_stub follows the fx stubs. Images without `dc` are unchanged (null build).
+assert not _DC or "fx" in _C1GEN, "dc belongs to the ana profile (fx base)"
+_BF = "bf" in _C1GEN          # lib/ana: EXTBFS / EXTBFZ (5D, sub-opcodes 8 / 9, format VIIb) with the bit operand [Rn](Rx) (the driving sets' census form),
+                              # placed as dc (routine bfx* after every other routine, stub bf_stub after dc_stub, 0x5D's interrupt stub allocated last).
+assert not _BF or "fx" in _C1GEN, "bf belongs to the ana profile (fx base)"
+_BI = "bi" in _C1GEN          # lib/ana: INSBFR (5D, sub-opcode 0x18, format VIIc) into the bit operand [Rn](Rx): reached from bfx's sub-opcode check
+assert not _BI or "bf" in _C1GEN, "bi extends bf (the 5D routine)"
+_SB = "sb" in _C1GEN          # lib/ana: SCH0BSU (5B, sub-opcode 0, format VIIb) on the bit operand [Rn](Rx): 0x5B dispatches to sb_stub, which sends every
+                              # other sub-opcode to movbs (bs) unchanged
+assert not _SB or {"fx", "bs"} <= _C1GEN, "sb belongs to the ana profile and shares 0x5B with bs"
+_MX = "mx" in _C1GEN          # lib/ana: MULX / MULUX (86 / 96, format II) into a register pair: stubs mx_stub / mux_stub after sb_stub, routines
+                              # mlx / mlux after every other routine (branch-only labels, WIDE_LABELS); memory (quad-word) destinations and F1 trap `mode`
+assert not _MX or "fx" in _C1GEN, "mx belongs to the ana profile (fx base)"
+_JR = "jr" in _C1GEN          # lib/ana: JSR [Rn+] (E9, modm 1, autoincrement): jsr_x's first mode check goes to jrx (after every other routine) instead of jsr_dd;
+                              # jrx sends every other group on to jsr_dd unchanged
+assert not _JR or {"fx", "js"} <= _C1GEN, "jr belongs to the ana profile and extends jsr_x's js path"
+_TK = "tk" in _C1GEN          # lib/ana: task switching (Slip Stream): CHLVL (4B), STTASK (FC / FD), LDTASK (01), and ONE general stack-bank switch (tk_bksw)
+                              # used by them, by RETIS (every bank change; without tk only "no change" and ISP -> L0SP) and by the IRQ entry (without tk, IS 0
+                              # with EL != 0 traps `mode`; tk also clears EL on entry from IS 1). Three hook words after every other routine (branch-only
+                              # labels tk_hook*, WIDE_LABELS); the routines are appended after packing (before ff) and the hooks retargeted, so the
+                              # 4,096-word limit of the compacted, unpacked program is not touched; every image without tk is unchanged (null build)
+assert not _TK or {"fx", "ld", "st"} <= _C1GEN, "tk belongs to the ana profile and reads the slots through st_tree"
+_FF2 = "ff2" in _C1GEN        # lib/m32 U15 (the U13 fast-form method extended; enabled in the m32 profile only, profile-neutral content): fast forms of
+                              # MULU.W (95) and SHA.W (BD) with register operands (slots 0 / 1) and MOVS.HW (1C) with a D = 1 memory source (slots 3-6),
+                              # and a general entry for BD (ff2_sha_g: g_sha's checks, then a short #imm8 path). Appended after every ff / fs word;
+                              # without ff2 nothing changes (null build). experiments/M32-profile/README.md, "ff2".
+assert not _FF2 or {"ff", "fs", "sh"} <= _C1GEN, "ff2 extends ff / fs and uses the sh group's generic shift paths"
+_FF3 = "ff3" in _C1GEN        # lib/m32 U16 (approved by the primary 2026-12-18; m32 only, profile-neutral content): fast forms of MOV.B / .H / .W (09 / 1B /
+                              # 2D) with a MEMORY DESTINATION (F2 D = 0: [Rn], [Rn+], [-Rn], d8 / d16[Rn]). They need the ST decoder (41-bit dispatch
+                              # entries: experiments/M32-profile/m32_derive.py DEC / CFX): ffst = bit 40, the store slots in the block after ffb's.
+                              # Appended after every ff / fs / ff2 word; without ff3 nothing changes (null build). M32-profile/README.md, "ff3".
+assert not _FF3 or {"ff", "fs"} <= _C1GEN, "ff3 extends ff (FF_MEM, the MOV templates)"
 _JX = "jx" in _C1GEN          # SegaSonic CPU step 1: JSR with an index prefix on any direct base (register-based, d8 / d16[PC], /abs)
 assert not any(_S3C.values()) or "cv" in _C1GEN, "S3-C uses the generic operand readers and the cv store path"
 LDPR_INVALID = 0xE0007C00                 # bit n set: register ID n is reserved (10-14) or invalid (29-31)
@@ -415,6 +465,9 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
     at("nop")
     p.append(word(CONSUME=1))
     jmp("disp")
+    if _MD and not smc_test:                             # md: MOV.D's dispatch target below 4,096 (the routine itself is placed last: WIDE_LABELS m32_)
+        at("g_movd")
+        jmp("m32_md")
 
     # ---- MOV.W ----
     at("movw")
@@ -943,9 +996,10 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
 
         # ---- RETIS #q (FA, short format, modm 0): PC <- [SP]; PSW' <- [SP+4]; SP <- SP + 8 + q (the frame-destroy count, 4 bits); then the PSW
         # write, which switches the stack when the stack bank changes (IS 1 -> 0 or, while IS = 0, EL changes): the old SP is saved to its
-        # bank register (ISP = privileged 0, L0SP..L3SP = 1..4) and R31 loads the new bank's. Supported: no bank change (PSW bits 28, 25, 24
-        # equal), and the boot's ISP -> L0SP switch (old IS = 1, new IS = 0, new EL = 0). Any other bank change traps `mode` BEFORE any
-        # architectural effect (the stack reads are the only side effects). Only #q operands (others trap `mode`). Flags: the new PSW.
+        # bank register (ISP = privileged 0, L0SP..L3SP = 1..4) and R31 loads the new bank's. Supported inline: no bank change (PSW bits 28, 25, 24
+        # equal), and the boot's ISP -> L0SP switch (old IS = 1, new IS = 0, new EL = 0). WITHOUT tk any other bank change traps `mode` BEFORE any
+        # architectural effect (the stack reads are the only side effects); WITH tk it goes to tk_rt (the general bank switch tk_bksw, ANA2 #5).
+        # Only #q operands (others trap `mode`). Flags: the new PSW.
         at("retis")
         p.append(word(CONSUME=1))                        # opcode; the specifier is byte 0 of the window
         operand(MS_OP0)
@@ -987,7 +1041,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         p.append(word())
         p.append(word())
         br(C_ZERO, "retis_isp")
-        jmp("trap_mode")
+        jmp("tk_hook_rt" if _TK and not smc_test else "trap_mode")   # tk: every other bank change through the general switch
         at("retis_same")
         w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=0, RCONST=31)       # SP <- SP + 8 + q
         jmp("retis_fin")
@@ -1665,7 +1719,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
                 w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=4, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
                 pad(2)
                 br(C_ZERO, f"{nm}_eq")
-                jmp("trap_mode")
+                jmp("m32_cd" if _CD else "trap_mode")    # cd: unequal lengths (was trap `mode`)
                 at(f"{nm}_eq")
                 br(17, f"{nm}_hf")                        # fmt[8] (ucond 17) = halfword elements (MOVCU.H / MOVCD.H): the byte count doubles
                 for hf_ in (False, True):
@@ -1705,6 +1759,16 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
                     pad(3)
                     w(ASEL=A["RT"], TADDR=tr_, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=0, RCONST=rg_)
                     pad(1)
+                if _CD:
+                    # cd: T15 = 1 marks the unequal-length entry (m32_cd; mc_parse leaves T15 = 0 for the equal one): R28 / R27 += T7 / T8 =
+                    # (len1 - min) / (len2 - min) elements in bytes (MAME: base + (len - dest - 1) * size), then T15 <- 0
+                    w(ASEL=A["RT"], TADDR=15, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                    pad(2)
+                    br(C_ZERO, "disp")
+                    for ta_, tr_, rg_ in ((7, 5, 28), (8, 6, 27)):
+                        w(ASEL=A["RT"], TADDR=ta_, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=tr_, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=0, RCONST=rg_)
+                    w(**T15_CLR)
                 jmp("disp")
                 return
             # mf: the second wait word after each length test reads the flag T15 (a result-only word: no cycle); `done`'s wait word, three words later
@@ -2772,8 +2836,10 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
 
         # ---- IRQ entry (B3): reached from the per-routine dispatch stubs (see the end of build) when the interrupt line is pending with PSW.IE set; ipc is the
         # interrupted (not yet started) instruction. As upstream s32_v60 S_EXC_PUSH1.. / MAME v60_do_irq: newpsw = PSW with EL 0, bits 29, 27, 18, 17, 16
-        # cleared and 31, 28 (IS) set; the stack switches to the interrupt stack when IS was 0 (EL must be 0; IS 0 with EL != 0 traps `mode`); push the old PSW,
-        # push the return PC (ipc); PC <- the word at (SBR & ~0xFFF) + 4 * (irq_vector + 0x40). NMI and IRQs at EL != 0 are not handled.
+        # cleared and 31, 28 (IS) set; the stack switches to the interrupt stack when IS was 0; push the old PSW, push the return PC (ipc); PC <- the word at
+        # (SBR & ~0xFFF) + 4 * (irq_vector + 0x40). WITHOUT tk (every image but ana): EL must be 0 (IS 0 with EL != 0 traps `mode`), and irq_core itself
+        # never clears EL, so "EL 0" holds only because EL already is 0 (IS 1 entries keep their EL). WITH tk: tk_irq / tk_irq1 make the bank switch for
+        # IS 0 with any EL and clear EL for every entry (ANA2 #5). NMI is not handled (tied off in the cores).
         at("irq_entry")
         p.append(word(IRQ_ACK=1))                        # latches vector = irq_vector + 0x40 as early as possible (the stub's branch word saw the request)
         pad(4)                                           # the previous instruction's writes settle
@@ -2786,8 +2852,8 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         br(C_ZERO, "irq_sw")                             # IS 0, EL 0: switch to the interrupt stack
         w(ASEL=A["RT"], TADDR=5, BSEL=A["CONST"], RCONST=4, SH_OP=6, RES_SEL=RES["SHIFT"])
         pad(2)
-        br(C_ZERO, "trap_mode")                          # IS 0 with EL != 0: unsupported
-        jmp("irq_core")
+        br(C_ZERO, "tk_hook_irq" if _TK and not smc_test else "trap_mode")   # IS 0 with EL != 0: unsupported (tk: L[EL]SP <- SP, SP <- ISP, EL <- 0)
+        jmp("tk_hook_irq1" if _TK and not smc_test else "irq_core")         # IS 1 (tk: EL <- 0 first)
         at("irq_sw")
         w(ASEL=A["SP"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PRIV"], WR_ASEL=0, RCONST=1)               # L0SP <- SP
         w(ASEL=A["RP"], RCONST=0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=6)               # T6 = ISP
@@ -2815,7 +2881,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         pad(3)
         w(ASEL=A["RT"], TADDR=7, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])
         pad(4)
-        for src_ in ("T8", "PC"):                        # push the old PSW, then the return PC (ipc)
+        for src_ in (("PC", "T8") if mut.get("irq_frame_swap") else ("T8", "PC")):   # push the old PSW, then the return PC (ipc); mutant (CX2 #4): swapped
             if src_ == "PC":
                 w(ASEL=A["PC"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=9)
                 pad(3)
@@ -2831,6 +2897,9 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         w(ASEL=A["RT"], TADDR=10, BSEL=A["CONST"], RCONST=12, SH_OP=6, RES_SEL=RES["SHIFT"])
         w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=12, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=10)   # SBR & ~0xFFF
         pad(3)
+        if mut.get("irq_vec_m1") or mut.get("irq_vec_p1"):   # mutants (CX2 #4): the neighbouring table entry (vector - 1 / + 1)
+            w(ASEL=A["RT"], TADDR=10, BSEL=A["CONST"], RCONST=4, ALU_OP=ALU["SUB" if mut.get("irq_vec_m1") else "ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+            pad(3)
         w(AGU_BASE=6, TADDR=10, AGU_OFF=7, RES_SEL=RES["AGU"], WR_DST=WR["MAR"])                                      # + 4 * vector
         p.append(word())
         bus(1, 3)
@@ -3194,11 +3263,11 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
         p.append(word(CONSUME=2))
         br(C_F1, "trap_mode")
-        br(C_D, "trap_mode", pol=1)
+        br(C_D, "m32_dux" if _UX else "trap_mode", pol=1)   # ux: F2 D=0, DIVUX Rs, Rn (was trap `mode`)
         operand(MS_B6)
         br(C_QUICK, "dvx_q")
         if _A3:                                          # a3: #imm32 divisor (mode F4): T5 <- imm32, then the #q path from its second word
-            br(C_IMM, "trap_mode", pol=1)
+            br(C_IMM, "m32_dx1" if _UX else "trap_mode", pol=1)   # ux: a register or memory divisor (was trap `mode`)
             w(IMM_LD=1, IMM_OFS=1, IMM_SZ=2, CONSUME=5, ASEL=A["IMM"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
             jmp("dvx_q2")
         jmp("trap_mode")
@@ -3635,6 +3704,8 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
             br(13, "trap_mode", pol=1)
         # GA2Play8 / SM1 (U1 merge: SpidPlay1's form): every size (the dispatch's size1 = the operand dimension = the index scale: movea.b 8[R10](R2), 10[R21]
         # at 06636B; 09B27E movea.b 15EBAC(R0), 6[R20]); was MOVEA.W only. GA2Play8's placeholder empty word is gone (addresses move with the merge anyway).
+        if _MV:
+            jmp("m32_mvf1_ea")                           # lib/m32 mv: every tagged source through the generic ea0 (below)
         chk_hi3(0, 6, "trap_mode")
         w(RB_SEL=3, AGU_BASE=5, AGU_OFF=0, AGU_IDX=1, RES_SEL=RES["AGU"], WR_DST=WR["TEMP"], TADDR=T0, CONSUME=1, SIZE_SEL=1 if mut.get("rp3_idx_size2") else 0)   # T0 = Rx << size1; the prefix is consumed
         operand(MS_ZERO)
@@ -3793,7 +3864,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         at("jsr_x")
         p.append(word(CONSUME=1))                        # opcode
         operand(MS_OP0)
-        chk_hi3(0, 6, "jsr_dd" if _S3B["js"] else "trap_mode")   # the index prefix only; S3-B js: the double displacements
+        chk_hi3(0, 6, ("jrx" if _JR and not smc_test else "jsr_dd") if _S3B["js"] else "trap_mode")   # the index prefix only; S3-B js: the double displacements (jr: via jrx)
         w(RB_SEL=3, AGU_BASE=5, AGU_OFF=0, AGU_IDX=1, RES_SEL=RES["AGU"], WR_DST=WR["TEMP"], TADDR=5, CONSUME=1, SIZE_SEL=0)       # T5 = Rx (size1 = byte); the prefix is consumed
         operand(MS_ZERO)
         if not mut.get("pl_jsrx_anybase"):
@@ -4526,11 +4597,28 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         # (U1 merge: SpidPlay1's SHL F1 <count>, <memory> routine `sm_shl_f1` removed; GA2Play6's shl_f1 serves the form, the g_shl F1 branch
         #  goes there for both lines; sm_shl_nof1 / sm_shl_f1_nostore / sm_shl_f1_shr act on shl_f1.)
 
-    if _FX and not smc_test:                            # lib/fx: the dispatch targets of CALL / RET (one jump each; the routines are fxk_call / fxk_ret at the end)
+    if _CR and not smc_test:                            # lib/fx: the dispatch targets of CALL / RET (one jump each; the routines are fxk_call / fxk_ret at the end)
         at("fx_call")
         jmp("trap" if mut.get("fx_nocall") else "fxk_call")
         at("fx_ret")
         jmp("trap" if mut.get("fx_noret") else ("fxk_call" if mut.get("fx_r_stub") else "fxk_ret"))
+    if _DC and not smc_test:                            # lib/ana: the dispatch target of ADDDC / SUBDC (one jump; the routine dcx is at the end)
+        at("dc_stub")
+        jmp("trap" if mut.get("dc_off") else "dcx")
+    if _BF and not smc_test:                            # lib/ana: the dispatch target of 0x5D (EXTBFS / EXTBFZ; the routine bfx is at the end)
+        at("bf_stub")
+        jmp("trap" if mut.get("bf_off") else "bfx")
+    if _SB and not smc_test:                            # lib/ana: the dispatch target of 0x5B with sb: sub-opcode 0 = SCH0BSU (sbx, at the end), else movbs
+        at("sb_stub")
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "movbs" if mut.get("sb_off") else "sbx")
+        jmp("movbs")
+    if _MX and not smc_test:                            # lib/ana: the dispatch targets of MULX / MULUX (one jump each; the routines are at the end)
+        at("mx_stub")
+        jmp("trap" if mut.get("mx_off") else "mlx")
+        at("mux_stub")
+        jmp("trap" if mut.get("mx_off") else "mlux")
     if _A3 and not mut.get("a3_no_dsr") and not smc_test and not mut.get("sp3e_off"):   # placed last (g_divx's conditions): only its branch-only labels may lie above 4,095 before compaction
         # ---- a3: DIVX Rs, Rn (A6, F2 D = 0, destination register direct: modm 1 0x60|n; Alien3 COIN ASSIGNMENTS 0x0A528C: a6 56 74 =
         # divx R22, R20). MAME opDIVX: dv = R[n+1]:R[n] (int64) / (int32) R[s]; R[n] <- the low 32 bits of the quotient (truncated
@@ -4630,11 +4718,14 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         pad(3)
         w(TADDR=10, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
         w(TADDR=10, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])                     # R[n] <- quotient
-        w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                              # MDR <- remainder
+        # ux: BSEL=ZERO on the two words after a GPR write (B is unused by PASSA, but its default 0 = RA reads R0, which the SIMCHECK hazard
+        # check flags when the pair is R0 / R1). Only in images with ux, so the released images stay byte-identical.
+        _bz = dict(BSEL=A["ZERO"]) if _UX else {}
+        w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"], **_bz)                       # MDR <- remainder
         pad(3)
         w(TADDR=7, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
         w(TADDR=7, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])                      # R[n + 1] <- remainder
-        w(ASEL=A["RT"], TADDR=8, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                              # the PSW as it was
+        w(ASEL=A["RT"], TADDR=8, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"], **_bz)                       # the PSW as it was
         pad(3)
         w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], FLAG_UPD=0b0011, RES_SEL=RES["ALU"])                               # S, Z from the quotient
         jmp("disp")
@@ -4767,6 +4858,7 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         pad(3)
         jmp("fxk_sloop")
 
+    if _CR and not smc_test:   # fx's CALL / RET; with `cr` alone (no fx: profile std2) only these two routines
         # ---- CALL <target>, <arg pointer> (49, the two-general-operand format, format byte 0x80-0x9F; lib/fx: call disp32[PC], disp16[Rn] / [Rn]): SP <- SP - 4, [SP] <- AP (R29); AP <- the
         # address of operand 2; SP <- SP - 4, [SP] <- the return address (the next instruction); PC <- the address of operand 1 (MAME opCALL; the
         # pinned upstream s32_v60 8'h49 / S_CALL1). Forms: the two-general-operand format with both operands in bank 0, operand 1 = disp32[PC] (F2), operand 2 = [Rn],
@@ -4920,6 +5012,638 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
             jmp(join)
             fu_rb(nm, 0, f"{nm}_m1", 4)
 
+    if _DC and not smc_test:   # lib/ana; placed after everything else (branch-only labels dcx*, WIDE_LABELS): no earlier label moves
+        # ---- ADDDC / SUBDC <src>, <dst>, <ext> (59, sub-opcode 0 / 1, format VIIc: opcode, sub-opcode byte (bit 6 = modm of operand 1, bit 5 = modm of
+        # operand 2), operand 1, operand 2, one trailing byte (immediate, or bit 7 set: a register number; ADDDC / SUBDC do not use it)). MAME 0.289
+        # opADDDC / opSUBDC (op7a.hxx), as the pinned upstream s32_v60 S_DEC_EX: src = the byte value of operand 1, dst = the byte at operand 2 (a
+        # register's low byte or memory); both packed decimal (two digits). ADDDC: r = src + dst + CY, CY = r >= 100 (then r -= 100); SUBDC:
+        # r = dst - src - CY, CY = r < 0 (then r += 100). Z is cleared when r != 0 or CY, otherwise unchanged; S, OV unchanged; operand 2 <- r as
+        # packed decimal (a register keeps its upper 24 bits). The datapath's BCD unit (RES BCD: a = src, b = dst, cin = PSW.CY, BCD_SUB) gives
+        # exactly MAME's byte and CY for every operand pair whose four digits are 0-9 (100 x 100 pairs x 2 operations x carry in 0 / 1 = 40,000
+        # cases: experiments/ANA-profile/dc_exhaustive.py); with a digit A-F they differ in 73,146 of the other 222,144 cases (README 6b). Every operand mode of the generic
+        # readers (src0: register, #q, #imm, every memory mode of ea0; operand 2: register or every memory mode of ea1); SUBRDC (2), CVTDPZ (10),
+        # CVTDZP (18) and the other sub-opcodes trap `opcode` as before. T0 src, T1 dst then the result, T3 the operand-2 address, T4 sub-opcode bit 0,
+        # T7 1 = operand 2 in memory (ea0 / ea1 use T5, T6, T15).
+        at("dcx")
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4)   # T4 = SUBDC
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=0x1F if mut.get("dc_sub2") else 0x1E, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "trap", pol=1)                        # sub-opcode bits 4:1 not zero: SUBRDC, CVTDPZ, CVTDZP, ...: trap `opcode` as before
+        p.append(word(CONSUME=2))
+        call("src0")                                     # T0 = the byte value of operand 1 (bank by byte 1 bit 6)
+        operand(MS_B5)
+        br(C_REGDIR, "dcx_r")
+        call("ea1")                                      # MAR = the operand-2 address ([Rn+] / [-Rn] step by one byte)
+        pad(3)
+        w(ASEL=A["MAR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)
+        w(ASEL=A["CONST"], RCONST=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+        p.append(word(BUS_OP=1, BUS_SIZE=0, SIZE_SEL=1))     # the byte at operand 2
+        pad(4)
+        w(ASEL=A["MDR"], ALU_OP=ALU["ZEXT"], SIZE_SEL=1, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        jmp("dcx_c")
+        at("dcx_r")                                      # operand 2 = R[n]: its low byte; the write-back goes to the same specifier's register (mreg)
+        w(RA_SEL=3, ASEL=A["RA"], ALU_OP=ALU["ZEXT"], SIZE_SEL=1, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1, CONSUME=1)
+        w(ASEL=A["CONST"], RCONST=0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+        pad(4)                                           # no temp is read within 4 words of its write
+        at("dcx_c")
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "dcx_add", pol=1 if mut.get("dc_swap_op") else 0)
+        w(ASEL=A["RT"], TADDR=0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])                                       # SUBDC: a = src, b = dst
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1, RES_SEL=RES["BCD"], BCD_SUB=1, FLAG_UPD=0 if mut.get("dc_nocy") else 0b1000,
+          WR_DST=WR["TEMP"])                                                                                  # T1 <- r (a word reads and writes the same temp)
+        jmp("dcx_z")
+        at("dcx_add")
+        w(ASEL=A["RT"], TADDR=0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])                                       # ADDDC
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1, RES_SEL=RES["BCD"], BCD_SUB=0, FLAG_UPD=0 if mut.get("dc_nocy") else 0b1000,
+          WR_DST=WR["TEMP"])                                                                                  # T1 <- r (a word reads and writes the same temp)
+        at("dcx_z")                                      # Z <- 0 when r != 0 or CY, else unchanged: Z = ((PSW & 9) ^ 1 | r) == 0, i.e. Z and !CY and r == 0
+        pad(3)
+        w(ASEL=A["PSW"], BSEL=A["CONST"], RCONST=8 if mut.get("dc_z_nocy") else 9, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0 if mut.get("dc_z_set") else 1, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        if not mut.get("dc_noz"):
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], FLAG_UPD=0b0001)
+        w(ASEL=A["RT"], TADDR=7, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "dcx_wr", pol=1)
+        w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=3, BE_MODE=1 if mut.get("dc_reg_word") else 0, SIZE_SEL=1)
+        jmp("dcx_x")
+        at("dcx_wr")                                     # operand 2 in memory: write the byte back at the saved address
+        mdr_from_temp(1)
+        mar_from_temp(3)
+        pad(1)
+        if not mut.get("dc_nowrite"):
+            p.append(word(BUS_OP=2, BUS_SIZE=0, SIZE_SEL=1))
+        pad(4)
+        at("dcx_x")                                      # the trailing byte (unused): consume it and dispatch
+        poll(0, MS_ZERO)
+        jmp("disp", CONSUME=0 if mut.get("dc_noext") else 1)
+
+    if (_BF or _SB) and not smc_test:   # lib/ana: the bit-operand helpers (no words of their own)
+        def bam_rx(o):
+            """The bit operand [Rn](Rx) at window offsets o, o + 1 (queued: the caller polled): byte o = the index prefix 0xC0 | x (bank 1, group 6),
+            byte o + 1 = the base [Rn] 0x60 | n (MAME bam1 / bam2 RegisterIndirectIndexed; every other bit-operand mode traps `mode`). Leaves
+            T9 = R[n] + (R[x] >>> 3) (the byte address: MAME's UNSIGNED division, m_bamoffset is uint32_t, am1.hxx / op7a.hxx; CX2 #5, 2026-12-18.
+            On the 24-bit bus a negative offset reaches the same byte as a floor (2^32 / 8 = 2^29 is 0 mod 2^24); SCH0BSU's R28 holds the full
+            32-bit MAME value. Upstream truncates toward zero, a third answer: README section 8), T8 = R[x] & 7 (the bit). T12 = -3 is no longer
+            read (the bf_off_floor mutant reads it). Uses T8, T9."""
+            chk_hi3(o, 6, "trap_mode")                   # index prefix (bank 1 group 6)
+            chk_hi3(o + 1, 3, "trap_mode")               # base: [Rn] only
+            w(IMM_LD=1, IMM_OFS=o, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)       # T8 = x
+            w(IMM_LD=1, IMM_OFS=o + 1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=9)   # T9 = n
+            pad(3)
+            p.append(word(TADDR=9))                      # RIDX: the register index is the temp read by the word BEFORE the indexed word
+            w(TADDR=9, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                                 # T9 = R[n]
+            p.append(word(TADDR=8))
+            w(TADDR=8, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                                 # T8 = R[x]
+            if mut.get("bf_off_floor"):                  # MUTANT (CX2 #5): the pre-CX2 floor (an arithmetic shift by 3)
+                w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=12, SH_OP=1, RES_SEL=RES["SHIFT"])
+            else:
+                w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=3, SH_OP=6, RES_SEL=RES["SHIFT"])                                              # R[x] >>> 3 (MAME: unsigned division)
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=9, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                  # T9 = R[n] + (R[x] >> 3)
+            pad(1)
+            w(ASEL=A["RT"], TADDR=8, BSEL=A["CONST"], RCONST=31 if mut.get("bf_bit_nomask") else 7, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])   # T8 = R[x] & 7
+
+        def bam_len(o, lbl):
+            """The length byte at window offset o (queued): an immediate, or with bit 7 set R[byte & 31]. Leaves T2 = T13 = 32 - (len & 31) (1..32),
+            T14 = (len & 31) - 32: the shift counts of a field of len & 31 bits (MAME / upstream: mask (1 << (len & 31)) - 1, so 0 and 32 give an empty field)."""
+            w(IMM_LD=1, IMM_OFS=o, IMM_SZ=0, ASEL=A["IMM"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=13)
+            w(IMM_LD=1, IMM_OFS=o, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=7, SH_OP=6, RES_SEL=RES["SHIFT"])
+            pad(2)
+            fix.append((len(p), lbl))                    # br(C_ZERO, lbl) that also addresses T13: the indexed word's register index
+            p.append(word(NXT=2, CPOL=0, TADDR=13, **cond(C_ZERO)))
+            if not mut.get("bf_no_reglen"):
+                w(TADDR=13, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                            # bit 7: T13 = R[byte & 31]
+            at(lbl)
+            pad(3)
+            w(ASEL=A["RT"], TADDR=13, BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["PASSA" if mut.get("bf_len_nomask") else "AND"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+            w(BSEL=A["RES"], FWD_EN=1, ALU_OP=ALU["INC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)                                                   # T2 = 32 - L
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=13)                                                # T13 = 32 - L
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["NEG"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=14)                                                  # T14 = L - 32
+
+        def bam_wr(lbl):
+            """Operand 2 (a word, at the head: the caller consumed everything before it) <- T1: a register, or memory through ea1; then dispatch."""
+            operand(MS_B5)
+            br(C_REGDIR, f"{lbl}_r")
+            br(C_IMM, "trap_immdest")
+            call("ea1")
+            pad(3)
+            mdr_from_temp(1)
+            pad(1)
+            if not mut.get(f"{lbl}_nowrite"):
+                p.append(word(BUS_OP=2, BUS_SIZE=3))
+            pad(4)
+            jmp("disp")
+            at(f"{lbl}_r")
+            w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=3, CONSUME=1)
+            jmp("disp")
+
+    if _BF and not smc_test:   # lib/ana; placed after everything else (branch-only labels bfx*, WIDE_LABELS): no earlier label moves
+        # ---- EXTBFS / EXTBFZ <bit operand>, <len>, <dst> (5D, sub-opcode 8 / 9, format VIIb: opcode, sub-opcode byte (bit 6 = modm of operand 1, bit 5 = modm
+        # of operand 2, bit 7 ignored as MAME's table index), the bit operand, the length byte, operand 2). MAME 0.289 opEXTBFS / opEXTBFZ (op7a.hxx), as the
+        # pinned upstream S_BAM_VAL / S_BF_EXTW: the 32-bit word at the byte address (any alignment), shifted right by the bit, masked to L = len & 31 bits
+        # (EXTBFS: sign-extended from bit L - 1); operand 2 (a word: register, or memory through ea1) <- the field. Flags unchanged. The field is cut at the
+        # word's top (bit + L > 32: the bits above are zero, as both references). Datapath: the shifter only (x = w >> bit; y = x << (32 - L); EXTBFZ
+        # y >> (32 - L), EXTBFS y >>a (32 - L)), so L = 0 gives 0 without a special case. Only the bit operand [Rn](Rx) (bank 1); EXTBFL (A), INSBFR (18),
+        # INSBFL (19) and the other sub-opcodes trap `opcode`, other bit-operand modes `mode`. T4 = 1 for EXTBFZ, T12 = -3, T8 / T9 / T2 / T13 / T14 as
+        # bam_rx / bam_len, T1 the result (ea1 uses T5, T6, T15).
+        at("bfx")
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4)   # T4 = EXTBFZ
+        w(ASEL=A["CONST"], RCONST=3, ALU_OP=ALU["NEG"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=12)                                                     # T12 = -3
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=0x1F if mut.get("bf_sub") else 0x1E, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        if _BI:
+            br(C_ZERO, "bfx_e")                          # 8 / 9: EXTBFS / EXTBFZ
+            jmp("bix")                                   # bi: INSBFR (bix checks 0x18; everything else traps `opcode`)
+            at("bfx_e")
+        else:
+            br(C_ZERO, "trap", pol=1)                    # not 8 / 9: EXTBFL, INSBFR, INSBFL, ...: trap `opcode` as before
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=6, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        pad(2)
+        if mut.get("bf_nomodm"):
+            pad(1)
+        else:
+            br(C_ZERO, "trap_mode")                      # operand 1 in bank 0: not the [Rn](Rx) form
+        p.append(word(CONSUME=2))
+        poll(2, MS_ZERO)                                 # the bit operand's two bytes and the length byte
+        bam_rx(0)
+        bam_len(2, "bfx_li")
+        mar_from_temp(9)
+        pad(1)
+        p.append(word(BUS_OP=1, BUS_SIZE=3))             # the word at the byte address
+        pad(4)
+        w(ASEL=A["MDR"], BSEL=A["RT"], TADDR=8, SH_OP=6, RES_SEL=RES["SHIFT"]) if not mut.get("bf_nobit") else w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=2, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"])                                                    # T2 = (w >> bit) << (32 - L)
+        w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "bfx_s", pol=1 if mut.get("bf_swap_zs") else 0)
+        w(ASEL=A["RT"], TADDR=2, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])                                                                                   # EXTBFZ: >> (32 - L)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=13, SH_OP=6, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"])
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        jmp("bfx_w")
+        at("bfx_s")
+        w(ASEL=A["RT"], TADDR=2, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])                                                                                   # EXTBFS: >>a (32 - L) (count L - 32 < 0)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=13 if mut.get("bf_s_logical") else 14, SH_OP=6 if mut.get("bf_s_logical") else 1, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"])
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        at("bfx_w")                                      # operand 2 <- T1 (a word)
+        p.append(word(CONSUME=2 if mut.get("bf_noext") else 3))   # the bit operand and the length byte
+        operand(MS_B5)
+        br(C_REGDIR, "bfx_r")
+        br(C_IMM, "trap_immdest")
+        call("ea1")
+        pad(3)
+        mdr_from_temp(1)
+        pad(1)
+        if not mut.get("bf_nowrite"):
+            p.append(word(BUS_OP=2, BUS_SIZE=3))
+        pad(4)
+        jmp("disp")
+        at("bfx_r")
+        w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=3, CONSUME=1)
+        jmp("disp")
+
+    if _BI and not smc_test:   # lib/ana; after bfx (branch-only labels bix*, WIDE_LABELS)
+        # ---- INSBFR <src>, <bit operand>, <len> (5D, sub-opcode 0x18, format VIIc: opcode, sub-opcode byte (bit 6 = modm of operand 1, bit 5 = modm of the bit
+        # operand, bit 7 free), operand 1, the bit operand, the length byte). MAME 0.289 opINSBFR (op7a.hxx), as the pinned upstream S_BF_INS1 .. S_BF_INSWR:
+        # w = the 32-bit word at the byte address (any alignment), M = ((1 << L) - 1) << bit with L = len & 31, w <- (w & ~M) | ((src & ((1 << L) - 1)) << bit)
+        # (bits above the word's top are cut, as both references), written back as a word. Operand 1 is read as a word by the generic reader (register, #q,
+        # #imm, every memory mode of ea0); the bit operand is [Rn](Rx) in bank 1 only (bank 0 traps `mode`); INSBFL (19) and the others trap `opcode`.
+        # Flags unchanged. T0 src, T9 / T8 the byte address / bit (bam_rx), T2 / T13 the counts (bam_len), T3 lo(L), T10 M, T11 the value, T12 = -3 (bfx).
+        at("bix")
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=0x1F, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x19 if mut.get("bi_sub") else 0x18, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "trap", pol=1)                        # not 0x18: INSBFL, EXTBFL, ...
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        pad(2)
+        if mut.get("bi_nomodm"):
+            pad(1)
+        else:
+            br(C_ZERO, "trap_mode")                      # the bit operand in bank 0: not [Rn](Rx)
+        p.append(word(CONSUME=2))
+        call("src0")                                     # T0 = operand 1 (a word)
+        poll(2, MS_ZERO)                                 # the bit operand's two bytes and the length byte
+        bam_rx(0)
+        bam_len(2, "bix_li")
+        # Bus rule (_bus_rule_check; the one reviewed exception in BUS_RULE_OK, ANA2 #3): in the packed image `-1 << T2` below is the second
+        # word after the word load (bix_li + 9 after the load at + 7) and, while the load stalls, its RT port is re-read with the third word's
+        # address, T13. Harmless ONLY because bam_len leaves T2 = T13 (both 32 - L): a change that makes them differ must move the load or
+        # add a pad here, and the check's exception must go.
+        mar_from_temp(9)
+        pad(1)
+        p.append(word(BUS_OP=1, BUS_SIZE=3))             # the word at the byte address
+        w(ASEL=A["CONST"], RCONST=1, ALU_OP=ALU["NEG"], RES_SEL=RES["ALU"])                                                   # -1
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=2, SH_OP=0, RES_SEL=RES["SHIFT"])                                     # << (32 - L)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=13, SH_OP=6, RES_SEL=RES["SHIFT"])                                    # >> (32 - L): lo(L)
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)                      # T3 = lo(L)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=8, SH_OP=0, RES_SEL=RES["SHIFT"])                                     # lo(L) << bit
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=10)                     # T10 = M
+        pad(1)
+        w(ASEL=A["RT"], TADDR=3, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        if mut.get("bi_nomask"):
+            w(ASEL=A["RT"], TADDR=0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        else:
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=0, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])                         # src & lo(L)
+        if mut.get("bi_nobit"):
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        else:
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=8, SH_OP=0, RES_SEL=RES["SHIFT"])                                 # << bit
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=11)                     # T11 = the value
+        pad(1)                                           # T11 readable 4 words after its write; RES forwards only from the word before
+        w(ASEL=A["RT"], TADDR=10, ALU_OP=ALU["PASSA" if mut.get("bi_keep") else "NOT"], RES_SEL=RES["ALU"])                  # ~M
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["MDR"], ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])                                     # w & ~M
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=11, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"])                             # | value
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+        pad(1)
+        if not mut.get("bi_nowrite"):
+            p.append(word(BUS_OP=2, BUS_SIZE=3))         # MAR still holds the byte address
+        pad(4)
+        jmp("disp", CONSUME=2 if mut.get("bi_noext") else 3)   # the bit operand and the length byte
+
+    if _SB and not smc_test:   # lib/ana; after bfx / bix (branch-only labels sbx*, WIDE_LABELS)
+        # ---- SCH0BSU <bit operand>, <len>, <dst> (5B, sub-opcode 0, format VIIb). MAME 0.289 opSCHBS(0) (op7a.hxx), as the pinned upstream S_BS_SCH1 .. S_BS_SCHW:
+        # from the bit at the byte address, scan up to len bits (the whole length value: no & 31) upward for the first 0 bit; R28 <- the address of the byte that
+        # holds the bit examined (each step), operand 2 (a word) <- the number of bits before the 0 bit, or len when there is none; Z <- 1 when none was found
+        # (len = 0 too: then R28 is unchanged and operand 2 = 0), else 0; S, OV, CY unchanged. Bytes are read one at a time (MAME also reads the byte after the
+        # last one when the last bit was a byte's bit 7: a read without effect on the result, which this routine and upstream do not make). Only the bit operand
+        # [Rn](Rx) in bank 1; SCH1BSU (2) and the other sub-opcodes go to movbs as before (it traps them `opcode`). T9 / T8 byte address / bit, T10 i,
+        # T11 the current byte, T13 len, T1 the result.
+        at("sbx")
+        w(ASEL=A["CONST"], RCONST=3, ALU_OP=ALU["NEG"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=12)                     # T12 = -3
+        w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=6, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        pad(2)
+        if mut.get("sb_nomodm"):
+            pad(1)
+        else:
+            br(C_ZERO, "trap_mode")                      # the bit operand in bank 0: not [Rn](Rx)
+        p.append(word(CONSUME=2))
+        poll(2, MS_ZERO)
+        bam_rx(0)
+        w(IMM_LD=1, IMM_OFS=2, IMM_SZ=0, ASEL=A["IMM"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=13)   # T13 = the length byte
+        w(IMM_LD=1, IMM_OFS=2, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=7, SH_OP=6, RES_SEL=RES["SHIFT"])
+        pad(2)
+        fix.append((len(p), "sbx_li"))
+        p.append(word(NXT=2, CPOL=0, TADDR=13, **cond(C_ZERO)))
+        if not mut.get("sb_no_reglen"):
+            w(TADDR=13, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                     # bit 7: T13 = R[byte & 31]
+        at("sbx_li")
+        w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=10)                               # i = 0
+        pad(2)
+        if mut.get("sb_len_mask"):
+            w(ASEL=A["RT"], TADDR=13, BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+            pad(3)
+        w(ASEL=A["RT"], TADDR=13, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "sbx_nf")                             # len = 0: nothing examined
+        mar_from_temp(9)
+        pad(1)
+        p.append(word(BUS_OP=1, BUS_SIZE=1))             # the first byte
+        pad(4)
+        w(ASEL=A["MDR"], ALU_OP=ALU["ZEXT"], SIZE_SEL=3, RCONST=0, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=11)
+        pad(3)
+        at("sbx_top")
+        if mut.get("sb_no_r28"):
+            pad(1)
+        else:
+            w(ASEL=A["RT"], TADDR=9, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=0, RCONST=28)       # R28 <- the byte's address
+        w(ASEL=A["RT"], TADDR=11, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=8, SH_OP=6, RES_SEL=RES["SHIFT"])                                     # byte >> bit
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "sbx_f", pol=1 if mut.get("sb_sch1") else 0)   # a 0 bit: found
+        w(TADDR=10, BSEL=A["RT"], ALU_OP=ALU["INC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                   # i += 1
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=13, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "sbx_nf")                             # i = len: none
+        w(TADDR=8, BSEL=A["RT"], ALU_OP=ALU["INC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])                                    # bit += 1
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        if mut.get("sb_nonext"):
+            jmp("sbx_top")
+        else:
+            br(C_ZERO, "sbx_top", pol=1)                 # still in the byte
+        w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)                                # the next byte, bit 0
+        w(TADDR=9, BSEL=A["RT"], ALU_OP=ALU["INC"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        pad(3)
+        mar_from_temp(9)
+        pad(1)
+        p.append(word(BUS_OP=1, BUS_SIZE=1))
+        pad(4)
+        w(ASEL=A["MDR"], ALU_OP=ALU["ZEXT"], SIZE_SEL=3, RCONST=0, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=11)
+        pad(2)
+        jmp("sbx_top")
+        at("sbx_f")                                      # found: Z <- 0, operand 2 <- i
+        w(TADDR=10, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        w(ASEL=A["CONST"], RCONST=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], FLAG_UPD=0 if mut.get("sb_noz") else 0b0001)
+        jmp("sbx_w")
+        at("sbx_nf")                                     # none: Z <- 1, operand 2 <- len (= i)
+        w(TADDR=13, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+        w(ASEL=A["CONST"], RCONST=1 if mut.get("sb_z_inv") else 0, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], FLAG_UPD=0 if mut.get("sb_noz") else 0b0001)
+        at("sbx_w")
+        p.append(word(CONSUME=2 if mut.get("sb_noext") else 3))   # the bit operand and the length byte
+        bam_wr("sbx")
+
+    if _JR and not smc_test:   # lib/ana; after every other routine (branch-only label jrx, WIDE_LABELS)
+        # ---- JSR [Rn+] (E9 8n; slipstrm `jsr [R10+]`), MAME opJSR_1 / am2Autoincrement: target = R[n], R[n] += 1 (JSR's operand dimension is a byte),
+        # push ipc + 2, PC <- target. Mode groups other than 4 (autoincrement) go on to jsr_dd as before.
+        at("jrx")
+        chk_hi3(0, 4, "jsr_dd")
+        w(RA_SEL=3, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)                              # T1 = R[n]
+        if not mut.get("jr_nostep"):
+            w(RA_SEL=3, ASEL=A["RA"], BSEL=A["CONST"], RCONST=4 if mut.get("jr_step4") else 1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"],
+              WR_DST=WR["GPR"], WR_ASEL=3, CONSUME=1)                                                                               # R[n] += 1
+        else:
+            p.append(word(CONSUME=1))
+        w(ASEL=A["PC"], BSEL=A["CONST"], RCONST=1 if mut.get("jr_ret") else 2, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=T0)   # T0 = ipc + 2
+        pad(3)
+        jmp("jsr_tail")
+
+    if _MX and not smc_test:   # lib/ana; after every other routine (branch-only labels mlx*, mlux*, WIDE_LABELS): no earlier label moves
+        # ---- MULX / MULUX (86 / 96, format II), MAME opMULX / opMULUX: the 64-bit product of operand 1 (a word) and R[n] (signed / unsigned);
+        # R[n] <- the low word, R[n+1] <- the high word; S <- bit 63, Z <- (the product == 0); OV, CY unchanged. Operand 2 = R[n]: F2 D=0 (operand 1
+        # = R[fld1], the specifier register-direct; slipstrm `mulx Rf, Rn`) or F2 D=1 (operand 1 = the specifier, any source of src0; slipstrm
+        # `mulux #imm32, Rf`). n = 31 (MAME would write the PC), a memory destination and F1 trap `mode` before any effect.
+        # T0 operand 1, T1 low, T2 high, T7 n + 1.
+        for lbl_, sg_ in (("mlx", 0 if mut.get("mx_unsigned") else 1), ("mlux", 1 if mut.get("mx_signed") else 0)):
+            at(lbl_)
+            w(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])     # fld1 = format byte & 31
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+            p.append(word(CONSUME=2))
+            br(C_F1, "trap_mode")
+            br(C_D, f"{lbl_}_d1")
+            w(RA_SEL=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=T0)                     # D=0: T0 = R[fld1]
+            operand(MS_B6)
+            br(C_REGDIR, f"{lbl_}_d0r")
+            jmp("trap_mode")
+            at(f"{lbl_}_d0r")
+            w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])  # n = specifier & 31
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+            pad(3)
+            jmp(f"{lbl_}_t3")
+            at(f"{lbl_}_d1")
+            call("src0")
+            pad(3)
+            jmp(f"{lbl_}_t1")
+            for tag_, rb_, wa_, cons_ in (("t3", 3, 3, 1), ("t1", 1, 1, 0)):
+                at(f"{lbl_}_{tag_}")
+                w(ASEL=A["RT"], TADDR=7, BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])                              # (n + 1) >> 5
+                pad(2)
+                br(C_ZERO, "trap_mode", pol=1)                                                                                    # n = 31
+                w(ASEL=A["RT"], TADDR=T0, RB_SEL=rb_, BSEL=A["RB"], MD_START=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], **({"MD_SIGNED": 1} if sg_ else {}))
+                pad(5)
+                fix.append((len(p), len(p)))                                                                                      # wide: the self-loop through the fix-up list
+                p.append(word(NXT=2, CPOL=1, **cond(9)))                                                                          # wait while the multiplier is busy
+                lo_, hi_ = ("MDHI", "MDLO") if mut.get("mx_hilo") else ("MDLO", "MDHI")
+                w(ASEL=A[lo_], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+                w(ASEL=A[hi_], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)
+                pad(3)
+                w(ASEL=A["RT"], TADDR=2, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])                              # MDR <- high (before the GPR
+                w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=wa_, CONSUME=cons_)   #  write), R[n] <- low
+                pad(3)
+                w(TADDR=7, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                if not mut.get("mx_nohi"):
+                    w(TADDR=7, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])               # R[n + 1] <- high
+                w(ASEL=A["RT"], TADDR=1 if mut.get("mx_s_lo") else 2, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], FLAG_UPD=0b0010)      # S <- bit 63
+                w(ASEL=A["RT"], TADDR=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=1 if mut.get("mx_z_lo") else 2, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], FLAG_UPD=0b0001)   # Z <- (low | high) == 0
+                jmp("disp")
+
+    if _TK and not smc_test:   # lib/ana: the three hook words of group tk (the routines are appended after packing: tk_append below)
+        # Each hook is a jump with a marker no other word carries (asserted after the fix-ups), so packing keeps it as its own word; tk_append
+        # retargets it. Until then (and in any build that does not append) it behaves as before: trap `mode` / irq_core.
+        for h_, t_, k_ in (("tk_hook_rt", "trap_mode", 29), ("tk_hook_irq", "trap_mode", 30), ("tk_hook_irq1", "irq_core", 31)):
+            at(h_)
+            jmp(t_, TADDR=15, RCONST=k_, SIZE_SEL=3, BE_MODE=3)
+
+
+    if _MV and not smc_test:
+        # lib/m32 mv (OutRunners, gate M2; trap `mode` at boot): MOVEA.B / .H / .W Format II (F2) with a TAGGED source (descriptor bit 23: the index
+        # prefix with any base the generic ea0 takes, incl. the indirect [d8 / d16[Rn]](Rx); the double displacements dd8 / dd16 / dd32; [Rn+] / [-Rn])
+        # and any memory destination. MAME opMOVEAx = F12DecodeFirstOperand(ReadAMAddress, dim) + F12WriteSecondOperand(2): the source's address at
+        # the opcode's dimension (index scale and step = the operand size, as ea0 with the dispatch's size1) is stored as a word. movea_f1_idx jumps
+        # here first: T15 cleared (as movea_dd), ea0 (MAR = the EA; it consumes the specifier), T0 = MAR, the shared Format II store movea_f1_dst.
+        # A register destination still traps `mode` (movea_f1_dst, unchanged). Flags unchanged.
+        at("m32_mvf1_ea")
+        w(**T15_CLR)
+        call("ea0")
+        pad(3)
+        w(ASEL=A["MAR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=T0)
+        jmp("movea_f1_dst")
+
+    if (_MD or _UX or _CD) and not smc_test:
+        # ==================================================================================================================================
+        # Multi 32 gate M1 (experiments/M32-M1/m1-forms.md). Placed last: every label is m32_* (WIDE_LABELS), reached only by branches; MOV.D's
+        # dispatch entry is the one-word `g_movd` stub after NOP.
+        # ==================================================================================================================================
+        if _MD:
+            # ---- md: MOV.D (3F), MAME op12 opMOVD: both operands decoded as ADDRESSES first (F12DecodeOperands(ReadAMAddress, 3, ReadAMAddress, 3):
+            # [Rn+] / [-Rn] step 8, an index is scaled by 8), then the 64-bit source is read (a register operand = the pair R[n] (low), R[n+1]
+            # (high), read AFTER the destination's decode, so `Rn, [Rn+]` stores the stepped Rn), then the destination written (memory: low word at
+            # EA, high word at EA + 4; register: the pair). Flags unchanged. F2 D=0: operand 1 = the pair of the register field; D=1: the field is
+            # the destination pair. Immediate operands trap `mode`; a pair starting at R31 (MAME would use its PC slot) traps `mode`.
+            # Temps: T1 / T2 the low / high word; T3 = source n + 1 (0: a memory source, already in T1 / T2), T4 = source n; T9 / T10 = destination
+            # n / n + 1. ea0 / ea1's index path uses T5 / T6 and T15; the table sizes are 3 (index scale 8; the AGU's size-3 step is 4, so the
+            # stepped modes are done here: +8 by AGU step 3, -8 by the ALU).
+            _w_md = w
+            def w(**f_):                                   # md: BSEL defaults to ZERO (the default 0 = RA reads R0: SIMCHECK hazard after a write to R0)
+                f_.setdefault("BSEL", A["ZERO"])
+                _w_md(**f_)
+
+            def m32_num(ofs, tn, tn1, consume=0):          # T[tn] = (byte at window offset ofs) & 31, T[tn1] = that + 1
+                w(IMM_LD=1, IMM_OFS=ofs, IMM_SZ=0, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=tn, CONSUME=consume)
+                w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=tn1)
+
+            def m32_chk31(t1):                             # trap `mode` when T[t1] = n + 1 = 32
+                w(ASEL=A["RT"], TADDR=t1, BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])
+                pad(2)
+                br(C_ZERO, "trap_mode", pol=1)
+
+            at("m32_md")
+            m32_num(1, 4, 3)                               # F2 D=0 source convention: T4 = field n, T3 = n + 1
+            br(C_F1, "m32_md_f1")
+            br(C_D, "m32_md_d1")
+            p.append(word(CONSUME=2))                      # F2 D=0: source = the field pair (read after the destination's decode)
+            operand(MS_B6)
+            jmp("m32_md_dst")
+            at("m32_md_d1")                                # F2 D=1: source = the specifier, destination = the field pair
+            m32_num(1, 9, 10, consume=2)
+            operand(MS_B6)
+            call("m32_md_src")
+            jmp("m32_md_wreg")
+            at("m32_md_f1")
+            p.append(word(CONSUME=2))
+            operand(MS_B6)
+            call("m32_md_src")
+            operand(MS_B5)
+            at("m32_md_dst")                               # the destination specifier is looked up
+            br(C_REGDIR, "m32_md_dreg")
+            br(C_IMM, "trap_mode")
+            call("m32_md_ea0")
+            pad(3)
+            w(ASEL=A["MAR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=13)      # T13 = the destination EA (decoded)
+            call("m32_md_ld")                              # the source payload, read only now (MAME: both operands decoded first)
+            w(ASEL=A["RT"], TADDR=13, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MAR"])
+            for t_ in (1, 2):                              # memory: low word at EA, high word at EA + 4
+                if t_ == 2:
+                    w(AGU_BASE=3, AGU_OFF=5, RES_SEL=RES["AGU"], WR_DST=WR["MAR"])
+                w(ASEL=A["RT"], TADDR=t_, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+                pad(2)
+                p.append(word(BUS_OP=2, BUS_SIZE=3))
+                if t_ == 1:
+                    pad(5)
+            jmp("disp")
+            at("m32_md_dreg")
+            m32_num(0, 9, 10, consume=1)
+            pad(3)                                         # T10 is read by the next word's check (temp latency: found by mn.dst_r31_f1)
+            at("m32_md_wreg")                              # register destination: R[T9] <- T1, R[T10] <- T2
+            m32_chk31(10)
+            call("m32_md_ld")
+            for t_, tn_ in ((1, 9), (2, 10)):
+                w(ASEL=A["RT"], TADDR=t_, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+                pad(3)
+                w(TADDR=tn_, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                w(TADDR=tn_, RIDX=1, ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["GPR"])
+            jmp("disp")
+
+            at("m32_md_src")                               # SUBROUTINE: operand 1 (looked up): register -> T4 / T3; memory -> T1 / T2, T3 = 0
+            br(C_REGDIR, "m32_md_sreg")
+            br(C_IMM, "trap_mode")
+            call("m32_md_ea0")
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)
+            pad(2)
+            w(ASEL=A["MAR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=12)      # T12 = the source EA (no payload read yet)
+            ret()
+            at("m32_md_sreg")
+            m32_num(0, 4, 3, consume=1)
+            ret()
+
+            at("m32_md_ld")                                # SUBROUTINE: a register source (T3 != 0) -> T1 = R[T4], T2 = R[T3]
+            w(ASEL=A["RT"], TADDR=3, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            pad(2)
+            br(C_ZERO, "m32_md_ldm")
+            m32_chk31(3)
+            for tn_, t_ in ((4, 1), (3, 2)):
+                w(TADDR=tn_, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+                w(TADDR=tn_, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+                pad(3)
+                w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=t_)
+            ret()
+            at("m32_md_ldm")                               # a memory source: T1 / T2 <- the qword at T12 (after the destination's decode)
+            w(ASEL=A["RT"], TADDR=12, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MAR"])
+            for t_ in (1, 2):
+                if t_ == 2:
+                    w(AGU_BASE=3, AGU_OFF=5, RES_SEL=RES["AGU"], WR_DST=WR["MAR"])
+                p.append(word())
+                p.append(word(BUS_OP=1, BUS_SIZE=3))
+                pad(4)
+                w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=t_)
+            ret()
+
+            for s_ in (0,):                                # the effective address -> MAR: ea0 except the stepped modes (step 8); ea0 serves both
+                nm_ = f"m32_md_ea{s_}"                     # operands (ea0 / ea1 differ only in the table size they use: 3 and 3)
+                at(nm_)
+                br(22, f"{nm_}_rb")
+                jmp(f"ea{s_}_plain")
+                at(f"{nm_}_rb")
+                br(23, f"{nm_}_st")
+                jmp(f"ea{s_}_plain")
+                at(f"{nm_}_st")
+                chk_hi3(0, 4, f"{nm_}_pre")
+                w(RA_SEL=3, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MAR"])                                   # [Rn+]: EA = Rn
+                w(RA_SEL=3, ASEL=A["RA"], AGU_BASE=0, AGU_STEP=3, RES_SEL=RES["AGUSTEP"], WR_DST=WR["GPR"], WR_ASEL=3, CONSUME=1)        # Rn += 8
+                ret()
+                at(f"{nm_}_pre")
+                chk_hi3(0, 5, f"ea{s_}_idx")                # not [-Rn]: the index prefix / double displacement paths of ea0 / ea1
+                for wd_ in (dict(WR_DST=WR["MAR"]), dict(WR_DST=WR["GPR"], WR_ASEL=3, CONSUME=1)):                                     # [-Rn]: Rn -= 8, EA = Rn
+                    w(RB_SEL=3, BSEL=A["RB"], ASEL=A["CONST"], RCONST=8, ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], **wd_)
+                ret()
+
+            w = _w_md
+
+        if _UX:
+            # ---- ux: DIVUX (B6), MAME op12 opDIVUX: R[n+1]:R[n] (unsigned 64) / the 32-bit divisor; R[n] <- the quotient's low 32 bits, R[n+1] <- the
+            # remainder; S Z from R[n]; OV CY unchanged; divisor 0: quotient 0, remainder R[n] (the dvx_z convention, as MAME's arm64 build gives).
+            # m32_dx1: F2 D=1 with a register or memory divisor (g_divux's #q / #imm32 frame from dvx_q2: n = the field). m32_dux: F2 D=0, divisor =
+            # R[field], dividend / result pair = the register specifier (a memory pair traps `mode`): a3's DIVX Rs, Rn frame (dsr_*) with both signs 0,
+            # so its |dividend| / |divisor| loop is the unsigned division and no sign correction applies.
+            at("m32_dx1")
+            br(C_REGDIR, "m32_dx1r")
+            call("ea0")
+            p.append(word())
+            p.append(word(BUS_OP=1, BUS_SIZE=3))
+            pad(4)
+            w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
+            jmp("dvx_q2")
+            at("m32_dx1r")
+            w(RA_SEL=3, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5, CONSUME=1)
+            jmp("dvx_q2")
+            at("m32_dux")
+            w(RA_SEL=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)                 # T5 = R[s]
+            operand(MS_B6)
+            br(C_REGDIR, "m32_duxr")
+            jmp("trap_mode")
+            at("m32_duxr")                                 # dsr_r's frame, verbatim up to the divisor-zero test
+            w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, CONSUME=1, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=31, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=10)
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=5, SH_OP=6, RES_SEL=RES["SHIFT"])
+            pad(2)
+            br(C_ZERO, "trap_mode", pol=1)
+            w(TADDR=10, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(TADDR=10, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+            w(ASEL=A["PSW"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=1)
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4)
+            w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=3)
+            w(TADDR=7, ASEL=A["RT"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(TADDR=7, RIDX=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+            w(ASEL=A["CONST"], RCONST=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=6, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=6)
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=9)                           # dividend sign 0
+            w(ASEL=A["MDR"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=11)                          # divisor sign 0
+            w(ASEL=A["RT"], TADDR=5, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            pad(2)
+            br(C_ZERO, "dsr_z")
+            jmp("dsr_loop")
+
+        if _CD:
+            # ---- cd: MOVCD.B / .H with len1 != len2 (from movcu_d's length test; MAME opMOVSTRDB / H, no fill / stop): copy dest = min(len1, len2)
+            # elements downward (the equal-length loop with T2 = min), then R28 = op1 + (len1 - dest - 1) * size, R27 = op2 + (len2 - dest - 1) *
+            # size: movcu_d_done adds T7 / T8 = (len1 - dest) / (len2 - dest) * size when T15 = 1 (set here, cleared there). Flags unchanged (the
+            # unsigned length compare borrows CY; the PSW is saved in T9 and restored). T1 / T3 addresses, T2 / T4 lengths (mc_parse).
+            at("m32_cd")
+            w(ASEL=A["PSW"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=9)
+            w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=2, ALU_OP=ALU["SUB"], FLAG_UPD=0b1000, RES_SEL=RES["ALU"])          # len1 - len2; CY = len1 < len2
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)                     # T7 = len1 - len2
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)
+            pad(1)
+            br(3, "m32_cd_lt")
+            w(ASEL=A["RT"], TADDR=4, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=2)                     # len1 > len2: dest = len2
+            jmp("m32_cd_go")
+            at("m32_cd_lt")                                # len1 < len2: dest = len1 (T2); T8 = len2 - len1, T7 = 0
+            w(ASEL=A["RT"], TADDR=7, ALU_OP=ALU["NEG"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=8)
+            w(ASEL=A["ZERO"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)
+            at("m32_cd_go")
+            w(ASEL=A["RT"], TADDR=9, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                                 # the PSW as it was
+            w(**T15_SET)
+            br(17, "m32_cd_h")                             # halfword elements: the adjustments in bytes double
+            jmp("movcu_d_eq")
+            at("m32_cd_h")
+            pad(2)
+            for t_ in (7, 8):
+                w(ASEL=A["RT"], BSEL=A["RT"], TADDR=t_, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+            jmp("movcu_d_eq")
     WIDE.clear()
     for i, name in fix:                                 # resolve jump targets
         tgt = name if isinstance(name, int) else sym[name]
@@ -4928,6 +5652,10 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         else:                                           # A3: a pre-compaction target above 4,095 (JADDR is 12 bits): kept aside, resolved by compact()
             WIDE[i] = tgt
 
+    if _TK and not smc_test:                            # tk: each hook word's control word (JADDR aside) is unique, so packing never merges it
+        _jm = ((1 << 12) - 1) << 8
+        for h_ in ("tk_hook_rt", "tk_hook_irq", "tk_hook_irq1"):
+            assert sum(1 for x_ in p if (x_ & ~_jm) == (p[sym[h_]] & ~_jm)) == 1, f"tk: the hook {h_} is not unique"
     dtab = {op: sym["trap"] for op in range(256)}
     dtab[0x00] = sym["halt"]
     dtab[0xCD] = sym["nop"]
@@ -5006,8 +5734,17 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         dtab[0x58] = (gfmt(0, 0, False) << 12) | sym["movcu"]
         if _BS:
             dtab[0x5B] = (gfmt(0, 0, False) << 12) | sym["movbs"]     # bs: MOVBSU / MOVBSD (byte accesses)
+        if _SB and not smc_test:
+            dtab[0x5B] = (gfmt(0, 2, False) << 12) | sym["sb_stub"]   # lib/ana: SCH0BSU (operand 2 a word) or movbs (which uses only size 1)
         dtab[0x48] = sym["bsr"]
-        if _FX and not smc_test:
+        if _DC and not smc_test:
+            dtab[0x59] = (gfmt(0, 0, False) << 12) | sym["dc_stub"]   # lib/ana: ADDDC / SUBDC (byte, byte)
+        if _BF and not smc_test:
+            dtab[0x5D] = (gfmt(2, 2, False) << 12) | sym["bf_stub"]   # lib/ana: EXTBFS / EXTBFZ (operand 2 a word)
+        if _MX and not smc_test:
+            dtab[0x86] = (gfmt(2, 2) << 12) | sym["mx_stub"]         # lib/ana: MULX (operand 1 a word; operand 2 a register pair)
+            dtab[0x96] = (gfmt(2, 2) << 12) | sym["mux_stub"]        # lib/ana: MULUX
+        if _CR and not smc_test:
             dtab[0x49] = sym["fx_call"]                 # lib/fx: CALL (the format byte is checked by the routine)
             dtab[0xE2] = sym["fx_ret"]                  # lib/fx: RET, bank 0
         dtab[0xCA] = sym["rsr"]
@@ -5018,6 +5755,8 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
                 dtab[o_dec - d_] = ((sz_ | (1 << 8)) << 12) | sym["g_i1"]            # fmt[8] (ucond 17) = DEC
         # R-post1 (experiments/MC-post1): the new dispatch entries
         dtab[0xB6] = (gfmt(2, 2) << 12) | sym["g_divux"]                        # DIVUX
+        if _MD:
+            dtab[0x3F] = (gfmt(3, 3) << 12) | sym["g_movd"]                     # md: MOV.D; sizes 3 (index scale 8; the routine steps [Rn+] / [-Rn] by 8)
         dtab[0x0A] = (gfmt(0, 1) << 12) | sym["g_movs"]                         # MOVS.BH
         dtab[0x0C] = ((gfmt(0, 2) | (1 << 8)) << 12) | sym["g_movs"]            # MOVS.BW (R-play1: fmt[8] = F2 D=0 allowed, as .BH / .HW)
         dtab[0x1C] = (gfmt(1, 2) << 12) | sym["g_movs"]                         # MOVS.HW
@@ -5197,6 +5936,349 @@ def build(smc_test=False, smc_merged=False, reset_native=False, mut=None):
         g_ = lambda wd, k: (wd >> FIELDS[k][0]) & ((1 << FIELDS[k][1]) - 1)
         _sq_cpol_check(p, "after packing")
         assert g_(p[sym["disp"]], "NXT") == 5 and g_(p[sym["disp"]], "JADDR") == sym["irq_entry"], "sq: the dispatch word's interrupt target"
+    if _TK and not smc_test:                            # lib/ana group tk: appended after packing (and before ff), unpacked, all addresses final
+        assert not mut.get("no_compact") and not _NO_COMPACT, "tk: appended after compaction (and packing)"
+        f0_ = len(fix)
+        # ==== group tk: task switching (Slip Stream's cooperative scheduler: chlvl #0, #x at EL 3; sttask / ldtask at EL 0; retis back to EL 3) ====
+        # Stack banks (MAME v60WritePSW / v60SaveStack / v60ReloadStack; the pinned upstream write_psw / save_stack / pick_stack): the live stack
+        # pointer is R31; the bank of a PSW is its privileged slot ID: ISP (0) when PSW.IS = 1, else L(EL)SP (1 + EL). A PSW write whose bank
+        # differs saves R31 to the old bank's slot and loads R31 from the new one (IS 1 with an EL change is the same bank: no switch).
+        # Subroutine calls and returns cost no cycle (the call / return word carries work), so shared pieces are subroutines.
+        mv_ = dict(ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"])
+        wd_ = dict(SIZE_SEL=2, BE_MODE=1)                # call() / ret() words are raw words: the word size of w()
+
+        # ---- tk_bksw (call): T5 = the old (PSW >> 24) & 0x13 (IS << 4 | EL), T6 = the new one. If the banks differ: privileged[old bank] <- SP
+        # (the temp-indexed privileged write), SP <- privileged[new bank] (st_tree, the STPR reader chain). Clobbers T0, T13. The SP write is
+        # the word before the return; callers read SP no earlier than 4 words after the call.
+        def tk_idx(src, dst, lbl):
+            w(ASEL=A["RT"], TADDR=src, BSEL=A["CONST"], RCONST=0x10, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+            pad(2)
+            if not mut.get("tk_bk_isidx"):
+                br(C_ZERO, lbl + "l")
+                w(ASEL=A["ZERO"], WR_DST=WR["TEMP"], TADDR=dst, **mv_)                                                       # IS = 1: ISP (0)
+                jmp(lbl + "j")
+            else:
+                pad(1)
+            at(lbl + "l")
+            w(ASEL=A["RT"], TADDR=src, BSEL=A["CONST"], RCONST=3, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=dst)   # IS = 0: L(EL)SP = 1 + EL
+            at(lbl + "j")
+        at("tk_bksw")
+        tk_idx(5, 13, "tk_bo")
+        tk_idx(6, T0, "tk_bn")
+        pad(3)
+        w(ASEL=A["RT"], TADDR=13, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=T0, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+        pad(2)
+        br(C_ZERO, "tk_bk_r")                                                                                                # the same bank: nothing moves
+        w(ASEL=A["SP"], **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, TADDR=13, **mv_)                                                                          # (rt_data <- T13, the old bank)
+        if not mut.get("tk_bk_nosave"):
+            w(ASEL=A["RES"], FWD_EN=1, TADDR=13, RIDX=1, WR_DST=WR["PRIV"], **mv_)                                           # privileged[old] <- SP
+        else:
+            pad(1)
+        call("st_tree")                                                                                                      # T0 = privileged[new]
+        pad(3)
+        if not mut.get("tk_bk_noload"):
+            w(ASEL=A["RT"], TADDR=T0, WR_DST=WR["GPR"], WR_ASEL=0, RCONST=31, **mv_)                                         # SP <- the new bank's slot
+        at("tk_bk_r")
+        ret()
+
+        # ---- RETIS, every bank change that retis itself does not handle (via tk_hook_rt): R31 <- SP + 8 + q in the OLD bank, the switch, then
+        # retis_fin (PSW <- the popped PSW, PC <- the popped PC). T5 / T6 are retis's old / new codes; T2 / T3 survive tk_bksw.
+        at("tk_rt")
+        w(ASEL=A["RT"], TADDR=4, WR_DST=WR["GPR"], WR_ASEL=0, RCONST=31, **mv_)
+        call("tk_bksw")
+        jmp("retis_fin")
+
+        # ---- IRQ entry from IS = 0 with EL != 0 (tk_irq, via tk_hook_irq: the bank L(EL)SP -> ISP) and from IS = 1 (tk_irq1, via tk_hook_irq1):
+        # PSW.EL <- 0 in the LIVE PSW before irq_core builds the new PSW from it (MAME v60_update_psw_for_exception(1, 0): EL = 0; without tk
+        # irq_core keeps EL); the pushed PSW is irq_entry's T8 (the old one).
+        at("tk_irq")
+        w(ASEL=A["CONST"], RCONST=0x10, WR_DST=WR["TEMP"], TADDR=6, **mv_)                                                    # new: IS 1, EL 0
+        pad(3)
+        call("tk_bksw")
+        at("tk_irq1")
+        if not mut.get("tk_irq_noel"):
+            w(ASEL=A["CONST"], RCONST=3, **mv_)
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=24, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)
+            pad(3)
+            w(ASEL=A["PSW"], BSEL=A["RT"], TADDR=11, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["PSW"], ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                 # PSW.EL <- 0
+            pad(3)
+        jmp("irq_core")
+
+        # ---- shared subroutines. tk_push: SP <- SP - 4, [SP] <- T14 (irq_core's push; T14 written >= 1 word before the call).
+        # tk_stw: [T9] <- MDR (MDR written by the call word), T9 += 4. tk_ldw: MDR <- [T9], T9 += 4; the caller's word after the call may read MDR.
+        # Bus rule (v2_regs reads every cycle, also while the pipeline is frozen on the access): the SECOND word after a bus word is in E1 during
+        # the stall and its register-file operands would be re-read with the third word's addresses, so it reads no register-file port.
+        at("tk_push")
+        w(ASEL=A["CONST"], RCONST=4, BSEL=A["SP"], ALU_OP=ALU["SUB"], RES_SEL=RES["ALU"], WR_DST=WR["MAR"])
+        w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["GPR"], WR_ASEL=0, RCONST=31, **mv_)
+        p.append(word())
+        mdr_from_temp(14)
+        pad(2)
+        bus(2, 3)
+        pad(4)
+        ret()
+        at("tk_stw")
+        w(ASEL=A["RT"], TADDR=9, WR_DST=WR["MAR"], **mv_)
+        pad(1)
+        bus(2, 3)
+        if mut.get("tkstw_retadd"):                   # mutant (ANA2 #3): the pre-fix form, T9 += 4 in the return word (the bus rule)
+            ret(ASEL=A["CONST"], RCONST=4, BSEL=A["RT"], TADDR=9, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], **wd_)
+        else:
+            w(ASEL=A["CONST"], RCONST=4, BSEL=A["RT"], TADDR=9, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+            ret()
+        at("tk_ldw")
+        w(ASEL=A["RT"], TADDR=9, WR_DST=WR["MAR"], **mv_)
+        p.append(word())
+        bus(1, 3)
+        w(ASEL=A["CONST"], RCONST=4, BSEL=A["RT"], TADDR=9, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+        pad(2)
+        ret()
+
+        # ---- CHLVL #level, <data> (4B, two specifiers; slipstrm `chlvl #0, #0` / `chlvl #0, #1` = 4B 80 E0 E0 / E1), MAME opCHLVL /
+        # v60_update_psw_for_exception(0, level), the pinned upstream 8'h4b / S_EXC_PUSH1: PSW' = PSW with EL <- level, IE, TE, TP, AE, EM
+        # (bits 18, 16, 27, 17, 29) cleared, ASA (31) set, IS unchanged; the bank switch; push the data byte (zero-extended), the exception word
+        # ((0x18 + level) << 24) | 8, the old PSW, the return address ipc + 4; PC <- the word at (SBR & ~0xFFF) + 4 * (24 + level). Forms: level #q
+        # (0..3; a larger level traps `mode`: MAME fatal, upstream exception 8), data #q or Rn (its low byte, MAME's byte read; upstream pushes the
+        # whole register: a documented difference); the register-field format and every other form trap `mode` before any effect. T3 level,
+        # T4 data, T5 / T6 the bank codes, T7 return address, T8 old PSW, T10 the exception word, T11 / T12 masks, T13 SBR, T14 the push value.
+        at("tkc")
+        br(C_F1, "trap_mode", pol=1)
+        p.append(word(CONSUME=2))
+        operand(MS_B6)
+        br(C_QUICK, "tkc_q")
+        jmp("trap_mode")
+        at("tkc_q")
+        w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, CONSUME=1, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=15, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"],
+          WR_DST=WR["TEMP"], TADDR=3)                                                                                        # T3 = the level
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=2, SH_OP=6, RES_SEL=RES["SHIFT"])
+        pad(2)
+        br(C_ZERO, "trap_mode", pol=1)                                                                                       # level > 3
+        operand(MS_B5)
+        br(C_QUICK, "tkc_q2")
+        br(C_REGDIR, "tkc_r2")
+        jmp("trap_mode")
+        at("tkc_q2")
+        w(IMM_LD=1, IMM_OFS=0, IMM_SZ=0, CONSUME=1, ASEL=A["IMM"], BSEL=A["CONST"], RCONST=15, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"],
+          WR_DST=WR["TEMP"], TADDR=4)                                                                                        # T4 = the data (#q)
+        jmp("tkc_go")
+        at("tkc_r2")
+        w(RA_SEL=3, ASEL=A["RA"], ALU_OP=ALU["ZEXT"], SIZE_SEL=1, RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=4, CONSUME=1)      # T4 = the register's low byte
+        at("tkc_go")
+        w(ASEL=A["PC"], BSEL=A["CONST"], RCONST=3 if mut.get("tkc_ret3") else 4, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=7)   # T7 = ipc + 4
+        w(ASEL=A["PSW"], WR_DST=WR["TEMP"], TADDR=8, **mv_)                                                                  # T8 = the old PSW
+        w(ASEL=A["PSW"], BSEL=A["CONST"], RCONST=24, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x13, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)   # T5 = the old code
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x10, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=3, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["TEMP"], TADDR=6, **mv_)                                                        # T6 = IS << 4 | level
+        pad(3)
+        call("tk_bksw")
+        # PSW' = (PSW & ~0x2B070000) | ((0x80 | level) << 24)
+        w(ASEL=A["CONST"], RCONST=21, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, SH_OP=0, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, SH_OP=0, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=3 if mut.get("tkc_ie") else 7, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=16, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)  # 0x2B070000
+        pad(3)
+        w(ASEL=A["PSW"], BSEL=A["RT"], TADDR=11, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["PSW"], ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=12)           # T12 = PSW, those bits clear
+        w(ASEL=A["CONST"], RCONST=0 if mut.get("tkc_noasa") else 1, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=7, SH_OP=0, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=3, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=24, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)   # (0x80 | level) << 24
+        pad(3)
+        w(ASEL=A["RT"], TADDR=12, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=11, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])
+        w(ASEL=A["RT"], TADDR=3, BSEL=A["CONST"], RCONST=24, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0 if mut.get("tkc_code") else 24, SH_OP=0, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=10)   # T10 = ((0x18 + level) << 24) | 8
+        for t_ in (3 if mut.get("tkc_data") else 4, 10, 8, 7):                                                                # data, exception word, old PSW, return address
+            w(ASEL=A["RT"], TADDR=t_, **mv_)
+            w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["TEMP"], TADDR=14, **mv_)
+            call("tk_push")
+        w(ASEL=A["RP"], RCONST=5, WR_DST=WR["TEMP"], TADDR=13, **mv_)                                                        # T13 = SBR
+        w(ASEL=A["RT"], TADDR=3, BSEL=A["CONST"], RCONST=24, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=2, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)   # T11 = 4 * (24 + level)
+        pad(1)
+        w(ASEL=A["RT"], TADDR=13, BSEL=A["CONST"], RCONST=12, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=12, SH_OP=0, RES_SEL=RES["SHIFT"])                               # SBR & ~0xFFF
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["RT"], TADDR=13 if mut.get("tkc_vec0") else 11, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["MAR"])
+        p.append(word())
+        bus(1, 3)
+        pad(4)
+        w(ASEL=A["MDR"], REDIRECT=1, **mv_)                                                                                  # PC <- the level's vector
+        pad(3)
+        jmp("disp")
+
+        # register loop (STTASK / LDTASK): for T1 = 0 .. last: the mask bit (T2 bit 0) selects body(); T2 >>= 1
+        def tk_regloop(lbl, body, last):
+            w(ASEL=A["ZERO"], WR_DST=WR["TEMP"], TADDR=1, **mv_)
+            pad(3)
+            at(f"{lbl}_loop")
+            w(ASEL=A["RT"], TADDR=2, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])                       # the mask bit
+            body()
+            at(f"{lbl}_skip")
+            w(ASEL=A["CONST"], RCONST=last, BSEL=A["RT"], TADDR=1, ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"])
+            w(ASEL=A["RT"], TADDR=2, BSEL=A["CONST"], RCONST=1, SH_OP=6, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"])              # mask >>= 1
+            w(ASEL=A["RA"] if mut.get("tkr_asel_ra") else A["ZERO"], TADDR=1, BSEL=A["RT"], ALU_OP=ALU["INC"], RES_SEL=RES["ALU"],
+              WR_DST=WR["TEMP"])                      # index += 1. ASEL ZERO: no GPR operand (unused by INC, but the bench's hazard checker, SIMCHECK,
+                                                      # flags a GPR read while LDTASK's R[T1] write is pending: a checker false-positive class, harmless
+                                                      # in hardware; mutant tkr_asel_ra restores the RA default)
+            br(C_ZERO, f"{lbl}_done")
+            jmp(f"{lbl}_loop")
+            at(f"{lbl}_done")
+
+        # ---- STTASK <mask> (FC / FD, one specifier; slipstrm `sttask #7FFFFFFF` = FC F4 imm32), privileged; MAME opSTTASK, upstream 8'hfc / 8'hfd
+        # + S_TASK_ST: PSW.IS <- 1 (the bank switch), ISP <- SP (v60SaveStack); then at TR: TKCW, L0SP..L3SP for SYCW bits 8..11, R0..R30 for mask
+        # bits 0..30 (bit 31 ignored), consecutive words. The mask: any word source of src0 (modm = opcode bit 0). T2 mask, T9 address, T10
+        # SYCW >> 8, T1 register index.
+        at("tks")
+        br(C_PRIV, "trap_priv")
+        p.append(word(CONSUME=1))                        # opcode; the specifier is byte 0 of the window
+        operand(MS_OP0)
+        call("src0_b")                                   # T0 = the mask
+        pad(3)
+        w(ASEL=A["RT"], TADDR=T0, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["TEMP"], TADDR=2, **mv_)                                                        # T2 = the mask
+        w(ASEL=A["PSW"], BSEL=A["CONST"], RCONST=24, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x13, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x10, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=6)    # IS <- 1
+        pad(3)
+        call("tk_bksw")
+        w(ASEL=A["CONST"], RCONST=1, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=28, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)
+        w(ASEL=A["RP"], RCONST=6, WR_DST=WR["TEMP"], TADDR=9, **mv_)                                                         # T9 = TR
+        w(ASEL=A["RP"], RCONST=7, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, SH_OP=6, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=10)   # T10 = SYCW >> 8
+        if not mut.get("tks_nopsw"):
+            w(ASEL=A["PSW"], BSEL=A["RT"], TADDR=11, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                  # PSW.IS <- 1
+        else:
+            pad(1)
+        if not mut.get("tks_noisp"):
+            w(ASEL=A["SP"], WR_DST=WR["PRIV"], WR_ASEL=0, RCONST=0, **mv_)                                                   # ISP <- SP (v60SaveStack)
+        else:
+            pad(1)
+        call("tk_stw", ASEL=A["RP"], RCONST=8, WR_DST=WR["MDR"], **mv_, **wd_)                                                # TKCW
+        for k_ in range(4):
+            w(ASEL=A["RT"], TADDR=10, BSEL=A["CONST"], RCONST=1 << k_, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+            pad(2)
+            br(C_ZERO, f"tks_n{k_}")
+            if not mut.get("tks_nosycw"):
+                call("tk_stw", ASEL=A["RP"], RCONST=1 + k_, WR_DST=WR["MDR"], **mv_, **wd_)                                    # L(k)SP
+            at(f"tks_n{k_}")
+
+        def tks_body():
+            w(TADDR=1, ASEL=A["RT"], **mv_)                                                                                  # rt_data <- T1
+            w(TADDR=1, RIDX=1, ASEL=A["RA"], WR_DST=WR["MDR"], **mv_)                                                        # MDR <- R[T1]
+            br(C_ZERO, "tks_skip")
+            w(ASEL=A["RT"], TADDR=9, WR_DST=WR["MAR"], **mv_)
+            pad(1)
+            bus(2, 3)
+            w(ASEL=A["CONST"], RCONST=4, BSEL=A["RT"], TADDR=9, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"])
+            if not mut.get("tks_nopad"):              # mutant (ANA2 #3): without it the skip word is the second word after the store
+                pad(1)                                                                                                       # (the bus rule)
+        tk_regloop("tks", tks_body, 31 if mut.get("tks_r31") else 30)
+        jmp("disp")
+
+        # ---- LDTASK <mask>, <pointer> (01, two specifiers; slipstrm `ldtask #7FFFFFFF, disp32[PC]` / `ldtask #7FFFFFFF, disp8[R10]`), privileged;
+        # MAME opLDTASK, upstream 8'h01 + S_TASK_LD: the pointer is operand 2's VALUE (a word read through the specifier); PSW.IS <- 0 (the bank
+        # switch); TR <- the pointer; from it: TKCW, L0SP..L3SP for SYCW bits 8..11, then SP <- L(EL)SP (v60ReloadStack), then R0..R30 for mask
+        # bits 0..30. The register-field format traps `mode`. T2 mask, T9 address, T10 SYCW >> 8, T1 register index.
+        at("tkl")
+        br(C_PRIV, "trap_priv")
+        br(C_F1, "trap_mode", pol=1)
+        p.append(word(CONSUME=2))
+        if mut.get("tkl_memmask"):                       # mutant (CX2 #1): the pre-fix form, a memory-form mask is read as a word
+            call("src0")
+        else:
+            # CX2 #1 (Codex, 2026-12-18): a MEMORY-form mask traps `mode`. MAME opLDTASK decodes operand 1 with ReadAMAddress (op12.hxx), so
+            # its mask is the effective ADDRESS, with no data read; upstream marks 8'h01 f12_op1_is_addr (task_mask <= op1, the address).
+            # src0 would read the word AT the address (another register set, one more bus read). No analog-family set executes the form
+            # (census: slipstrm's six LDTASK sites are all #imm32 masks; JP, radm, radr execute no LDTASK), so the form traps rather than
+            # diverging silently. Register masks keep the register's value (upstream; MAME uses the register number: tk.l.reg_mask).
+            operand(MS_B6)
+            br(C_REGDIR, "tkl_mk")
+            br(C_IMM, "trap_mode", pol=1)                # neither a register nor #q / #imm: a memory-form mask
+            at("tkl_mk")
+            call("src0_b")
+        pad(3)
+        w(ASEL=A["RT"], TADDR=T0, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["TEMP"], TADDR=2, **mv_)                                                        # T2 = the mask
+        call("src1")                                     # T1 = the pointer
+        pad(3)
+        w(ASEL=A["RT"], TADDR=1, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["TEMP"], TADDR=9, **mv_)                                                        # T9 = the pointer
+        if not mut.get("tkl_notr"):
+            w(ASEL=A["RES"], FWD_EN=1, WR_DST=WR["PRIV"], WR_ASEL=0, RCONST=6, **mv_)                                        # TR <- the pointer
+        w(ASEL=A["PSW"], BSEL=A["CONST"], RCONST=24, SH_OP=6, RES_SEL=RES["SHIFT"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=0x13, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=5)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=3, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=6)      # IS <- 0
+        pad(3)
+        call("tk_bksw")
+        w(ASEL=A["CONST"], RCONST=1, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=28, SH_OP=0, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=11)
+        w(ASEL=A["RP"], RCONST=7, **mv_)
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=8, SH_OP=6, RES_SEL=RES["SHIFT"], WR_DST=WR["TEMP"], TADDR=10)   # T10 = SYCW >> 8
+        pad(1)
+        w(ASEL=A["PSW"], BSEL=A["RT"], TADDR=11, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+        w(ASEL=A["RES"], FWD_EN=1, BSEL=A["PSW"], ALU_OP=ALU["XOR"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"])                     # PSW.IS <- 0
+        call("tk_ldw")
+        w(ASEL=A["MDR"], WR_DST=WR["PRIV"], WR_ASEL=0, RCONST=8, **mv_)                                                      # TKCW
+        for k_ in range(4):
+            w(ASEL=A["RT"], TADDR=10, BSEL=A["CONST"], RCONST=1 << k_, ALU_OP=ALU["AND"], RES_SEL=RES["ALU"])
+            pad(2)
+            br(C_ZERO, f"tkl_n{k_}")
+            call("tk_ldw")
+            w(ASEL=A["MDR"], WR_DST=WR["PRIV"], WR_ASEL=0, RCONST=1 + k_, **mv_)                                             # L(k)SP
+            at(f"tkl_n{k_}")
+        if not mut.get("tkl_noreload"):
+            w(ASEL=A["RT"], TADDR=6, **mv_)
+            w(ASEL=A["RES"], FWD_EN=1, BSEL=A["CONST"], RCONST=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], WR_DST=WR["TEMP"], TADDR=T0)   # T0 = 1 + EL
+            pad(3)
+            call("st_tree")
+            pad(3)
+            w(ASEL=A["RT"], TADDR=T0, WR_DST=WR["GPR"], WR_ASEL=0, RCONST=31, **mv_)                                         # SP <- L(EL)SP (v60ReloadStack)
+
+        def tkl_body():
+            pad(2)
+            br(C_ZERO, "tkl_skip")
+            call("tk_ldw")
+            w(TADDR=1, ASEL=A["RT"], **mv_)                                                                                  # rt_data <- T1
+            w(TADDR=1, RIDX=1, ASEL=A["MDR"], WR_DST=WR["GPR"], **mv_)                                                       # R[T1] <- the word
+        tk_regloop("tkl", tkl_body, 30)
+        jmp("disp")
+
+        for i_, name_ in fix[f0_:]:                      # this block's fix-ups (every address final)
+            tgt_ = name_ if isinstance(name_, int) else sym[name_]
+            assert tgt_ < 4096 and not (p[i_] >> 8) & 0xFFF
+            p[i_] |= tgt_ << 8
+        from microasm import FIELDS as F_
+        jl_, jw_ = F_["JADDR"]
+        assert jl_ == 8
+        for h_, t_, m_ in (("tk_hook_rt", "tk_rt", "tk_nohook_rt"), ("tk_hook_irq", "tk_irq", "tk_nohook_irq"), ("tk_hook_irq1", "tk_irq1", "tk_nohook_irq1")):
+            if not mut.get(m_):
+                p[sym[h_]] = (p[sym[h_]] & ~(((1 << jw_) - 1) << jl_)) | (sym[t_] << jl_)
+        ent_ = {}
+        for r_ in ("tkc", "tks", "tkl"):                 # without sq: each routine behind an interrupt-check stub (_add_irq_stubs' two words)
+            if mut.get("tk_off"):
+                ent_[r_] = sym["trap"]
+            elif _SQ:
+                ent_[r_] = sym[r_]
+            else:
+                ent_[r_] = len(p)
+                p.append(word(NXT=2, CPOL=0, JADDR=sym["irq_entry"], **cond(10)))
+                p.append(word(NXT=1, JADDR=sym[r_]))
+        dtab[0x4B] = (gfmt(0, 0) << 12) | ent_["tkc"]                                       # CHLVL (byte, byte)
+        dtab[0xFC] = dtab[0xFD] = ((gfmt(2, 2) | (1 << 7)) << 12) | ent_["tks"]             # STTASK (a word mask), privileged
+        dtab[0x01] = ((gfmt(2, 2) | (1 << 7)) << 12) | ent_["tkl"]                          # LDTASK (word, word), privileged
+        if _SQ:
+            _sq_cpol_check(p, "after tk")
+        assert len(p) <= 4096
     if _FF and not smc_test:                            # U13 ff: the fast forms, after everything (no earlier word moves)
         assert not mut.get("no_compact") and not _NO_COMPACT, "ff: appended after compaction (and packing, when it runs)"
         _add_ff(p, sym, dtab, mut)
@@ -5342,7 +6424,162 @@ def _add_ff(p, sym, dtab, mut):
         p[a] = (p[a] & ~(((1 << n) - 1) << l)) | (seen[rw] << l)
     if _FS:
         _add_fs(p, sym, dtab, mut)
+    if _FF2:
+        _add_ff2(p, sym, dtab)
+    if _FF3:
+        _add_ff3(p, sym, dtab, mut)
     assert len(p) <= 4096
+
+
+# U15 ff2 (lib/m32; experiments/M32-profile/README.md "ff2"): the U13 method on three general routines, with their own execute words copied
+# field for field from the general routine (g_mulg's mulu_tail sequence, g_sha's three passes, g_movs's sign extension), on registers read
+# directly and the U13 memory front end (FF_MEM, ff_mid). Slots: 0 F2 D = 0 register direct (op1 = R[fld1], op2 = R[byte 2]), 1 F2 D = 1
+# register direct (op1 = R[byte 2], op2 = R[fld1]), 3-6 F2 D = 1 memory sources ([Rn+], [-Rn], d8[Rn], d16[Rn]; op2 = R[fld1]).
+# MULU.W (MAME opMULUW): op2 <- low word of op2 * op1 (unsigned); Z S from it, OV = high word != 0, CY unchanged. SHA.W (opSHAW): count = op1's
+# low byte (signed), op2 shifted arithmetically; the OV / CY / S Z passes are g_sha's. MOVS.HW (opMOVSHW): R[fld1] <- the halfword source
+# sign-extended; flags unchanged. Everything else (other forms, other sizes) stays on the general routine.
+FF2_OPS = {0x95: ("mulu", (0, 1)), 0xBD: ("sha", (0, 1)), 0x1C: ("movs", (3, 4, 5, 6))}
+FF2_SEL = {0: (1, 3), 1: (3, 1)}                 # slot -> (op1 register select, op2 register select): 1 = R[fld1], 3 = R[byte 2] (mreg)
+
+
+def _ff2_words(kind, slot, disp, sym):
+    """[first word (at the slot), continuation words...]: dicts; JADDR "self+k" = k words after this continuation's start (resolved in _add_ff2)"""
+    W = lambda **f: dict({"SIZE_SEL": 2, "BE_MODE": 1}, **f)                          # the w() defaults of build()
+    end = lambda **f: dict(f, NXT=1, JADDR=disp)
+    if kind == "mulu":                                                                # mulu_tail with R[op1] x R[op2] direct (W: ZEXT is the identity)
+        o1, o2 = FF2_SEL[slot]
+        return [W(RA_SEL=o1, ASEL=A["RA"], RB_SEL=o2, BSEL=A["RB"], MD_START=1, ALU_OP=ALU["ADD"], RES_SEL=RES["ALU"], CONSUME=3),
+                *[{}] * 5,
+                dict(NXT=2, CPOL=1, JADDR="self+5", **cond(9)),                       # wait while the multiplier is busy (a self-loop: continuation word 5)
+                W(ASEL=A["MDLO"], ALU_OP=ALU["PASSA"], FLAG_UPD=0b0111, RES_SEL=RES["ALU"], WR_DST=WR["GPR"], WR_ASEL=o2, SIZE_SEL=1, BE_MODE=0),
+                W(ASEL=A["MDHI"], ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"]),
+                {}, {},
+                dict(NXT=2, JADDR=disp, **cond(C_ZERO)),                               # high word zero: OV stays 0
+                end(**W(ASEL=A["PSW"], BSEL=A["CONST"], RCONST=4, ALU_OP=ALU["OR"], RES_SEL=RES["ALU"], WR_DST=WR["PSW"]))]   # OV <- 1
+    if kind == "sha":                                                                 # g_sha: OV from count - 1, CY from count, S Z from the size pass
+        cnt, val = FF2_SEL[slot]
+        return [W(RB_SEL=cnt, BSEL=A["RB"], ALU_OP=ALU["DEC"], RES_SEL=RES["ALU"], CONSUME=3),
+                W(RA_SEL=val, ASEL=A["RA"], BSEL=A["RES"], FWD_EN=1, SH_OP=1, RES_SEL=RES["SHIFT"], FLAG_UPD=0b0100, SIZE_SEL=1),
+                W(RA_SEL=val, ASEL=A["RA"], RB_SEL=cnt, BSEL=A["RB"], SH_OP=1, RES_SEL=RES["SHIFT"], FLAG_UPD=0b1000, SIZE_SEL=1),
+                end(**W(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], FLAG_UPD=0b0011, SIZE_SEL=1, WR_DST=WR["GPR"], WR_ASEL=val,
+                        BE_MODE=0))]
+    assert kind == "movs" and slot in FF_MEM                                           # the U13 memory front end, then g_movs's SEXT at size 1, all lanes
+    m = FF_MEM[slot]
+    w1 = dict(RA_SEL=3, ASEL=A["RA"], RES_SEL=RES["AGUSTEP"] if m.get("AGU_STEP") else RES["AGU"], WR_DST=WR["MAR"], SIZE_SEL=0, **m)
+    w2 = dict(RA_SEL=3, ASEL=A["RA"], AGU_BASE=0, AGU_STEP=1 if slot == 3 else 2, RES_SEL=RES["AGUSTEP"], WR_DST=WR["GPR"], WR_ASEL=3,
+              SIZE_SEL=0, BE_MODE=1) if slot in (3, 4) else {}
+    return [w1, dict(w2, NXT=3, JADDR=sym["ff_mid"]),
+            end(ASEL=A["MDR"], ALU_OP=ALU["SEXT"], SIZE_SEL=0, RES_SEL=RES["ALU"], BE_MODE=1, WR_DST=WR["GPR"], WR_ASEL=1)]
+
+
+def _ff2_sha_g(sym, disp):
+    """BD's general entry: g_sha's prefix (consume, F1 / D = 0 to the sh group's paths, the specifier lookup), #q and non-immediate counts to
+    g_sha's sha_count; the full immediate (F4 + imm8, the count's size 1 = byte) read directly and g_sha's three passes."""
+    from microasm import FIELDS
+    W = lambda **f: dict({"SIZE_SEL": 2, "BE_MODE": 1}, **f)
+    br_ = lambda c, t, pol=0: dict(NXT=2, CPOL=pol, JADDR=t, **cond(c))
+    return [dict(CONSUME=2), br_(C_F1, sym["sg_f1"]), br_(C_D, sym["sg_d0"], pol=1),
+            dict(NXT=2, CPOL=1, JADDR="self+3", IMM_OFS=0, MODM_SEL=MS_B6, **cond(C_READY)),      # operand(MS_B6): poll, then the stub call
+            dict(NXT=3, JADDR=sym[f"mstub{MS_B6}"], IMM_OFS=0, MODM_SEL=MS_B6),
+            br_(C_QUICK, sym["sha_count"]), br_(C_IMM, sym["sha_count"], pol=1),
+            W(IMM_LD=1, IMM_OFS=1, IMM_SZ=0, IMM_SX=1, BSEL=A["IMM"], ALU_OP=ALU["DEC"], RES_SEL=RES["ALU"], CONSUME=2),
+            W(RA_SEL=1, ASEL=A["RA"], BSEL=A["RES"], FWD_EN=1, SH_OP=1, RES_SEL=RES["SHIFT"], FLAG_UPD=0b0100, SIZE_SEL=1),
+            W(RA_SEL=1, ASEL=A["RA"], BSEL=A["IMM"], SH_OP=1, RES_SEL=RES["SHIFT"], FLAG_UPD=0b1000, SIZE_SEL=1),
+            dict(W(ASEL=A["RES"], FWD_EN=1, ALU_OP=ALU["PASSA"], RES_SEL=RES["ALU"], FLAG_UPD=0b0011, SIZE_SEL=1, WR_DST=WR["GPR"], WR_ASEL=1, BE_MODE=0),
+                 NXT=1, JADDR=disp)]
+
+
+def _add_ff2(p, sym, dtab):
+    """U15 ff2: one 8-word aligned block per opcode, the continuations after the blocks, then ff2_sha_g; {ffm, ffb} in the three dispatch entries
+    and BD's uaddr -> ff2_sha_g (its fmt unchanged)."""
+    from microasm import FIELDS
+    want = {0x95: ("g_mulg", 2 | (2 << 2)), 0xBD: ("g_sha", 0 | (2 << 2)), 0x1C: ("g_movs", 1 | (2 << 2))}   # routine, sizes {size2, size1}
+    for op, (lab, sz) in want.items():
+        assert dtab[op] >> 24 == 0 and dtab[op] & 0xFFF == sym[lab] and (dtab[op] >> 12) & 0xF == sz, \
+            f"ff2: dispatch entry {op:02x} is not {lab} at sizes {sz:x} without fast forms ({dtab[op]:x})"
+    disp = sym["disp"]
+    cont = []
+    for op, (kind, slots) in FF2_OPS.items():
+        while len(p) % 8:
+            p.append(0)
+        blk = len(p) >> 3; sym[f"ff2_{kind}"] = blk << 3
+        for s_ in range(8):
+            if s_ in slots:
+                ws = _ff2_words(kind, s_, disp, sym)
+                cont.append((len(p), ws[1:])); p.append(word(**dict(ws[0], NXT=1)))
+            else:
+                p.append(0)
+        dtab[op] |= (sum(1 << s_ for s_ in slots) << 33) | (blk << 24)
+    l, n = FIELDS["JADDR"]
+    res = lambda w_, base: word(**{k: (base + int(v[5:]) if k == "JADDR" and isinstance(v, str) else v) for k, v in w_.items()})
+    seen = {}
+    for a, rest in cont:                                                              # continuations (identical ones shared); the first word jumps there
+        key = repr(rest)
+        if key not in seen:
+            seen[key] = len(p); base = len(p)
+            p.extend(res(w_, base) for w_ in rest)                                     # "self+k" = the continuation's start + k
+        p[a] = (p[a] & ~(((1 << n) - 1) << l)) | (seen[key] << l)
+    sym["ff2_sha_g"] = len(p)
+    base = len(p); p.extend(res(w_, base) for w_ in _ff2_sha_g(sym, disp))
+    dtab[0xBD] = (dtab[0xBD] & ~0xFFF) | sym["ff2_sha_g"]
+
+
+# U16 ff3 (lib/m32; experiments/M32-profile/README.md "ff3"): MOV.B / .H / .W register -> memory (F2 D = 0, operand 2 = the specifier), on the
+# ST decoder (m32_derive.py DEC: dispatch bit 40 = ffst; the store classes [Rn] 2, [Rn+] 3, [-Rn] 4, d8[Rn] 5, d16[Rn] 6 address the block
+# AFTER ffb's, {ffb[8:1], 1, slot}). The MOV opcodes' U13 block is copied word for word to an even block (its continuations are absolute
+# jumps, so the copy is the same code), ffb moves there, and the store forms fill the next block. Words (g_gen's F2 D = 0 path: ea1 = MAR,
+# then gf_tree's MOV leaf MDR <- T0 with PASSA at size 2 and no flags, gf_wo_wr: 2 empty words, the write at size 2, jump disp):
+#   W1 (slot)  MAR <- EA (U13 FF_MEM's first word; [Rn] = FF_MEM 3 without the step, as fs's FS_MEM 0), CONSUME = the whole instruction
+#   W2         MDR <- R[fld1] (PASSA, size 2, no flags): operand 1 read BEFORE the step write-back (MOV Rn, [Rn+] / [-Rn] stores the old Rn)
+#   W3         the step write-back Rn +/- size ([Rn+] / [-Rn], FF_MEM's W2 at size 2) or empty
+#   W4         empty
+#   W5         the write (BUS_OP 2, BUS_SIZE 0, size 2), jump disp
+# MAR is written 4 words and MDR 3 words before the write word, as on the general path (MDR write, pad 2, write).
+FF3_OPS = (0x09, 0x1B, 0x2D)
+FF3_SLOTS = (2, 3, 4, 5, 6)
+
+
+def _ff3_words(slot, disp):
+    m = dict(FF_MEM[3], CONSUME=3) if slot == 2 else FF_MEM[slot]
+    w1 = dict(RA_SEL=3, ASEL=A["RA"], RES_SEL=RES["AGUSTEP"] if m.get("AGU_STEP") else RES["AGU"], WR_DST=WR["MAR"], SIZE_SEL=1, **m)
+    w2 = dict(RA_SEL=1, ASEL=A["RA"], ALU_OP=ALU["PASSA"], FLAG_UPD=0, SIZE_SEL=1, RES_SEL=RES["ALU"], WR_DST=WR["MDR"])
+    w3 = dict(RA_SEL=3, ASEL=A["RA"], AGU_BASE=0, AGU_STEP=1 if slot == 3 else 2, RES_SEL=RES["AGUSTEP"], WR_DST=WR["GPR"], WR_ASEL=3,
+              SIZE_SEL=1, BE_MODE=1) if slot in (3, 4) else {}
+    return [w1, w2, w3, {}, dict(NXT=1, JADDR=disp, BUS_OP=2, BUS_SIZE=0, SIZE_SEL=1)]
+
+
+def _add_ff3(p, sym, dtab, mut):
+    """U16: copy ff_mov's block to an even block, the store forms into the next one, their continuations (identical ones shared), and
+    {ffst, ffb} in the MOV opcodes' dispatch entries"""
+    from microasm import FIELDS
+    blk0 = sym["ff_mov"] >> 3
+    for op in FF3_OPS:
+        fmt = dtab[op] >> 12
+        assert (dtab[op] >> 24) & 0x1FF == blk0 and not dtab[op] >> 40 and dtab[op] & 0xFFF == sym["g_gen"] and fmt & 3 == (fmt >> 2) & 3 \
+            and not (fmt >> 4) & 7 and not (fmt >> 9) & 1 and not (fmt >> 10) & 1, f"ff3: opcode {op:02x} is not U13's MOV (g_gen, sizes equal, layout 0)"
+    while len(p) % 16:
+        p.append(0)
+    blk = len(p) >> 3
+    sym["ff3_mov"] = blk << 3; sym["ff3_st"] = (blk + 1) << 3
+    p.extend(p[blk0 << 3:(blk0 << 3) + 8])                                            # the U13 MOV block, word for word
+    l, n = FIELDS["JADDR"]
+    cont = []
+    for s_ in range(8):
+        if s_ in FF3_SLOTS:
+            ws = _ff3_words(s_, sym["disp"])
+            for k, v in (mut.get("ff3_field") or {}).get(s_, {}).items():           # TEST-ONLY mutants
+                ws[0][k] = v
+            cont.append((len(p), ws[1:])); p.append(word(**dict(ws[0], NXT=1)))
+        else:
+            p.append(0)
+    seen = {}
+    for a, rest in cont:
+        rw = tuple(word(**w_) for w_ in rest)
+        if rw not in seen:
+            seen[rw] = len(p); p.extend(rw)
+        p[a] = (p[a] & ~(((1 << n) - 1) << l)) | (seen[rw] << l)
+    for op in FF3_OPS:
+        dtab[op] = (dtab[op] & ~(0x1FF << 24)) | (blk << 24) | (1 << 40)
 
 
 # U13 stage 2c (builder group fs, README 16.10): INC (D8-DD), DEC (D0-D5), TEST (F0-F5) = g_i1, key 1 of v2_decode_fx (mode byte = byte 1,
@@ -5413,7 +6650,7 @@ def _add_irq_stubs(p, sym, dtab):
     words, in the same order), so the 4,096-word limit of the 12-bit addresses applies to the code alone, not to code + stubs.
     Tools that need the uncompacted layout (no compaction) still get them at the old point."""
     stub = {}
-    NEWOPS = [0x19, 0x3B, 0xB5, 0xBD, 0x2B, 0x81, 0x83, 0xA1, 0xA3, 0x50, 0x94, 0x43, 0xBB, 0xE9, 0xEF, 0xE7, 0xB1, 0x51, 0xE6] + ([0x5B] if _BS else [])   # bs: its stub last, as every new stub
+    NEWOPS = [0x19, 0x3B, 0xB5, 0xBD, 0x2B, 0x81, 0x83, 0xA1, 0xA3, 0x50, 0x94, 0x43, 0xBB, 0xE9, 0xEF, 0xE7, 0xB1, 0x51, 0xE6] + ([0x5B] if _BS else []) + ([0x59] if _DC else []) + ([0x5D] if _BF else []) + ([0x86, 0x96] if _MX else []) + ([0x3F] if _MD else [])   # bs: its stub last, as every new stub
     for op in [o for o in range(256) if o not in NEWOPS] + NEWOPS:      # R-post2 / 3: the new stubs are allocated last, so no existing stub moves relative to the others
         ua = dtab[op] & 0xFFF
         if ua == sym["trap"]:
@@ -5427,7 +6664,7 @@ def _add_irq_stubs(p, sym, dtab):
 
 LAST_COMPACTION = {}
 WIDE = {}                   # A3: word index -> pre-compaction jump target above 4,095 (resolved by compact())
-WIDE_LABELS = ("dsr", "fxk", "ea0f", "movcu_fu")      # A3: the only labels allowed above 4,095 before compaction (branch-only: DIVX Rs, Rn; lib/fx: SKPCD.H, only with the fx group)
+WIDE_LABELS = ("dsr", "fxk", "ea0f", "movcu_fu", "dcx", "bfx", "bix", "sbx", "mlx", "mlux", "jrx", "tk_hook", "m32_")      # A3: the only labels allowed above 4,095 before compaction (branch-only: DIVX Rs, Rn; lib/fx: SKPCD.H, only with the fx group)
 
 
 def compact(p, sym, dtab, mtab):
@@ -5494,6 +6731,123 @@ def compact(p, sym, dtab, mtab):
     sym.clear(); sym.update(nsym)
 
 
+BUS_RULE_OK = {("bix_li", 9, "RT")}   # (label, offset of the second word, port): reviewed exceptions (see the bix_li comment)
+
+
+def _bus_rule_check(p, sym, mtab=None, agu_ports=True, ridx_src=True, opt_ports=True):
+    """ANA2 #3 (2026-12-18): the BUS RULE, a static check of the final image that adds no word and changes nothing. While a bus access
+    stalls the pipeline the SECOND word executed after the bus word sits in E1, and v2_regs keeps reading every cycle with the addresses of
+    the word in E0 (the THIRD), so the second word's register-file operands (ports RA / RB / RP / RT, by ASEL / BSEL or the RT AGU base)
+    would be the third word's. Flagged: a second word whose operands matter (it writes a register, PSW, flags, MAR or the multiplier,
+    redirects, feeds the next word's forward or a branch three words later) and a port it selects has another address in a possible third
+    word. Paths: sequential, jumps, both branch arms, calls (into the routine), returns (to the word after every call site whose routine
+    reaches that return). A dispatch / mode dispatch ends a path (the next instruction's first words: not resolved); a return / dispatch
+    word as the second word counts by its own effects only. Found by group tk's STTASK (stale stores: tk run 1, `$A/mc_tk/res1.out`).
+    lib/m32 (cross-review items, coordinator 2026-12-18): ported from lib/ana after its Codex CX2 #3 fix (the AGU index / base ports) and
+    CX2 r2 #10 (lib/ana 5b6bf5f7: an RIDX index judged by the TADDR that supplies it), unchanged but for BUS_RULE_OK; the m32 image is
+    byte-identical with the check (it adds no word)."""
+    from microasm import FIELDS
+    g = lambda w, k: (w >> FIELDS[k][0]) & ((1 << FIELDS[k][1]) - 1)
+    n = len(p)
+    calls = [(i, g(p[i], "JADDR")) for i in range(n) if g(p[i], "NXT") == 3]
+    def rets_of(t):                                   # the return words reached from a call target (nested calls return to their next word)
+        seen, todo, r = set(), [t], set()
+        while todo:
+            i = todo.pop()
+            if i in seen or i >= n:
+                continue
+            seen.add(i); k = g(p[i], "NXT")
+            if k == 4: r.add(i)
+            elif k == 0: todo.append(i + 1)
+            elif k == 1: todo.append(g(p[i], "JADDR"))
+            elif k == 2: todo += [i + 1, g(p[i], "JADDR")]
+            elif k == 3: todo.append(i + 1)
+        return r
+    back = {}
+    for c, t in calls:
+        for r in rets_of(t):
+            back.setdefault(r, set()).add(c + 1)
+    def succ(i):
+        k = g(p[i], "NXT")
+        if k == 4:
+            return sorted(back.get(i, ())) or None
+        return {0: [i + 1], 1: [g(p[i], "JADDR")], 2: [i + 1, g(p[i], "JADDR")], 3: [g(p[i], "JADDR")]}.get(k)
+    # CX2 r2 #10 (Codex, 2026-12-18): an RIDX word's RA / RB address is rt_data[4:0], and rt_data is a SYNCHRONOUS read with the address
+    # presented one cycle earlier: in normal flow the PRECEDING word's TADDR (the word before it in E0), during a stall the waiting third
+    # word's own TADDR (it sits in E0 for every stalled cycle). So addr() takes the word whose TADDR supplies the index (tsrc): the second
+    # word is judged with its predecessor's TADDR, the third with its own. The mux ignores RA_SEL / RB_SEL / RCONST under RIDX.
+    def addr(w, q, tsrc=None):
+        if q in ("RA", "RB"):
+            if g(w, "RIDX"):
+                return ("idx", g(tsrc if (ridx_src and tsrc is not None) else w, "TADDR"))
+            return (g(w, q + "_SEL"), g(w, "RCONST") if g(w, q + "_SEL") == 0 else None)
+        return g(w, "RCONST") if q == "RP" else g(w, "TADDR")
+    # CX2 #3 (Codex, 2026-12-18): the AGU reads two register-file ports of its own, besides the operand muxes: the base T (opt <= rt_data,
+    # AGU_BASE 6) and the INDEX (opi <= rb_data, v2_core_fx.sv `opi <= rb_data`, used when AGU_IDX is set). A DEC_EA word takes base,
+    # index and step from the latched mode descriptor instead (agu_base / agu_idx = ea_desc[8:6] / ea_desc[5]), so it depends on RT / RB
+    # whenever any mode-table descriptor selects base 6 / indexing (mt_rt / mt_rb, from the image's own mode table).
+    descs = None if mtab is None else [mtab[i] >> 12 for i in range(512)]
+    mt_rt = descs is None or any((d >> 6) & 7 == 6 for d in descs)
+    mt_rb = descs is None or any((d >> 5) & 1 for d in descs)
+    def ports(w):
+        a, b = g(w, "ASEL"), g(w, "BSEL")
+        dec = g(w, "DEC_EA")
+        r = [q for q, k in (("RA", A["RA"]), ("RB", A["RB"]), ("RP", A["RP"]), ("RT", A["RT"])) if k in (a, b)]
+        if "RT" not in r and (g(w, "AGU_BASE") == 6 or (dec and mt_rt and agu_ports)):
+            r.append("RT")
+        if "RB" not in r and (g(w, "AGU_IDX") or (dec and mt_rb)) and agu_ports:
+            r.append("RB")
+        # Codex CX1 r2 #11 (lib/m32 7b6db6f9, ported verbatim to lib/ana): opt (<= rt_data, the RT port) is also the bit-field unit's LENGTH
+        # (opt[4:0] + 1), read in E2 whatever ASEL / BSEL select: so a word whose result is length-dependent (RES_SEL 7 inserted, 8 extracted,
+        # 9 mask; 10 first-set and 11 byte offset do not use it) depends on RT. opt is also v2_muldiv's hi_in (the high dividend word of a
+        # WIDE divide); Codex CX7 r1 #5: the core drives is_div = (ALU_OP == 2) and wide = (ALU_OP == 3) (v2_core_fx.sv, v2_muldiv md), so
+        # an MD_START word with ALU_OP 3 is wide but not a divide, and the divider samples hi_in only on a divide start: that input is
+        # currently UNREACHABLE (the shipped wide divides run in microcode). The MD_START + ALU_OP 3 term is kept as a conservative guard,
+        # for a future hardware wide divide. (opt_ports=False: the pre-#11 rule, for busrule_neg.py only.)
+        if opt_ports and "RT" not in r and (g(w, "RES_SEL") in (7, 8, 9) or (g(w, "MD_START") and g(w, "ALU_OP") == 3)):
+            r.append("RT")
+        return r
+    def matters(i):
+        w = p[i]
+        if any(g(w, k) for k in ("WR_DST", "FLAG_UPD", "MAR_LD", "MD_START", "REDIRECT")):
+            return True
+        if g(w, "NXT") in (4, 5, 6, 7):
+            return False
+        for j in succ(i) or []:
+            if g(p[j], "FWD_EN"):
+                return True
+            for k in succ(j) or []:
+                if any(g(p[m], "NXT") == 2 for m in (succ(k) or [])):
+                    return True
+        return False
+    def step(i, st):                                  # path-sensitive successors: (word, return stack); an empty stack returns to every caller
+        k = g(p[i], "NXT")
+        if k == 3:
+            return [(g(p[i], "JADDR"), st + (i + 1,))]
+        if k == 4:
+            return [(st[-1], st[:-1])] if st else [(r, ()) for r in sorted(back.get(i, ()))]
+        return [(j, st) for j in (succ(i) or [])]
+    lab = sorted((v, k) for k, v in sym.items())
+    bad = set()
+    for i in range(n):
+        if not g(p[i], "BUS_OP"):
+            continue
+        for w1, s1 in step(i, ()):
+            for w2, s2 in step(w1, s1):
+                pr = ports(p[w2]) if w2 < n else []
+                if not pr or not matters(w2):
+                    continue
+                s3 = [w for w, _ in step(w2, s2)] if g(p[w2], "NXT") not in (5, 6, 7) else None
+                for w3 in (s3 if s3 else [None]):
+                    for q in pr:
+                        if w3 is None or addr(p[w3], q, p[w3]) != addr(p[w2], q, p[w1]):
+                            ok = any(l in sym and w2 - sym[l] == o and q == qq for l, o, qq in BUS_RULE_OK)
+                            if not ok:
+                                b0 = max((x for x in lab if x[0] <= w2), default=(0, "?"))
+                                bad.add(f"bus word {i} -> second word {w2} ({b0[1]}+{w2 - b0[0]}) port {q} -> third word {w3}")
+    assert not bad, "bus rule (_bus_rule_check): " + "; ".join(sorted(bad)[:6])
+
+
 def main():
     global _PACK
     for a_ in sys.argv[2:]:
@@ -5503,8 +6857,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     self_check()
     p, sym, dtab, mtab = build("--smc-test" in sys.argv, "--smc-merged" in sys.argv, "--reset-native" in sys.argv)
+    if "--smc-test" not in sys.argv:
+        _bus_rule_check(p, sym, mtab)
     write_hex(out / "m1_cstore.hex", p, (CW_W + 3) // 4)
-    write_hex(out / "m1_dispatch.hex", [dtab[i] for i in range(256)], 10 if _FF else 6)   # U13 ff: 40-bit entries
+    write_hex(out / "m1_dispatch.hex", [dtab[i] for i in range(256)], 11 if _FF3 else 10 if _FF else 6)   # U13 ff: 40-bit entries; ff3: 41
     write_hex(out / "m1_mode.hex", [mtab[i] for i in range(512)], 6)
     (out / "m1_symbols.txt").write_text("".join(f"{k}={v}\n" for k, v in sym.items()))
     print(f"m1.1 microcode: {len(p)} words" + (f" (packed: {_PACK})" if _PACK else ""))

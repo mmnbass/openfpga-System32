@@ -27,6 +27,10 @@ never on a two-byte opcode (fmt[6]) or under SEQ_FX 0, and opcodes that share a 
 routine. U13 2c (README 16.10): v2_decode_fx classifies opcodes >= 0xC0 by byte 1 with modm = opcode bit 0 (key 1); an ffm bit on a
 class the decoder never produces for that opcode (key 1: slot 2, C0-CF at all, modm 1 opcodes only slots 1 / 3 / 4, modm 0 only 0 / 5 / 6)
 is refused.
+lib/m32 ff3 (--st 1: the m32 ST decoder, experiments/M32-profile/m32_derive.py DEC; run_d2.sh passes it when the build compiles
+v2_decode_fx_m32.sv): a dispatch entry may also carry ffst (bit 40): the F2 D = 0 memory-destination classes 2-6 of a key-0 opcode
+address words {ffb[8:1], 1, k}, so ffb must be even, the opcode below 0xC0, and those five words are fast-form targets (the same
+checks as above). Without --st 1 any bit above 39 is refused (the fx decoder has 40-bit entries).
 Since every target is < image length <= depth, the store index can never reach the depth. Run-time checks of the same in the
 fx simulation list (tb/u10_obs.sv, added by review r1 #1): U11OOR (index >= depth) and U11STK (stack under- / overflow).
 Depth default: the generated fx wrapper's U11_CS_DEPTH. Fail-closed in the committed fx path: run_d2.sh sim (profile fx) runs
@@ -48,14 +52,20 @@ def fld(w, k):
     return (w >> FIELDS[k][0]) & ((1 << FIELDS[k][1]) - 1)
 
 
+ST = 0   # lib/m32 ff3: the decoder has the store classes (--st 1)
+
+
 def ff_targets(dt):
-    """U13: {word: [opcodes]} of the fast-form targets of a dispatch table"""
+    """U13: {word: [opcodes]} of the fast-form targets of a dispatch table (ff3 under ST: + the store classes of bit 40)"""
     t = {}
     for op, e in enumerate(dt):
         m, b = (e >> 33) & 0x7F, (e >> 24) & 0x1FF
         for k in range(7):
             if (m >> k) & 1:
                 t.setdefault((b << 3) | k, []).append(op)
+        if ST and (e >> 40) & 1:
+            for k in (2, 3, 4, 5, 6):
+                t.setdefault((((b >> 1) << 1 | 1) << 3) | k, []).append(op)
     return t
 
 
@@ -67,8 +77,11 @@ def check(cw, dt, mt, depth, seq=0, ff=0):
         bad.append(f"SEQ_FF 0: {sum(1 for e in dt if e >> 24)} dispatch entries carry fast-form fields (an ff image)")
     if ff and not FT:   # LIB-U13 review r1 #10: SEQ_FF 1 is only ever paired with an ff image (the pair a fit or a run uses is the pair the suites ran)
         bad.append("SEQ_FF 1: the image has no fast forms (pair SEQ_FF 1 only with an ff image; a non-ff image goes with SEQ_FF 0)")
-    if any(e >> 40 for e in dt) or any((e >> 24) and not (e >> 33) for e in dt):
-        bad.append("dispatch entries with bits above 39, or an ffb without an ffm")
+    if any(e >> (41 if ST else 40) for e in dt) or any((e >> 24) and not (e >> 33) for e in dt):
+        bad.append(f"dispatch entries with bits above {40 if ST else 39}, or an ffb without an ffm")
+    sto = [o for o, e in enumerate(dt) if ST and (e >> 40) & 1]   # lib/m32 ff3
+    if any((dt[o] >> 24) & 1 or o >= 0xC0 for o in sto):
+        bad.append(f"ffst on opcode {[o for o in sto if (dt[o] >> 24) & 1 or o >= 0xC0][0]:02x}: an odd ffb (the store block is ffb | 1) or a key-1 opcode")
     if ff and FT:
         if not seq:
             bad.append("fast forms under SEQ_FX 0")
@@ -202,7 +215,7 @@ def check(cw, dt, mt, depth, seq=0, ff=0):
             work += [(x, st) for x in MT]
         else:
             work += [(ja | k, st) for k in range(4)]
-    return bad, (f"U11IMG depth={depth} seq_fx={seq} seq_ff={ff} ff_words={len(FT)} dispatch_words={len(d5)} exit_jumps={len(xj)} image_words={n} reachable={len(seen)} roots={len(roots)} dispatch={len(dt)} mode={len(mt)} "
+    return bad, (f"U11IMG depth={depth} seq_fx={seq} seq_ff={ff}{' st=1' if ST else ''} ff_words={len(FT)} dispatch_words={len(d5)} exit_jumps={len(xj)} image_words={n} reachable={len(seen)} roots={len(roots)} dispatch={len(dt)} mode={len(mt)} "
           f"stack_states={len(st_seen)} max_stack={maxd} offenders={len(bad)}")
 
 
@@ -247,6 +260,13 @@ def selftest(cw, dt, mt, depth, seq=0, ff=0):
     FT = ff_targets(dt)
     if not FT:   # review r1 #10: a non-ff image under SEQ_FF 1
         cases["non-ff image under SEQ_FF 1"] = (cw, dt, mt, depth, True, seq, 1)
+    if ST:   # lib/m32 ff3 negative controls
+        so = [o for o in range(256) if (dt[o] >> 40) & 1]
+        if so:
+            cases["ffst on an odd ffb"] = (cw, [e ^ (1 << 24) if i == so[0] else e for i, e in enumerate(dt)], mt, depth, True)
+            cases["ffst on a key-1 opcode"] = (cw, [e | (1 << 40) if i == 0xD8 else e for i, e in enumerate(dt)], mt, depth, True)
+            sw = (((((dt[so[0]] >> 24) & 0x1FF) >> 1) << 1 | 1) << 3) | 5
+            cases["ffst store word empty"] = ([0 if i == sw else w for i, w in enumerate(cw)], dt, mt, depth, True)
     if ff and FT:   # U13: fast-form negative controls
         a0, ops = sorted(FT.items())[0]
         cases["ff image under SEQ_FF 0"] = (cw, dt, mt, depth, True, seq, 0)
@@ -325,6 +345,8 @@ def main():
         int(re.search(r"`define U12_SEQ_FX 1'b(\d)", WRAP.read_text()).group(1))
     ff = int(a[a.index("--ff") + 1]) if "--ff" in a else \
         int(re.search(r"`define U13_SEQ_FF 1'b(\d)", WRAP.read_text()).group(1))
+    global ST
+    ST = int(a[a.index("--st") + 1]) if "--st" in a else 0   # lib/m32 ff3
     if "--selftest" in a:
         sys.exit(0 if selftest(cw, dt, mt, depth, seq, ff) else 1)
     bad, line = check(cw, dt, mt, depth, seq, ff)

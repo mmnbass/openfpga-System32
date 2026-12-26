@@ -66,11 +66,29 @@ GEN_ALIEN3 = GEN_SONIC + ",a3"   # dev/s32-alien3: + the Alien3 census forms (a3
 # without ff / fs is no longer accepted.
 GEN_FX = GEN_ALIEN3 + ",fx,sq,fu,ff,fs"
 assert GEN_FX == "var,dbcc,cv,mul,div,addc,bit,sh,am,rv,sf,xc,pp,gp,js,up,ld,st,jx,mf,bs,cc,a3,fx,sq,fu,ff,fs"
+# lib/ana (profile ana, v0.5.0 analog family; experiments/ANA-profile/README.md): the fx list + dc (ADDDC / SUBDC); reset-native 2,325 words.
+# Used only by reference/microcode_pin_ana.json.
+GEN_ANA = GEN_FX + ",dc"
+# lib/ana 2026-12-18: + bf (EXTBFS / EXTBFZ), bi (INSBFR), sb (SCH0BSU) on the bit operand [Rn](Rx); reset-native 2,501 words. The dc-only
+# list stays accepted (fits 1 / 2's pin history); reference/microcode_pin_ana.json moves to this list.
+GEN_ANA2 = GEN_ANA + ",bf,bi,sb"
+# lib/ana 2026-12-18: + mx (MULX / MULUX), jr (JSR [Rn+]), tk (CHLVL / STTASK / LDTASK and the general stack-bank switch in RETIS and the IRQ
+# entry; routines appended after packing); reset-native 2,877 words. GEN_ANA / GEN_ANA2 stay accepted (pin history); the ana pin moves here.
+GEN_ANA3 = GEN_ANA2 + ",mx,jr,tk"
+# lib/ana 2026-12-18, profile std2 (the std-family successor; Arabian Fight): the release groups WITHOUT a3 + cr (CALL / RET #q alone, fx's
+# two routines); reset-native 1,996 words (store depth 2,048). Used only by reference/microcode_pin_std2.json.
+GEN_STD2 = GEN_SONIC + ",cr"
+GEN_M32 = GEN_FX + ",md,ux,cd,mv,ff2,ff3"   # lib/m32: the Multi 32 skeleton (experiments/M32-profile): fx + the OutRunners groups (M32-M1 md / ux / cd, mv) + U15 ff2 + U16 ff3
 ALLOWED_ARGS = (["--reset-native"], ["--reset-native", "--mc-pack=tail,zero"],
                 ["--reset-native", "--mc-pack=tail,zero", "--arith=mul,div"],
                 ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_SONIC}", "--pack-budget=20000"],
                 ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ALIEN3}", "--pack-budget=20000"],
-                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_FX}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_FX}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ANA}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ANA2}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_ANA3}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_STD2}", "--pack-budget=20000"],
+                ["--reset-native", "--mc-pack=tail,zero", f"--gen={GEN_M32}", "--pack-budget=20000"])   # closed: anything else is refused (fail closed)
 # release/s32-v1-ro2: the third list selects the S1 multiply / divide routine (research/v60-s1md); the builder honours no environment switch for it.
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -267,7 +285,7 @@ def main(argv=None):
     m.add_argument("--repo", default=str(ROOT))
     m.add_argument("--scratch")
     m.add_argument("--mc-pack", help="MC-compact packing mode passed to the builder (allowed: tail,zero); recorded in the pin's `args`")
-    m.add_argument("--gen", help="switch list passed to the builder as --gen=<v> (allowed: GEN_SONIC, GEN_ALIEN3, GEN_FX; with --mc-pack tail,zero --pack-budget 20000)")
+    m.add_argument("--gen", help="switch list passed to the builder as --gen=<v> (allowed: GEN_SONIC, GEN_ALIEN3, GEN_FX, GEN_M32; with --mc-pack tail,zero --pack-budget 20000)")
     m.add_argument("--pack-budget", help="pack search budget passed to the builder as --pack-budget=<n> (allowed: 20000, with --gen)")
     m.add_argument("--arith", help="arithmetic routine selector passed to the builder as --arith=<v> (allowed: mul,div; with --mc-pack tail,zero)")
     c = sub.add_parser("check")

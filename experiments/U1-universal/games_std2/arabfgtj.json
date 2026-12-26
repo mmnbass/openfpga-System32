@@ -1,0 +1,45 @@
+{
+  "set": "arabfgtj",
+  "parent": "arabfgt",
+  "title": "Arabian Fight (Japan)",
+  "build_profile": "std2",
+  "mra": "references/s32/releases/Arabian Fight (World).mra",
+  "descriptor": "26000083000000000000000000000000",
+  "descriptor_note": "byte 0 = 0x26: has_v25 (bit 1), v25_table (bit 2: Arabian Fight's opcode table), has_ppi (bit 5); byte 3 = 0x83: sprite banks",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring (as arabfgt); with the coin_chute field the game's own EEPROM setting decides the routing",
+  "mame_set": "MAME 0.289 segas32.cpp ROM_START( arabfgtj ), parent arabfgt",
+  "differences_from_parent": "program EPROM ic8 epr-14597 (parent epr-14609); every other part, the input ports (INPUT_PORTS arabfgt), machine (sega_system32_arf) and init_arabfgt are the parent's",
+  "hiscore_status": "CONFIGURED and accepted (S2 2026-12-24): parent's score block with its own save tag; score judge VERDICT PASS on b_std2_r05 (af/hs/arabfgtj/judge.txt)",
+  "expected_sums": {
+    "sum0": "438b49d6",
+    "fl0": "e5ff8c80",
+    "sum1": "3e006aa7",
+    "fl1": "22a841a6",
+    "sum2": "9c719bd6",
+    "fl2": "5eab12d1"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data; slot 2 = the tiles + the descrambled V25 program); band off, not consumed",
+  "status": "VALIDATED for v0.5.0 (S2, 2026-12-25) on the release std2 build (b_std2_r05): seat isolation: factory 2P COMMON (F) matrix PASS; other coin settings by the parent arabfgt matrix (2C / 2I / 4C / 4I PASS, F PASS with its matched cross-start control, par_afixF_rejudge) + program identity (only the region immediate, the factory-settings table and the checksum differ); operator menu (MENU_REF PASS against MAME's rendering + navigation); score persistence (score judge VERDICT PASS); Arabian Fight ships no factory EEPROM (erased = release configuration); evidence V050-REGIONAL.md and core build_roms.py pin (959a95f)",
+  "hiscore": {
+    "wram_offset": "8300",
+    "bytes": 74,
+    "first_byte": "53",
+    "marker_byte": "17",
+    "marker_offset": "45",
+    "tag": "0026"
+  },
+  "hiscore_note": "ranking: work RAM 0x208300, one block = MAME hiscore.dat (208300, 0x49 bytes, start 0x53, 0x208345 = 0x17); 74 bytes (even length); headless MAME census (lib/ana README, 'Arabian Fight score table'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. EEPROM holds settings only.",
+  "coin_chute": {
+    "eeprom_word": 11,
+    "bit": 8,
+    "individual_value": 1
+  },
+  "coin_chute_note": "measured 2026-12-21 (INT-C) on headless MAME 0.289 in the game's own test menu, diffing the saved EEPROM ([H]-equivalent for the program, not hardware): COIN ASSIGNMENTS > COIN CHUTE TYPE is EEPROM word 11 bit 8 (high byte 0x01 = INDIVIDUAL, 0x00 = COMMON); GAME & SYSTEM SETTING > cabinet type is word 12 bits 1:0 (0 = 2P, 2 = 4P; the menu offers only 2P and 4P); the same layout in arabfgtu and arabfgtj (factory: US 4P INDIVIDUAL, Japan 2P COMMON). Coin lines per player (MAME, each chute alone, credit counters read on screen): INDIVIDUAL 4P: 8255 PC b3 / PC b2 / SERVICE12 b3 / SERVICE12 b2 credit players 1 / 2 / 3 / 4; INDIVIDUAL 2P: only SERVICE12 b3 / b2, players 1 / 2; COMMON: only SERVICE12 b3 / b2, one shared credit; the PC lines are ignored. This is the Golden Axe / Spider-Man rule (an N-player cabinet counts the last N lines; u1_controls CB wiring): no new RTL",
+  "cabinet": {
+    "eeprom_word": 12,
+    "low_bit": 0
+  },
+  "cabinet_note": "see coin_chute_note",
+  "hiscore_tag_note": "own save tag (INT-C 2026-12-21: regional sets get distinct tags, as spidman / spidmanu / spidmanj 1 / 2 / 3; 0x21-0x28 reserved for the v0.5.0 regional clones: radmu 21, radru 22, radrj 23, slipstrmh 24, arabfgtu 25, arabfgtj 26, orunnersu 27, orunnersj 28)"
+}

@@ -1,0 +1,32 @@
+{
+  "set": "radm",
+  "title": "Rad Mobile (World)",
+  "build_profile": "ana",
+  "mra": "references/s32/releases/Rad Mobile.mra",
+  "descriptor": "48100081010000000000000000000000",
+  "descriptor_note": "byte 0 = 0x48: has_adc + has_motor_hle (the 837-7753 motor board mailbox in the core); byte 1 = 0x10: analog_profile DRIVING; byte 3 = 0x81: sprite banks (8 MB); byte 4 = 0x01: digital_profile RADM (Light / Wiper on P1_A bits 1 / 2)",
+  "input_profile": 1,
+  "input_profile_note": "1 = World wiring; P1_A and the ADC (wheel, pedals) from ana_io",
+  "sprite_ram": "external",
+  "sprite_ram_note": "as the fx and a3 profiles: the sprite RAM on the SRAM's bank 1 (configuration word 13 bit 1), not the 11-page on-chip window",
+  "expected_sums": {
+    "sum0": "bdcc6ed9",
+    "fl0": "5cb25d9b",
+    "sum1": "9f493408",
+    "fl1": "efec9c62",
+    "sum2": "f3317fcd",
+    "fl2": "63c03ffc"
+  },
+  "expected_sums_source": "checksums of the slot files built privately by tools/build_roms.py from the user's MAME set (not ROM data); band off, not consumed",
+  "status": "lib/ana 2026-12-18: simulation bring-up; no hiscore / coin-chute fields yet (census pending)",
+  "hiscore": {
+    "wram_offset": "f120",
+    "bytes": 80,
+    "first_byte": "99",
+    "marker_byte": "4a",
+    "marker_offset": "4e",
+    "tag": "000c"
+  },
+  "hiscore_note": "score / ranking table CANDIDATE: work RAM 0x20F120, 80 bytes (10 records of 8 bytes with 3-letter default initials); no MAME hiscore.dat entry; headless MAME census (lib/ana README, 'Score-table census'): written at boot (present at frame 30), unchanged through attract and play to frame 7,200. Markers: byte 0 = 0x99, byte 0x4E = 0x4A (a default initial). The write by a ranking entry is not yet shown.",
+  "hiscore_status": "CONFIGURED 2026-12-19 for the HW2 private package from MAME evidence (candidate block); NOT yet shown in simulation nor on hardware"
+}
