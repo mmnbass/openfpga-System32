@@ -51,10 +51,7 @@ bench() {   # bench <name> <command...>
 v2_units_baseline() {   # v2_units_baseline [command...]   (default: the real bench)
   local out rc
   [ "$#" -gt 0 ] || set -- bash experiments/V2-datapath-floor/sim/run_units.sh
-  set +e
-  out=$("$@" 2>&1)
-  rc=$?
-  set -e
+  if out=$("$@" 2>&1); then rc=0; else rc=$?; fi   # shell options untouched: the caller's bench records the verdict
   printf '%s\n' "$out" | tail -4
   echo "v2-units exit status $rc (baseline: 1)"
   [ "$rc" -eq 1 ] \
