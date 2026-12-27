@@ -18,6 +18,17 @@
 // Cases: zero, all-ones, sign-bit-only, maximum positive, every leading-run
 // length (every sign-transition position) of both signs, single bits, all
 // three operand widths, counts 0..33 and right shifts, plus random values.
+//
+// Random values come from the bench's own PRNG, not $random: xorshift32
+// (Marsaglia 2003; x ^= x << 13; x ^= x >> 17; x ^= x << 5, all on 32-bit
+// unsigned values) from the fixed seed 32'h2545_F491. $random's sequence is
+// simulator-specific (Verilator 5.020 and 5.050 drew different values, so the
+// recorded divergence counts differed); this sequence is the same on every
+// simulator. Each SHA case draws the value, then the count (draw % 34); the
+// first_set cases draw one value each. The stimulus checksum folds every draw
+// (chk = rotl1(chk) ^ draw) so two simulators can be compared directly;
+// v2_units_model.py (same directory) reproduces the sequence, the checksum and the
+// expected divergence counts independently of the RTL.
 
 `timescale 1ns/1ps
 module tb_v2_units;
@@ -38,6 +49,27 @@ v2_bitfield bf (.src(src), .dst(32'd0), .offset(5'd0), .length(6'd1), .bitoff(32
                 .first_set(first_set), .byte_addr_off(bf_boff));
 
 integer errors = 0, checks = 0;
+
+// deterministic stimulus (see header)
+reg [31:0] prng = 32'h2545_F491;
+reg [31:0] stim_chk = 32'd0;
+integer    draws = 0;
+function [31:0] xorshift32(input [31:0] x);
+    reg [31:0] t;
+    begin
+        t = x ^ (x << 13);
+        t = t ^ (t >> 17);
+        xorshift32 = t ^ (t << 5);
+    end
+endfunction
+task draw(output [31:0] val);
+    begin
+        prng = xorshift32(prng);
+        val = prng;
+        stim_chk = {stim_chk[30:0], stim_chk[31]} ^ prng;
+        draws = draws + 1;
+    end
+endtask
 
 function integer width(input [1:0] sz);
     width = (sz == 2'd0) ? 8 : (sz == 2'd1) ? 16 : 32;
@@ -107,7 +139,7 @@ task check_fs(input [31:0] val);
 endtask
 
 integer s, n, k, i, w;
-reg [31:0] v;
+reg [31:0] v, rv, rc;
 initial begin
     for (s = 0; s < 3; s = s + 1) begin
         w = width(s[1:0]);
@@ -134,7 +166,10 @@ initial begin
             checks = checks + 1;
             if (ov !== 1'b0) begin errors = errors + 1; $display("FAIL SHA> ov set, w=%0d n=%0d", w, n); end
         end
-        for (i = 0; i < 2000; i = i + 1) check_sha($random, s[1:0], $unsigned($random) % 34);
+        for (i = 0; i < 2000; i = i + 1) begin
+            draw(rv); draw(rc);
+            check_sha(rv, s[1:0], rc % 32'd34);
+        end
     end
     // first set bit
     check_fs(32'd0);
@@ -144,7 +179,8 @@ initial begin
         check_fs(32'hFFFF_FFFF << i);         // run of ones from bit i up
         check_fs(32'h8000_0000 | (32'd1 << i));
     end
-    for (i = 0; i < 5000; i = i + 1) check_fs($random);
+    for (i = 0; i < 5000; i = i + 1) begin draw(rv); check_fs(rv); end
+    $display("stimulus: xorshift32 seed 2545f491, %0d draws, checksum %08x", draws, stim_chk);
     $display("SHA< divergences vs upstream: result %0d, carry %0d (of which count > width: %0d), overflow %0d (count == width: %0d, other: %0d)",
              e_res, e_cy, e_cy_big, e_ov, e_ov_eqw, e_ov_other);
     $display("first_set divergences: %0d", e_fs);
